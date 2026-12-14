@@ -474,6 +474,7 @@ try {
   check("it opens to show the names", (await menuWidth()) === 225);
   await js(`document.querySelector('[aria-label="Collapse menu"]').click()`); await sleep(400);
   check("the menu collapses to icons", (await menuWidth()) === 63);
+  check("the icons are larger, with nothing behind them", await js(`[...document.querySelectorAll('aside button')].every((b) => getComputedStyle(b).backgroundColor === 'rgba(0, 0, 0, 0)' && b.querySelector('svg').getBoundingClientRect().width > 20)`));
   await mouse("mouseMoved", ...(await centre("aside nav button:nth-child(2)")), { button: "none" });
   await sleep(400);
   check("hovering an icon names it", await js(`(() => { const t = document.querySelector('aside nav button:nth-child(2) [role=tooltip]'); return getComputedStyle(t).opacity === "1" && t.textContent.trim() === "Groups · 1"; })()`));
@@ -566,12 +567,12 @@ try {
     const band = document.querySelector('.app-band').getBoundingClientRect();
     return { same: shape(a) === shape(b), under: Math.abs(slider.x - open.x) < 1 && Math.abs(slider.width - open.width) < 1,
       joined: Math.abs(band.y - open.bottom) < 1 && band.width === innerWidth && band.height > 6,
-      apart: b.getBoundingClientRect().x - a.getBoundingClientRect().right >= 2 * parseFloat(getComputedStyle(a, '::before').width) };
+      overlap: a.getBoundingClientRect().right - b.getBoundingClientRect().x };
   })()`);
   await clickText("header button", "People");
   await sleep(500);
   const onPeople = await tabs();
-  check("both tabs have the same shape, spaced so their feet stay apart", onPeople.same && onPeople.apart);
+  check("both tabs have the same shape and sit close, overlapping a little", onPeople.same && onPeople.overlap > 4 && onPeople.overlap < 14);
   check("the open tab runs into a full-width band", onPeople.under && onPeople.joined);
   await shot("47-tab-people");
   await clickText("header button", "Manage");

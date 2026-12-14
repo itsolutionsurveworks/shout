@@ -476,12 +476,12 @@ onUnmounted(() => {
       <nav class="flex min-h-0 flex-1 flex-col gap-0.5 p-2">
         <button v-for="n in nav" :key="n.key" type="button" :aria-current="section === n.key ? 'page' : undefined"
           class="group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors"
-          :class="[collapsed ? 'justify-center' : '', section === n.key
+          :class="collapsed ? 'justify-center' : section === n.key
             ? 'bg-emerald-50 font-semibold text-emerald-800 dark:text-emerald-400'
-            : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900']"
+            : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
           @click="section = n.key">
-          <component :is="n.icon" class="h-4 w-4 shrink-0"
-            :class="section === n.key ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-faint group-hover:text-slate-600'" />
+          <component :is="n.icon" class="h-5 w-5 shrink-0"
+            :class="section === n.key ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-faint group-hover:text-slate-900'" />
           <span v-if="collapsed" role="tooltip" class="pointer-events-none absolute left-full top-1/2 z-30 ml-3 -translate-y-1/2 whitespace-nowrap rounded-md bg-neutral-800 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
             {{ n.label }}{{ n.count != null ? ` · ${n.count}` : "" }}
           </span>
@@ -494,16 +494,15 @@ onUnmounted(() => {
         </button>
       </nav>
       <button type="button" :aria-label="collapsed ? 'Expand menu' : 'Collapse menu'" :aria-expanded="!collapsed"
-        class="group relative m-2 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-        :class="collapsed ? 'justify-center' : ''" @click="collapsed = !collapsed">
-        <component :is="collapsed ? PanelLeftOpen : PanelLeftClose" class="h-4 w-4 shrink-0" />
+        class="group relative m-2 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-500 hover:text-slate-900"
+        :class="collapsed ? 'justify-center' : 'hover:bg-slate-100'" @click="collapsed = !collapsed">
+        <component :is="collapsed ? PanelLeftOpen : PanelLeftClose" class="h-5 w-5 shrink-0" />
         <span v-if="collapsed" role="tooltip" class="pointer-events-none absolute left-full top-1/2 z-30 ml-3 -translate-y-1/2 whitespace-nowrap rounded-md bg-neutral-800 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Expand menu</span>
         <span v-else>Collapse</span>
       </button>
     </aside>
 
     <!-- Right content: one card per section, its toolbar on top -->
-    <!-- With the menu collapsed the Manage tab sits over this area, so it takes the tab's color. -->
     <section class="flex min-w-0 flex-1 flex-col bg-surface-muted">
       <!-- The developer console fills the whole area; the other sections sit on cards. -->
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :class="section === 'dev' ? '' : 'gap-3 p-4'">

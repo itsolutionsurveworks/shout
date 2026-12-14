@@ -133,8 +133,9 @@ html[data-theme="default"] .hdr-fg:hover { background: rgba(255, 255, 255, 0.18)
 
 /* Browser-style tabs in the top bar. Every tab has the same shape, curved feet included, in a faint
    fill. One solid shape (the slider) slides behind the label of the open tab and runs into the band
-   below the bar. */
-.app-tabs { position: relative; display: flex; align-items: flex-end; gap: 1rem; }
+   below the bar. The tabs overlap a little, so the closed one sits behind the open one. */
+.app-tabs { position: relative; display: flex; align-items: flex-end; }
+.app-tab + .app-tab { margin-left: -0.5rem; }
 .app-tab,
 .app-tab-slider {
   height: 2.25rem;
@@ -174,8 +175,10 @@ html[data-theme="default"] .hdr-fg:hover { background: rgba(255, 255, 255, 0.18)
 .app-tab:hover { --tab-fill: rgb(148 163 184 / 0.4); }
 html[data-theme="default"] .app-tab { --tab-fill: rgb(255 255 255 / 0.12); color: #fff; }
 html[data-theme="default"] .app-tab:hover { --tab-fill: rgb(255 255 255 / 0.22); }
-/* The label sits above the slider. */
-.app-tab > span { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.375rem; }
+/* The label sits above the slider. The open tab's label covers its whole tab, so that the overlap
+   belongs to the open tab when clicked too. */
+.app-tab > span { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 0.375rem; }
+.app-tab[aria-current="page"] > span { position: absolute; inset: 0; }
 .app-tab[aria-current="page"],
 html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-ink); }
 .app-tab-slider {
@@ -184,11 +187,11 @@ html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-in
   bottom: 0;
   left: 0;
   z-index: 1;
-  width: calc((100% - 1rem) / 2);
+  width: calc((100% + 0.5rem) / 2);
   pointer-events: none;
   transition: transform 0.18s ease;
 }
-.app-tabs[data-open="admin"] .app-tab-slider { transform: translateX(calc(100% + 1rem)); }
+.app-tabs[data-open="admin"] .app-tab-slider { transform: translateX(calc(100% - 0.5rem)); }
 .app-tabs[data-single] .app-tab-slider { width: 100%; }
 
 /* Switching tabs: the page fades and shifts a little, the way the tab moved. */
