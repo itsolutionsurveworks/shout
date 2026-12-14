@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SearchBox from "./ui/SearchBox.vue";
 import { computed, ref, watch } from "vue";
 import { EMOJI_CATEGORIES, GIPHY_KEY, searchGifs, type Gif } from "../lib/media";
 
@@ -49,7 +50,7 @@ watch(q, () => { clearTimeout(timer); timer = setTimeout(load, 350); });
         GIF search isn't set up (add VITE_GIPHY_KEY). You can still paste a GIF link into the message box.
       </p>
       <template v-else>
-        <input v-model="q" placeholder="Search GIFs" class="mb-2 w-full shrink-0 rounded-lg bg-slate-100 px-3 py-1.5 text-sm focus:outline-none" />
+        <SearchBox v-model="q" placeholder="Search GIFs" class="mb-2 w-full" />
         <p v-if="err" class="shrink-0 text-xs text-red-600">{{ err }}</p>
         <p v-else-if="loading" class="shrink-0 text-xs text-slate-500">Loading…</p>
         <div class="grid min-h-0 flex-1 grid-cols-3 content-start gap-1 overflow-auto">

@@ -486,7 +486,7 @@ onUnmounted(() => {
         <template v-if="section === 'users'">
           <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
           <div class="flex shrink-0 items-center gap-2 border-b border-line p-2">
-            <SearchBox v-model="userQuery" placeholder="Search name, email or department" class="max-w-xs flex-1" />
+            <SearchBox v-model="userQuery" placeholder="Search people" class="w-60" />
             <div class="flex shrink-0 gap-1" role="group" aria-label="Status">
               <button v-for="o in statusOptions" :key="o.key" type="button" :aria-pressed="statusFilter === o.key"
                 class="rounded-full px-2.5 py-1 text-xs font-medium"
@@ -571,9 +571,9 @@ onUnmounted(() => {
         <template v-if="section === 'groups'">
           <div class="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-line bg-surface">
             <!-- Pick a group (same rows as the chat list); create new ones at the bottom -->
-            <div class="flex w-60 shrink-0 flex-col border-r border-line">
+            <div class="flex w-[257px] shrink-0 flex-col border-r border-line">
               <div class="shrink-0 border-b border-line p-2">
-                <SearchBox v-model="groupQuery" placeholder="Search groups" />
+                <SearchBox v-model="groupQuery" placeholder="Search groups" class="w-full" />
               </div>
               <div class="min-h-0 flex-1 overflow-auto">
                 <button v-for="g in shownGroups" :key="g.id" type="button" :aria-current="g.id === selectedGroupId || undefined"
@@ -600,10 +600,10 @@ onUnmounted(() => {
 
             <!-- Manage the selected group's members -->
             <div v-if="selectedGroup" class="flex min-w-0 flex-1 flex-col">
-              <div class="flex shrink-0 items-center gap-3 border-b border-line p-2 pl-4">
-                <h3 class="min-w-0 truncate text-xs font-semibold" :title="selectedGroup.name">{{ selectedGroup.name }}</h3>
-                <span class="shrink-0 text-2xs text-ink-muted">{{ count(selectedGroup.members.length, "member", "members") }}</span>
-                <SearchBox v-model="memberQuery" placeholder="Filter people" class="ml-auto w-48" />
+              <div class="flex shrink-0 items-center gap-3 border-b border-line p-2">
+                <SearchBox v-model="memberQuery" placeholder="Search people" class="w-60" />
+                <!-- The member count is under the name in the list on the left. -->
+                <h3 class="ml-auto min-w-0 truncate text-right text-xs font-semibold text-ink" :title="selectedGroup.name">{{ selectedGroup.name }}</h3>
                 <label v-if="groupPeople.length" class="flex shrink-0 cursor-pointer items-center gap-1.5 pr-2 text-xs text-slate-600">
                   <input type="checkbox" class="h-4 w-4 accent-emerald-600" :checked="allShownSelected" @change="toggleAllShown" />
                   All
@@ -639,8 +639,7 @@ onUnmounted(() => {
         <template v-if="section === 'audit' && isDev">
           <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
           <form class="flex shrink-0 items-center gap-2 border-b border-line p-2" @submit.prevent="runSearch">
-            <SearchBox v-model="auditQuery" placeholder="Search messages, people or groups" class="max-w-sm flex-1" />
-            <AppButton type="submit" size="sm" :disabled="!auditQuery.trim()">{{ searching ? "Searching…" : "Search" }}</AppButton>
+            <SearchBox v-model="auditQuery" placeholder="Search messages or names" action="Search" :busy="searching" class="w-60" />
             <span class="ml-auto shrink-0 pr-1 text-2xs tabular-nums text-ink-muted">
               {{ searchedTerm ? count(auditRows.length, "match", "matches") : `Newest ${auditRows.length}` }}
             </span>

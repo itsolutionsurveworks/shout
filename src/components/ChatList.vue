@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { MessagesSquare, Radio, Search, UsersRound } from "lucide-vue-next";
+import { MessagesSquare, Radio, UsersRound } from "lucide-vue-next";
 import GroupAvatar from "./GroupAvatar.vue";
+import SearchBox from "./ui/SearchBox.vue";
 import type { Profile } from "../lib/supabase";
 import { chatTime, type ChatGroup, type ChatMessage, type ChatTarget } from "../lib/thread";
 import UserAvatar from "./UserAvatar.vue";
@@ -61,12 +62,8 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
-    <div class="space-y-2 px-3 pb-2 pt-3">
-      <div class="relative">
-        <Search class="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-        <input v-model="query" placeholder="Search or start new shout"
-          class="w-full rounded-md bg-slate-100 py-1 pl-7 pr-2.5 text-xs placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
-      </div>
+    <div class="space-y-2 p-2">
+      <SearchBox v-model="query" placeholder="Search chats" class="w-full" />
       <div class="flex gap-1.5 text-xs">
         <button v-for="f in (showGroups === false ? ['all', 'online'] : ['all', 'online', 'groups']) as ('all' | 'online' | 'groups')[]" :key="f"
           class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium capitalize"

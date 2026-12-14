@@ -125,7 +125,7 @@ onUnmounted(() => {
 <template>
   <!-- WhatsApp Web layout: chat list on the left, conversation on the right. -->
   <div class="flex min-h-0 min-w-0 flex-1 bg-white">
-    <section class="flex w-[240px] shrink-0 flex-col border-r border-slate-200">
+    <section class="flex w-[257px] shrink-0 flex-col border-r border-line">
       <ChatList :people="people" :groups="canUseGroups ? groups : []" :show-groups="canUseGroups" :online="onlineIds" :selected="target"
         :for-target="thread.forTarget" @select="target = $event" />
     </section>

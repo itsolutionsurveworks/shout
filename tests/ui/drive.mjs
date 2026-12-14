@@ -277,7 +277,7 @@ try {
   await clickText("header button", "Manage");
   await shot("04-users");
   check("own role cannot be changed", await js(`[...document.querySelectorAll('tbody tr')].find((r) => r.innerText.includes('riza@')).querySelector('select').disabled`));
-  check("search sits in the section, not the side menu, and there is no # column", await js(`!document.querySelector('aside input') && !!document.querySelector('input[placeholder^="Search name"]') && ![...document.querySelectorAll('th')].some((h) => h.textContent.trim() === '#')`));
+  check("search sits in the section, not the side menu, and there is no # column", await js(`!document.querySelector('aside input') && !!document.querySelector('input[placeholder="Search people"]') && ![...document.querySelectorAll('th')].some((h) => h.textContent.trim() === '#')`));
   const patches = () => calls.filter((c) => c.method === "PATCH" && c.path === "/rest/v1/profiles");
   await js(`(() => { const i = [...document.querySelectorAll('input[aria-label="Department"]')][1]; i.value = "Reception"; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await sleep(500);
@@ -307,6 +307,24 @@ try {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 800, height: 604, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
   check("chat is still at the newest message after switching tabs", await atBottom());
+
+  // one search box design everywhere
+  await open({}, 920, 604);
+  const boxes = () => js(`[...document.querySelectorAll('input[placeholder^="Search"]')].filter((i) => i.offsetParent).map((i) => { const r = i.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.left - i.parentElement.parentElement.getBoundingClientRect().left)].join("x"); })`);
+  const found = [...await boxes()];
+  await clickText("header button", "Manage");
+  found.push(...await boxes());
+  await shot("27-search-users");
+  await clickText("aside button", "Groups");
+  found.push(...await boxes());
+  await shot("28-search-groups");
+  await clickText("aside button", "Audit log");
+  await sleep(500);
+  found.push(...await boxes());
+  await shot("29-search-audit");
+  await type('input[placeholder^="Search messages"]', "number");
+  await shot("30-search-audit-typed");
+  check(`search boxes match on every screen (${[...new Set(found)].join(", ")})`, found.length === 5 && new Set(found).size === 1);
 
   // the frame: one slim bar, no footer, What's new in the account menu
   await open({}, 800, 604);
