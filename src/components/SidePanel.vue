@@ -17,13 +17,13 @@ const time = (iso: string | null) =>
 <template>
   <!-- Full-size overlay: clicking anywhere outside the panel closes it. -->
   <div class="absolute inset-0 z-20 flex justify-end bg-transparent" @click.self="$emit('close')">
-  <aside class="flex w-80 flex-col border-l border-slate-200 bg-white shadow-xl">
+  <aside class="flex w-80 flex-col border-l border-slate-200 bg-surface shadow-xl">
     <header class="flex items-center gap-2 bg-slate-100 px-3 py-2.5">
       <h3 class="flex-1 text-sm font-medium">{{ title }}</h3>
       <button class="rounded p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900" title="Close" aria-label="Close" @click="$emit('close')"><X class="h-4 w-4" /></button>
     </header>
     <div class="min-h-0 flex-1 overflow-auto">
-      <div class="bg-[#efeae2] px-3 py-3">
+      <div class="bg-wallpaper px-3 py-3">
         <div class="ml-auto w-fit max-w-full break-words rounded-lg rounded-tr-none bg-emerald-100 px-2.5 py-1.5 text-sm shadow-sm">
           <MessageContent :text="message" text-class="text-sm" img-class="max-h-56 max-w-full rounded-md" />
         </div>

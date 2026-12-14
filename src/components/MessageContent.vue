@@ -41,9 +41,9 @@ useEscape(() => open.value, () => { open.value = false; });
     <!-- Teleported to the body and fixed, so it covers the whole app including the header. -->
     <Teleport to="body">
       <Transition name="gif-zoom">
-        <div v-if="open && zoomable" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/80 p-6"
+        <div v-if="open && zoomable" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-6"
           role="dialog" aria-label="Image preview" @click.self="open = false">
-          <button type="button" class="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1 text-sm font-medium text-slate-800 shadow hover:bg-white"
+          <button type="button" class="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1 text-sm font-medium text-neutral-800 shadow hover:bg-white"
             aria-label="Close" @click="open = false">Close</button>
           <img :src="gif" alt="Image" referrerpolicy="no-referrer"
             class="max-h-full max-w-full rounded-lg object-contain shadow-2xl" @click="open = false" />

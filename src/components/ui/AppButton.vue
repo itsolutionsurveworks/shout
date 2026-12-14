@@ -14,7 +14,7 @@ const props = withDefaults(defineProps<{
 
 const variants = {
   primary: "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60",
-  secondary: "border border-line bg-surface text-slate-600 hover:bg-slate-100 [.console_&]:text-ink [.console_&]:hover:bg-surface-muted",
+  secondary: "border border-line bg-surface text-slate-600 hover:bg-slate-100",
   ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
   danger: "bg-red-600 text-white hover:bg-red-700",
 };

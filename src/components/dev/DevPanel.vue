@@ -43,25 +43,25 @@ function onTabKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="console flex min-h-0 min-w-0 flex-1 flex-col bg-surface-muted text-xs">
+  <div class="console flex min-h-0 min-w-0 flex-1 flex-col bg-surface-muted text-xs text-ink">
     <!-- Status line -->
     <!-- Each item opens the tool that explains it. -->
     <div class="flex h-control shrink-0 items-center gap-4 overflow-hidden whitespace-nowrap border-b border-line-soft px-3 font-mono text-2xs text-ink-muted">
       <button type="button" class="text-ink hover:underline" @click="devPrefs.tool = 'device'">v{{ VERSION }}</button>
-      <button type="button" class="hover:text-ink" :class="live.socket === 'open' ? 'text-emerald-400' : 'text-amber-400'"
+      <button type="button" class="hover:text-ink" :class="live.socket === 'open' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'"
         @click="devPrefs.tool = 'connection'">● {{ live.socket === "open" ? "live" : "not connected" }}</button>
       <button type="button" class="hover:text-ink" @click="devPrefs.tool = 'connection'">{{ onlineIds.size }} online</button>
       <button type="button" class="hover:text-ink" @click="devPrefs.tool = 'connection'">{{ traffic.requests }} requests · {{ kb(traffic.bytes) }}</button>
       <button type="button" class="hover:text-ink" @click="devPrefs.tool = 'connection'">{{ live.readsLeft }} reads left</button>
-      <button v-if="live.pauseSeconds" type="button" class="font-semibold text-red-400" @click="devPrefs.tool = 'connection'">paused {{ live.pauseSeconds }} s</button>
-      <button v-if="budgetBlocked" type="button" class="font-semibold text-red-400" @click="devPrefs.tool = 'connection'">{{ budgetBlocked }} reads blocked</button>
+      <button v-if="live.pauseSeconds" type="button" class="font-semibold text-red-600 dark:text-red-400" @click="devPrefs.tool = 'connection'">paused {{ live.pauseSeconds }} s</button>
+      <button v-if="budgetBlocked" type="button" class="font-semibold text-red-600 dark:text-red-400" @click="devPrefs.tool = 'connection'">{{ budgetBlocked }} reads blocked</button>
     </div>
 
     <div role="tablist" aria-label="Developer tools" class="flex shrink-0 gap-1 border-b border-line bg-surface px-2" @keydown="onTabKey">
       <button v-for="t in TOOLS" :id="`dev-tab-${t.key}`" :key="t.key" type="button" role="tab"
         :aria-selected="devPrefs.tool === t.key" :tabindex="devPrefs.tool === t.key ? 0 : -1"
         class="border-b-2 px-3 py-2 font-medium"
-        :class="devPrefs.tool === t.key ? 'border-emerald-400 text-ink' : 'border-transparent text-ink-muted hover:text-ink'"
+        :class="devPrefs.tool === t.key ? 'border-emerald-600 text-ink' : 'border-transparent text-ink-muted hover:text-ink'"
         @click="devPrefs.tool = t.key">{{ t.label }}</button>
     </div>
 

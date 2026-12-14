@@ -25,10 +25,10 @@ const online = computed(() => props.users
         <h2 class="border-b border-line-soft px-3 py-2 font-semibold">Live updates</h2>
         <dl class="dev-pairs dev-states">
           <dt>Socket</dt>
-          <dd :class="live.socket === 'open' ? 'text-emerald-400' : 'text-amber-400'">{{ live.socket }}</dd>
+          <dd :class="live.socket === 'open' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'">{{ live.socket }}</dd>
           <template v-for="c in live.channels" :key="c.topic">
             <dt class="truncate font-mono" :title="c.topic">{{ short(c.topic) }}</dt>
-            <dd :class="c.state === 'joined' ? 'text-emerald-400' : 'text-amber-400'">{{ c.state }}</dd>
+            <dd :class="c.state === 'joined' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'">{{ c.state }}</dd>
           </template>
         </dl>
       </section>
@@ -38,13 +38,13 @@ const online = computed(() => props.users
           <h2 class="border-b border-line-soft px-3 py-2 font-semibold">Limits</h2>
           <dl class="dev-pairs">
             <dt>Server back-off</dt>
-            <dd :class="live.pauseSeconds ? 'text-red-400' : 'text-emerald-400'">
+            <dd :class="live.pauseSeconds ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">
               {{ live.pauseSeconds ? `reads paused ${live.pauseSeconds} s` : "none" }}
             </dd>
             <dt>Reads this hour</dt>
             <dd>{{ GET_BUDGET_PER_HOUR - live.readsLeft }} of {{ GET_BUDGET_PER_HOUR }}</dd>
             <dt>Reads blocked</dt>
-            <dd :class="budgetBlocked ? 'text-red-400' : ''">{{ budgetBlocked }}</dd>
+            <dd :class="budgetBlocked ? 'text-red-600 dark:text-red-400' : ''">{{ budgetBlocked }}</dd>
           </dl>
         </section>
         <section class="rounded-lg border border-line-soft bg-surface">

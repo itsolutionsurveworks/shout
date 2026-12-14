@@ -21,7 +21,8 @@ import UserAvatar from "./components/UserAvatar.vue";
 import WhatsNew from "./components/WhatsNew.vue";
 import VersionLine from "./components/VersionLine.vue";
 import AppButton from "./components/ui/AppButton.vue";
-import { ChevronDown, LogOut, RotateCw, ShieldCheck, Sparkles, UserRoundPen, Users } from "lucide-vue-next";
+import { ChevronDown, LogOut, RotateCw, ShieldCheck, Sparkles, UserRoundPen, Users, Monitor, Moon, Sun } from "lucide-vue-next";
+import { appearance, setAppearance } from "./lib/appearance";
 
 // The "alert" window is a small frameless popup that shows only the shout modal.
 // It runs this same app, so it renders just NotificationModal instead of the dashboard.
@@ -139,6 +140,11 @@ watch([viewKey, loading], () => nextTick(() => {
   void fitWindow(viewKey.value, header.value?.offsetHeight ?? 0);
 }));
 
+const APPEARANCES = [
+  { key: "system" as const, label: "System", icon: Monitor },
+  { key: "light" as const, label: "Light", icon: Sun },
+  { key: "dark" as const, label: "Dark", icon: Moon },
+];
 const menuButton = ref<HTMLButtonElement | null>(null);
 const showWhatsNew = ref(false);
 // Closing the menu would drop keyboard focus, so it goes back to the button that opened it.
@@ -319,13 +325,13 @@ async function logout() {
   <div v-else class="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--theme-bg)] text-slate-900">
   <!-- Decorative theme layer: sits behind the header and content (those are raised with z-10) -->
   <div v-if="themeOverlay !== 'none'" :class="`theme-overlay theme-overlay--${themeOverlay}`" aria-hidden="true" />
-  <div v-if="loading" class="flex flex-1 flex-col items-center justify-center gap-3 bg-white" role="status" aria-label="Loading">
+  <div v-if="loading" class="flex flex-1 flex-col items-center justify-center gap-3 bg-surface" role="status" aria-label="Loading">
     <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-600/20 border-t-emerald-600" />
     <div class="flex items-center gap-1" aria-hidden="true">
       <span v-for="i in 3" :key="i" class="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-600" :style="{ animationDelay: `${(i - 1) * 150}ms` }" />
     </div>
   </div>
-  <div v-else-if="!me && unreachable" class="flex flex-1 flex-col items-center justify-center gap-3 bg-white px-6 text-center">
+  <div v-else-if="!me && unreachable" class="flex flex-1 flex-col items-center justify-center gap-3 bg-surface px-6 text-center">
     <p class="text-sm font-semibold">Can't reach the server</p>
     <p class="text-xs text-slate-500">You are still signed in. Check the connection, then try again.</p>
     <AppButton @click="reload">Try again</AppButton>
@@ -351,7 +357,7 @@ async function logout() {
       </nav>
       <p role="status" class="min-w-0 flex-1 truncate text-right text-xs">
         <span v-if="notice && me.role !== 'receiver'" :title="notice.text"
-          :class="notice.error ? 'rounded-md bg-red-50 px-2 py-1 text-red-700' : 'hdr-fg-text text-slate-700'">{{ notice.text }}</span>
+          :class="notice.error ? 'rounded-md bg-red-50 px-2 py-1 text-red-700 dark:text-red-400' : 'hdr-fg-text text-slate-700'">{{ notice.text }}</span>
       </p>
       <button type="button" class="hdr-fg flex h-control w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-60"
         :title="refreshTitle" aria-label="Refresh" :disabled="refreshing" @click="onRefreshClick">
@@ -380,7 +386,17 @@ async function logout() {
             <Sparkles class="h-4 w-4 text-ink-muted" /> What's new
           </button>
           <div class="my-1 border-t border-line-soft" />
-          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 hover:bg-red-50"
+          <div role="group" aria-label="Appearance" class="px-3 pb-1 pt-1">
+            <p class="mb-1 text-2xs text-ink-muted">Appearance</p>
+            <div class="flex gap-1 rounded-lg bg-slate-100 p-0.5">
+              <button v-for="a in APPEARANCES" :key="a.key" type="button" role="menuitemradio" :aria-checked="appearance === a.key"
+                class="flex flex-1 items-center justify-center gap-1 rounded-md py-1 text-2xs font-medium"
+                :class="appearance === a.key ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'"
+                @click="setAppearance(a.key)"><component :is="a.icon" class="h-3.5 w-3.5" />{{ a.label }}</button>
+            </div>
+          </div>
+          <div class="my-1 border-t border-line-soft" />
+          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 dark:text-red-400 hover:bg-red-50"
             @click="menuOpen = false; logout()">
             <LogOut class="h-4 w-4" /> Sign out
           </button>
@@ -391,7 +407,7 @@ async function logout() {
     <!-- The receiver window is too narrow to fit a message in the bar, so it gets its own line. -->
     <p v-if="notice && me.role === 'receiver'" role="status" :title="notice.text"
       class="relative z-10 shrink-0 truncate border-b px-4 py-1.5 text-center text-xs"
-      :class="notice.error ? 'border-red-100 bg-red-50 text-red-600' : 'border-line bg-surface-muted text-slate-700'">{{ notice.text }}</p>
+      :class="notice.error ? 'border-red-100 bg-red-50 text-red-600 dark:text-red-400' : 'border-line bg-surface-muted text-slate-700'">{{ notice.text }}</p>
 
     <main id="app-main" class="relative z-10 flex min-h-0 flex-1">
       <!-- Receivers see their shout history here; new shouts still arrive in their popup window. -->

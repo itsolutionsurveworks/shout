@@ -75,7 +75,7 @@ async function push() {
       <div role="group" aria-label="Filter by version" class="flex gap-1">
         <button v-for="f in filters" :key="f.key" type="button" :aria-pressed="filter === f.key"
           class="rounded-full px-2.5 py-1 tabular-nums"
-          :class="filter === f.key ? 'bg-emerald-400/15 text-emerald-400' : 'text-ink-muted hover:bg-surface hover:text-ink'"
+          :class="filter === f.key ? 'bg-emerald-100 text-emerald-700 dark:text-emerald-400' : 'text-ink-muted hover:bg-surface hover:text-ink'"
           @click="filter = f.key">{{ f.label }} {{ f.count }}</button>
       </div>
       <AppButton size="sm" class="ml-auto shrink-0" :loading="pushing" @click="confirming = true">
@@ -83,7 +83,7 @@ async function push() {
       </AppButton>
     </div>
     <p v-if="result" role="status" class="shrink-0 px-3 pb-2 font-mono text-2xs"
-      :class="result.failed ? 'text-red-400' : 'text-emerald-400'">{{ result.text }}</p>
+      :class="result.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">{{ result.text }}</p>
 
     <div class="min-h-0 flex-1 overflow-auto border-t border-line-soft">
       <table class="w-full text-left">
@@ -101,11 +101,11 @@ async function push() {
         <tbody>
           <tr v-for="u in rows" :key="u.id" class="border-b border-line-soft hover:bg-surface">
             <td class="w-full max-w-0 truncate px-3 py-1.5" :title="`${u.full_name} · ${u.department}`">{{ u.full_name }}</td>
-            <td class="whitespace-nowrap px-3 py-1.5 font-mono" :class="u.app_version === CURRENT ? 'text-emerald-400' : 'text-amber-400'">
+            <td class="whitespace-nowrap px-3 py-1.5 font-mono" :class="u.app_version === CURRENT ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'">
               {{ u.app_version ?? "never" }}
             </td>
             <td class="whitespace-nowrap px-3 py-1.5 font-mono text-ink-muted">{{ u.app_version_at ? shortDate(u.app_version_at) : "—" }}</td>
-            <td class="whitespace-nowrap px-3 py-1.5" :class="onlineIds.has(u.id) ? 'text-emerald-400' : 'text-ink-faint'">
+            <td class="whitespace-nowrap px-3 py-1.5" :class="onlineIds.has(u.id) ? 'text-emerald-700 dark:text-emerald-400' : 'text-ink-faint'">
               {{ onlineIds.has(u.id) ? "● online" : "○ offline" }}
             </td>
           </tr>

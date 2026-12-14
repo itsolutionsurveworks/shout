@@ -53,7 +53,7 @@ const ackCount = computed(() => {
         <UserAvatar :user="person(r.recipient_id)" size-class="h-8 w-8" />
         <div class="min-w-0 flex-1">
           <p class="truncate text-sm font-medium">{{ person(r.recipient_id).full_name }}</p>
-          <p v-if="replyLabel(r.status)" class="text-2xs font-medium text-sky-600">{{ replyLabel(r.status) }}</p>
+          <p v-if="replyLabel(r.status)" class="text-2xs font-medium text-sky-600 dark:text-sky-400">{{ replyLabel(r.status) }}</p>
         </div>
         <span class="shrink-0 text-2xs text-slate-500">{{ time(s.at(r)) }}</span>
       </div>

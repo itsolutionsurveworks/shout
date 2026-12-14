@@ -11,7 +11,7 @@ defineProps<{ toast: Toast | null }>();
     <Transition enter-active-class="transition duration-150" enter-from-class="translate-y-2 opacity-0"
       leave-active-class="transition duration-150" leave-to-class="opacity-0">
       <div v-if="toast" class="flex max-w-full items-center gap-2 rounded-lg px-4 py-2.5 text-sm text-white shadow-lg"
-        :class="toast.tone === 'warn' ? 'bg-amber-500' : 'bg-slate-900'">
+        :class="toast.tone === 'warn' ? 'bg-amber-500' : 'bg-neutral-800'">
         <ShieldAlert v-if="toast.tone === 'warn'" class="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{{ toast.text }}</span>
       </div>

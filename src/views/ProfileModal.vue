@@ -113,13 +113,13 @@ async function removePhoto() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="emit('close')">
     <div ref="panel" role="dialog" aria-modal="true" aria-label="Your profile" tabindex="-1"
-      class="flex w-[360px] max-w-full flex-col overflow-hidden rounded-2xl bg-[#efeae2] shadow-xl focus:outline-none">
+      class="flex w-[360px] max-w-full flex-col overflow-hidden rounded-2xl bg-wallpaper shadow-xl focus:outline-none">
       <!-- Header: same bar style as the chat header -->
       <header class="on-dark flex shrink-0 items-center justify-between bg-emerald-600 px-4 py-2.5 text-white">
         <span class="text-xs font-semibold uppercase tracking-wider">Your profile</span>
-        <button class="-mr-1 flex h-6 w-6 items-center justify-center rounded-full text-emerald-100 transition hover:bg-white/20 hover:text-white"
+        <button class="-mr-1 flex h-6 w-6 items-center justify-center rounded-full text-white/80 transition hover:bg-white/20 hover:text-white"
           aria-label="Close" @click="emit('close')">
           <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
             <path d="M6 6l12 12M18 6L6 18" />
@@ -129,18 +129,18 @@ async function removePhoto() {
 
       <!-- Identity card on the chat wallpaper -->
       <div class="px-4 py-5">
-        <div class="flex flex-col items-center rounded-lg bg-white px-5 py-5 text-center shadow-sm">
+        <div class="flex flex-col items-center rounded-lg bg-surface px-5 py-5 text-center shadow-sm">
           <div class="relative">
             <UserAvatar :user="me" size-class="h-28 w-28" />
-            <div v-if="busy" class="absolute inset-0 flex items-center justify-center rounded-full bg-white/70 text-xs font-medium text-slate-600">
+            <div v-if="busy" class="absolute inset-0 flex items-center justify-center rounded-full bg-surface/70 text-xs font-medium text-slate-600">
               Saving…
             </div>
           </div>
           <h3 class="mt-3 font-medium leading-tight">{{ me.full_name }}</h3>
           <p class="text-xs text-slate-500">{{ me.department }} · {{ roleLabel(me.role) }}</p>
-          <p v-if="!isAdminRole(me.role)" class="mt-3 text-2xs text-slate-400">Your name is set by an administrator.</p>
+          <p v-if="!isAdminRole(me.role)" class="mt-3 text-2xs text-ink-faint">Your name is set by an administrator.</p>
         </div>
-        <p v-if="error" class="mt-3 text-center text-xs text-red-600">{{ error }}</p>
+        <p v-if="error" class="mt-3 text-center text-xs text-red-600 dark:text-red-400">{{ error }}</p>
       </div>
 
       <!-- Actions -->
@@ -152,7 +152,7 @@ async function removePhoto() {
           <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" @change="upload" />
         </label>
         <button v-if="me.avatar_url" :disabled="busy"
-          class="w-full rounded-full border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+          class="w-full rounded-full border border-slate-300 bg-surface py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
           @click="removePhoto">Remove photo</button>
       </div>
     </div>

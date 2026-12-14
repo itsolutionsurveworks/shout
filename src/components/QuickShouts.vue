@@ -168,7 +168,7 @@ onUnmounted(() => {
           <li v-for="q in items" :key="q.id" class="flex items-center gap-1.5">
             <template v-if="editingId === q.id">
               <input v-model="editText" :maxlength="SHOUT_MAX" autofocus aria-label="Quick shout text"
-                class="min-w-0 flex-1 rounded-md border border-emerald-500 bg-white px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                class="min-w-0 flex-1 rounded-md border border-emerald-500 bg-surface px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 @keydown.enter.prevent="saveEdit(q)" @keydown.esc.stop="editingId = null" />
               <button type="button" :disabled="!editText.trim()" title="Save" aria-label="Save"
                 class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40"
@@ -180,17 +180,17 @@ onUnmounted(() => {
             <template v-else>
               <span class="min-w-0 flex-1 truncate rounded-md bg-surface-muted px-2.5 py-1.5 text-sm text-slate-700" :title="q.text">{{ q.text }}</span>
               <button type="button" title="Edit" aria-label="Edit"
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-faint hover:bg-slate-100 hover:text-slate-700"
                 @click="startEdit(q)"><Pencil class="h-3.5 w-3.5" /></button>
               <button type="button" title="Delete" aria-label="Delete"
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600"
+                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-faint hover:bg-red-50 hover:text-red-600 dark:hover:text-red-400"
                 @click="remove(q)"><Trash2 class="h-3.5 w-3.5" /></button>
             </template>
           </li>
         </ul>
         <form class="mt-2 flex gap-1.5" @submit.prevent="add">
           <input v-model="draft" :maxlength="SHOUT_MAX" placeholder="New quick shout…" aria-label="New quick shout"
-            class="min-w-0 flex-1 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+            class="min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm placeholder:text-ink-faint focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
           <button :disabled="!draft.trim()" title="Add" aria-label="Add"
             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40">
             <Plus class="h-4 w-4" />
@@ -206,8 +206,8 @@ onUnmounted(() => {
           role="group" aria-label="Quick shouts" @wheel="onWheel" @scroll="measure">
           <button v-for="q in items" :key="q.id" type="button" :title="q.text" :disabled="disabled || cooling" @click="sendQuick(q)"
             class="max-w-[220px] shrink-0 truncate rounded-full border px-3 py-1 text-xs font-medium transition-colors active:scale-95 disabled:cursor-not-allowed"
-            :class="sentId === q.id && !disabled ? 'border-emerald-600 bg-emerald-100 text-emerald-800'
-              : 'border-line bg-surface text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50'">
+            :class="sentId === q.id && !disabled ? 'border-emerald-600 bg-emerald-100 text-emerald-800 dark:text-emerald-400'
+              : 'border-line bg-surface text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 dark:hover:text-emerald-400 disabled:opacity-50'">
             {{ q.text }}
           </button>
           <button v-if="loaded && !items.length" type="button" class="shrink-0 rounded-full border border-dashed border-slate-300 px-3 py-1 text-xs text-ink-muted hover:bg-surface"

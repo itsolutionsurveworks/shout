@@ -67,7 +67,7 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
       <div class="flex gap-1.5 text-xs">
         <button v-for="f in (showGroups === false ? ['all', 'online'] : ['all', 'online', 'groups']) as ('all' | 'online' | 'groups')[]" :key="f"
           class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium capitalize"
-          :class="filter === f ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+          :class="filter === f ? 'bg-emerald-100 text-emerald-800 dark:text-emerald-400' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
           @click="filter = f"><component :is="filterIcons[f]" class="h-3 w-3" />{{ f }}</button>
       </div>
     </div>
@@ -78,7 +78,7 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
         :class="isSel(r) ? 'bg-slate-100 hover:bg-slate-100' : ''" :aria-current="isSel(r) || undefined"
         @click="emit('select', r.target)" @keydown.down.prevent="moveFocus($event, 1)" @keydown.up.prevent="moveFocus($event, -1)">
         <UserAvatar v-if="r.user" :user="r.user" size-class="h-8 w-8" :class="r.online ? '' : 'opacity-50 grayscale'">
-          <span class="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white"
+          <span class="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-surface"
             :class="r.online ? 'bg-emerald-500' : 'bg-slate-300'" />
         </UserAvatar>
         <GroupAvatar v-else :group="{ id: r.target.id, name: r.name, avatar_url: r.avatar_url }" size-class="h-8 w-8" />
@@ -97,7 +97,7 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
           </span>
         </span>
       </button>
-      <p v-if="!rows.length" class="p-6 text-center text-sm text-slate-400">No chats found</p>
+      <p v-if="!rows.length" class="p-6 text-center text-sm text-ink-faint">No chats found</p>
     </div>
   </div>
 </template>

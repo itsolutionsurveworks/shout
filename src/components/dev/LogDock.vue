@@ -14,7 +14,7 @@ const lines = computed(() => devLog.value
   .reverse());
 
 const tag = (l: LogLine) => (l.kind === "request" ? l.method : l.kind === "error" ? "ERR" : l.kind === "warn" ? "WARN" : "INFO");
-const tone = (l: LogLine) => (isFailure(l) ? "text-red-400" : l.kind === "warn" ? "text-amber-400" : l.kind === "request" ? "text-ink" : "text-ink-muted");
+const tone = (l: LogLine) => (isFailure(l) ? "text-red-600 dark:text-red-400" : l.kind === "warn" ? "text-amber-700 dark:text-amber-300" : l.kind === "request" ? "text-ink" : "text-ink-muted");
 const asText = (l: LogLine) => [clock(l.at), tag(l), l.text, l.status, l.ms === undefined ? "" : `${l.ms} ms`, l.bytes === undefined ? "" : kb(l.bytes)]
   .filter((part) => part !== "" && part !== undefined).join("  ");
 
@@ -53,18 +53,18 @@ function startDrag(e: PointerEvent) {
 <template>
   <section aria-label="Activity log" class="flex shrink-0 flex-col border-t border-line bg-surface">
     <div v-if="devPrefs.logOpen" role="separator" aria-orientation="horizontal" aria-label="Resize log" tabindex="0"
-      class="-mt-1 h-1.5 shrink-0 cursor-row-resize touch-none hover:bg-emerald-400/40"
+      class="-mt-1 h-1.5 shrink-0 cursor-row-resize touch-none hover:bg-emerald-600/40"
       @pointerdown.prevent="startDrag" @keydown.up.prevent="devPrefs.logHeight = clamp(devPrefs.logHeight + 16)"
       @keydown.down.prevent="devPrefs.logHeight = clamp(devPrefs.logHeight - 16)" />
     <div class="flex h-7 shrink-0 items-center gap-1 px-2">
       <h2 class="mr-2 font-semibold">Log</h2>
       <button v-for="f in (['all', 'requests', 'errors'] as const)" :key="f" type="button" :aria-pressed="filter === f"
         class="rounded px-2 py-0.5 capitalize"
-        :class="filter === f ? 'bg-emerald-400/15 text-emerald-400' : 'text-ink-muted hover:text-ink'"
+        :class="filter === f ? 'bg-emerald-100 text-emerald-700 dark:text-emerald-400' : 'text-ink-muted hover:text-ink'"
         @click="filter = f; devPrefs.logOpen = true">
-        {{ f }}<span v-if="f === 'errors' && errorCount" class="ml-1 font-mono text-red-400">{{ errorCount }}</span>
+        {{ f }}<span v-if="f === 'errors' && errorCount" class="ml-1 font-mono text-red-600 dark:text-red-400">{{ errorCount }}</span>
       </button>
-      <span role="status" class="ml-auto font-mono text-2xs text-emerald-400">{{ copied }}</span>
+      <span role="status" class="ml-auto font-mono text-2xs text-emerald-700 dark:text-emerald-400">{{ copied }}</span>
       <button type="button" class="rounded px-2 py-0.5 text-ink-muted hover:text-ink" @click="copy">Copy</button>
       <button type="button" class="rounded px-2 py-0.5 text-ink-muted hover:text-ink" @click="clearDevLog">Clear</button>
       <button type="button" class="flex items-center gap-1 rounded px-2 py-0.5 text-ink-muted hover:text-ink"

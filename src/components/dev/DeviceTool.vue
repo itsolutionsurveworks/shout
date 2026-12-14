@@ -76,7 +76,7 @@ function clearSaved() {
       <AppButton size="sm" variant="secondary" @click="resetSizes">Reset window sizes</AppButton>
       <AppButton size="sm" variant="secondary" @click="confirming = true">Clear saved data…</AppButton>
     </div>
-    <p v-if="note" role="status" class="mb-3 font-mono text-2xs" :class="note.failed ? 'text-red-400' : 'text-emerald-400'">
+    <p v-if="note" role="status" class="mb-3 font-mono text-2xs" :class="note.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">
       {{ updateActivity ?? note.text }}
     </p>
 

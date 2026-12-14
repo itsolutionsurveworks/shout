@@ -28,11 +28,11 @@ watch(q, () => { clearTimeout(timer); timer = setTimeout(load, 350); });
     <!-- Chrome-style flap tabs; the active flap is white and joins the card below. -->
     <nav class="relative z-10 -mb-px flex shrink-0 items-end gap-1 text-xs">
       <button type="button" class="w-24 rounded-t-lg border border-b-0 py-1.5 font-medium uppercase transition-colors"
-        :class="tab === 'emoji' ? 'border-slate-200 bg-white text-slate-900' : 'border-transparent bg-slate-200 text-slate-600 hover:bg-slate-300'" @click="tab = 'emoji'">Emoji</button>
+        :class="tab === 'emoji' ? 'border-slate-200 bg-surface text-slate-900' : 'border-transparent bg-slate-200 text-slate-600 hover:bg-slate-300'" @click="tab = 'emoji'">Emoji</button>
       <button type="button" class="w-24 rounded-t-lg border border-b-0 py-1.5 font-medium uppercase transition-colors"
-        :class="tab === 'gif' ? 'border-slate-200 bg-white text-slate-900' : 'border-transparent bg-slate-200 text-slate-600 hover:bg-slate-300'" @click="tab = 'gif'">GIF</button>
+        :class="tab === 'gif' ? 'border-slate-200 bg-surface text-slate-900' : 'border-transparent bg-slate-200 text-slate-600 hover:bg-slate-300'" @click="tab = 'gif'">GIF</button>
     </nav>
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl rounded-tl-none border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl rounded-tl-none border border-slate-200 bg-surface p-4 shadow-sm">
     <div v-if="tab === 'emoji'" class="flex min-h-0 flex-1 flex-col">
       <!-- Category strip -->
       <div class="mb-2 flex shrink-0 gap-1 border-b border-slate-200 pb-2">
@@ -51,7 +51,7 @@ watch(q, () => { clearTimeout(timer); timer = setTimeout(load, 350); });
       </p>
       <template v-else>
         <SearchBox v-model="q" placeholder="Search GIFs" class="mb-2 w-full" />
-        <p v-if="err" class="shrink-0 text-xs text-red-600">{{ err }}</p>
+        <p v-if="err" class="shrink-0 text-xs text-red-600 dark:text-red-400">{{ err }}</p>
         <p v-else-if="loading" class="shrink-0 text-xs text-slate-500">Loading…</p>
         <div class="grid min-h-0 flex-1 grid-cols-3 content-start gap-1 overflow-auto">
           <button v-for="g in gifs" :key="g.id" type="button" @click="emit('gif', g.url)">

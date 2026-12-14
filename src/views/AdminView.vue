@@ -468,19 +468,19 @@ onUnmounted(() => {
         <button v-for="n in nav" :key="n.key" type="button" :aria-current="section === n.key ? 'page' : undefined"
           class="group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors"
           :class="[collapsed ? 'justify-center' : '', section === n.key
-            ? 'bg-emerald-50 font-semibold text-emerald-800'
+            ? 'bg-emerald-50 font-semibold text-emerald-800 dark:text-emerald-400'
             : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900']"
           @click="section = n.key">
           <component :is="n.icon" class="h-4 w-4 shrink-0"
-            :class="section === n.key ? 'text-emerald-600' : 'text-slate-400 group-hover:text-slate-600'" />
-          <span v-if="collapsed" role="tooltip" class="pointer-events-none absolute left-full top-1/2 z-30 ml-3 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            :class="section === n.key ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-faint group-hover:text-slate-600'" />
+          <span v-if="collapsed" role="tooltip" class="pointer-events-none absolute left-full top-1/2 z-30 ml-3 -translate-y-1/2 whitespace-nowrap rounded-md bg-neutral-800 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
             {{ n.label }}{{ n.count != null ? ` · ${n.count}` : "" }}
           </span>
           <template v-else>
             <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
             <span v-if="n.count != null"
               class="shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold tabular-nums"
-              :class="section === n.key ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'">{{ n.count }}</span>
+              :class="section === n.key ? 'bg-emerald-100 text-emerald-800 dark:text-emerald-400' : 'bg-slate-100 text-slate-600'">{{ n.count }}</span>
           </template>
         </button>
       </nav>
@@ -488,7 +488,7 @@ onUnmounted(() => {
         class="group relative m-2 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
         :class="collapsed ? 'justify-center' : ''" @click="collapsed = !collapsed">
         <component :is="collapsed ? PanelLeftOpen : PanelLeftClose" class="h-4 w-4 shrink-0" />
-        <span v-if="collapsed" role="tooltip" class="pointer-events-none absolute left-full top-1/2 z-30 ml-3 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Expand menu</span>
+        <span v-if="collapsed" role="tooltip" class="pointer-events-none absolute left-full top-1/2 z-30 ml-3 -translate-y-1/2 whitespace-nowrap rounded-md bg-neutral-800 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Expand menu</span>
         <span v-else>Collapse</span>
       </button>
     </aside>
@@ -498,7 +498,7 @@ onUnmounted(() => {
     <section class="flex min-w-0 flex-1 flex-col" :class="collapsed ? 'bg-surface' : 'bg-surface-muted'">
       <!-- The developer console fills the whole area; the other sections sit on cards. -->
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :class="section === 'dev' ? '' : 'gap-3 p-4'">
-        <p v-if="err" role="alert" class="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">
+        <p v-if="err" role="alert" class="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:text-red-400">
           <span class="min-w-0 flex-1">{{ err }}</span>
           <button type="button" class="shrink-0 font-medium hover:underline" @click="err = ''">Dismiss</button>
         </p>
@@ -511,7 +511,7 @@ onUnmounted(() => {
             <div class="flex shrink-0 gap-1" role="group" aria-label="Status">
               <button v-for="o in statusOptions" :key="o.key" type="button" :aria-pressed="statusFilter === o.key"
                 class="rounded-full px-2.5 py-1 text-xs font-medium"
-                :class="statusFilter === o.key ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                :class="statusFilter === o.key ? 'bg-emerald-100 text-emerald-800 dark:text-emerald-400' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
                 @click="statusFilter = o.key">{{ o.label }}</button>
             </div>
             <span class="ml-auto shrink-0 pr-1 text-2xs tabular-nums text-ink-muted">
@@ -561,7 +561,7 @@ onUnmounted(() => {
                     </div>
                   </td>
                   <td class="px-3 py-1.5">
-                    <span class="flex items-center gap-1.5 text-xs" :class="onlineIds.has(u.id) ? 'text-emerald-700' : 'text-ink-muted'">
+                    <span class="flex items-center gap-1.5 text-xs" :class="onlineIds.has(u.id) ? 'text-emerald-700 dark:text-emerald-400' : 'text-ink-muted'">
                       <span class="h-2 w-2 rounded-full" :class="onlineIds.has(u.id) ? 'bg-emerald-500' : 'bg-slate-300'" />
                       {{ onlineIds.has(u.id) ? "Online" : "Offline" }}
                     </span>
@@ -569,7 +569,7 @@ onUnmounted(() => {
                 </tr>
               </tbody>
             </table>
-            <p v-if="!shownUsers.length" class="p-6 text-center text-sm text-slate-400">No people found</p>
+            <p v-if="!shownUsers.length" class="p-6 text-center text-sm text-ink-faint">No people found</p>
           </ScrollHint>
           <div v-if="shownUsers.length > PAGE_SIZE" class="flex shrink-0 items-center justify-between border-t border-line px-3 py-1.5 text-xs text-ink-muted">
             <span class="tabular-nums">{{ usersPage * PAGE_SIZE + 1 }}–{{ Math.min((usersPage + 1) * PAGE_SIZE, shownUsers.length) }} of {{ shownUsers.length }}</span>
@@ -607,7 +607,7 @@ onUnmounted(() => {
                     <span class="block text-2xs text-ink-muted">{{ count(g.members.length, "member", "members") }}</span>
                   </span>
                 </button>
-                <p v-if="!shownGroups.length" class="p-6 text-center text-sm text-slate-400">{{ groups.length ? "No group matches" : "No groups yet" }}</p>
+                <p v-if="!shownGroups.length" class="p-6 text-center text-sm text-ink-faint">{{ groups.length ? "No group matches" : "No groups yet" }}</p>
               </div>
               <form class="flex shrink-0 gap-1.5 border-t border-line p-2" @submit.prevent="addGroup">
                 <input v-model="newGroup" placeholder="New group name" :maxlength="GROUP_NAME_MAX" aria-label="New group name"
@@ -642,10 +642,10 @@ onUnmounted(() => {
                     :checked="selectedGroup.members.includes(u.id)"
                     @change="toggleMember(selectedGroup.id, u.id, selectedGroup.members.includes(u.id))" />
                 </label>
-                <p v-if="!groupPeople.length" class="p-6 text-center text-sm text-slate-400">No people found</p>
+                <p v-if="!groupPeople.length" class="p-6 text-center text-sm text-ink-faint">No people found</p>
               </div>
             </div>
-            <div v-else class="flex flex-1 items-center justify-center text-sm text-slate-400">
+            <div v-else class="flex flex-1 items-center justify-center text-sm text-ink-faint">
               {{ groups.length ? "Select a group" : "Create a group to add people to it" }}
             </div>
           </div>
@@ -691,7 +691,7 @@ onUnmounted(() => {
                     <MessageContent :text="n.message" text-class="truncate text-xs" img-class="max-h-8 max-w-full rounded" :max-h="32" />
                   </td>
                   <td class="px-2 py-1">
-                    <span class="flex items-center gap-1.5 text-2xs" :class="n.receipt === 'seen' ? 'text-sky-600' : 'text-ink-muted'">
+                    <span class="flex items-center gap-1.5 text-2xs" :class="n.receipt === 'seen' ? 'text-sky-600 dark:text-sky-400' : 'text-ink-muted'">
                       <ReceiptIcon :receipt="n.receipt" />
                       {{ receiptLabel[n.receipt] }}
                     </span>
@@ -704,7 +704,7 @@ onUnmounted(() => {
                 </tr>
               </tbody>
             </table>
-            <p v-if="!auditRows.length" class="p-6 text-center text-sm text-slate-400">
+            <p v-if="!auditRows.length" class="p-6 text-center text-sm text-ink-faint">
               {{ searching ? "Searching…" : searchLogs ? "No shouts match" : "No shouts found" }}
             </p>
             <p v-else-if="searchCapped" class="border-t border-line-soft px-4 py-2 text-center text-2xs text-ink-muted">

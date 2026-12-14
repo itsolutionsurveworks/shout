@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { supabase, type HeaderMessage } from "../../lib/supabase";
-import { THEMES, THEME_KEYS, type ThemeKey } from "../../lib/themes";
+import { THEMES, THEME_KEYS, themeColors, type ThemeKey } from "../../lib/themes";
+import { isDark } from "../../lib/appearance";
 import AppButton from "../ui/AppButton.vue";
 
 // The two things everyone sees: the message in the top bar and the app theme.
@@ -68,7 +69,7 @@ async function applyDraft() {
     <div class="grid grid-cols-2 items-start gap-3 p-3">
       <form class="min-w-0 rounded-lg border border-line-soft bg-surface" @submit.prevent="saveHeader">
         <h2 class="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-2 font-semibold">
-          Header message <span class="font-mono text-2xs font-normal text-amber-400">everyone sees this</span>
+          Header message <span class="font-mono text-2xs font-normal text-amber-700 dark:text-amber-300">everyone sees this</span>
         </h2>
         <div class="space-y-3 p-3">
           <div class="flex h-control items-center justify-end rounded-md bg-[var(--theme-header)] px-3" aria-label="Preview">
@@ -85,12 +86,12 @@ async function applyDraft() {
           <label class="flex cursor-pointer items-center justify-between gap-4">
             <span>Show in header</span>
             <input v-model="enabled" type="checkbox" role="switch" class="peer sr-only" @change="edited" />
-            <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-700 transition-colors peer-checked:bg-emerald-600 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400">
+            <span class="relative h-5 w-9 shrink-0 rounded-full bg-slate-300 transition-colors peer-checked:bg-emerald-600 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-600">
               <span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform" :class="enabled ? 'translate-x-4' : ''" />
             </span>
           </label>
           <div class="flex items-center justify-end gap-3">
-            <span role="status" class="mr-auto min-w-0 font-mono text-2xs" :class="headerResult?.failed ? 'text-red-400' : 'text-emerald-400'">{{ headerResult?.text }}</span>
+            <span role="status" class="mr-auto min-w-0 font-mono text-2xs" :class="headerResult?.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">{{ headerResult?.text }}</span>
             <AppButton type="submit" size="sm" :loading="saving">Save</AppButton>
           </div>
         </div>
@@ -98,19 +99,19 @@ async function applyDraft() {
 
       <form class="min-w-0 rounded-lg border border-line-soft bg-surface" @submit.prevent="applyDraft">
         <h2 class="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-2 font-semibold">
-          Theme <span class="font-mono text-2xs font-normal text-amber-400">everyone sees this</span>
+          Theme <span class="font-mono text-2xs font-normal text-amber-700 dark:text-amber-300">everyone sees this</span>
         </h2>
         <div class="space-y-3 p-3">
           <fieldset class="grid grid-cols-2 gap-2">
             <legend class="sr-only">App theme</legend>
             <label v-for="k in THEME_KEYS" :key="k" class="min-w-0 cursor-pointer" :title="THEMES[k].preview">
               <input v-model="draft" type="radio" name="theme" :value="k" class="peer sr-only" />
-              <span class="block overflow-hidden rounded-md border border-line peer-checked:border-emerald-400 peer-checked:ring-2 peer-checked:ring-emerald-400 peer-focus-visible:outline-2 peer-focus-visible:outline-white">
-                <span class="flex h-6 items-center gap-1.5 px-2" :style="{ background: THEMES[k].header }">
+              <span class="block overflow-hidden rounded-md border border-line peer-checked:border-emerald-600 peer-checked:ring-2 peer-checked:ring-emerald-600 peer-focus-visible:outline-2 peer-focus-visible:outline-white">
+                <span class="flex h-6 items-center gap-1.5 px-2" :style="{ background: themeColors(k, isDark).header }">
                   <span v-if="THEMES[k].badge" aria-hidden="true">{{ THEMES[k].badge }}</span>
                   <span class="truncate font-semibold" :class="k === 'default' ? 'text-white' : 'text-slate-800'">{{ THEMES[k].label }}</span>
                 </span>
-                <span class="flex h-6 items-center justify-between px-2" :style="{ background: THEMES[k].background }">
+                <span class="flex h-6 items-center justify-between px-2" :style="{ background: themeColors(k, isDark).background }">
                   <span class="h-1.5 w-8 rounded-full" :style="{ background: THEMES[k].accent }" />
                   <span v-if="k === themeKey" class="font-mono text-2xs text-slate-600">live</span>
                 </span>
@@ -119,7 +120,7 @@ async function applyDraft() {
           </fieldset>
           <p class="text-ink-muted">{{ THEMES[draft].preview }}</p>
           <div class="flex items-center justify-end gap-3">
-            <span role="status" class="mr-auto min-w-0 font-mono text-2xs" :class="themeResult?.failed ? 'text-red-400' : 'text-emerald-400'">{{ themeResult?.text }}</span>
+            <span role="status" class="mr-auto min-w-0 font-mono text-2xs" :class="themeResult?.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">{{ themeResult?.text }}</span>
             <AppButton type="submit" size="sm" :loading="applying" :disabled="draft === themeKey">Apply</AppButton>
           </div>
         </div>

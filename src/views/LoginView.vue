@@ -43,7 +43,7 @@ async function login() {
 </script>
 
 <template>
-  <div class="relative flex min-h-0 flex-1 items-center justify-center bg-white">
+  <div class="relative flex min-h-0 flex-1 items-center justify-center bg-surface">
     <!-- shrink-0: the form keeps its 300px width, so App.vue's fitWindow() measures the real size, not a squeezed one -->
     <form class="w-[300px] shrink-0 space-y-3 px-5 pb-6 pt-3" @submit.prevent="login">
       <div class="flex flex-col items-center text-center">
@@ -51,10 +51,10 @@ async function login() {
         <h1 class="text-2xl font-semibold leading-tight">Sign In to Shout</h1>
       </div>
       <input ref="emailInput" v-model="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required
-        class="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+        class="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm placeholder:text-slate-500 focus:bg-surface focus:outline-none focus:ring-1 focus:ring-emerald-500" />
       <input ref="passwordInput" v-model="password" type="password" placeholder="Password" aria-label="Password"
         autocomplete="current-password" required
-        class="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm placeholder:text-slate-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+        class="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm placeholder:text-slate-500 focus:bg-surface focus:outline-none focus:ring-1 focus:ring-emerald-500" />
       <button :disabled="busy"
         class="w-full rounded-full bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50">
         {{ busy ? "Signing in…" : "Sign in" }}

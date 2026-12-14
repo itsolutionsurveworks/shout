@@ -10,7 +10,7 @@ const label = computed(() => (props.receipt ? receiptLabel[props.receipt] : ""))
 
 <template>
   <svg v-if="receipt" viewBox="0 0 16 11" class="h-3 w-4 shrink-0 transition-colors duration-300"
-    :class="receipt === 'seen' ? 'text-sky-500' : 'text-slate-400'"
+    :class="receipt === 'seen' ? 'text-sky-500' : 'text-ink-faint'"
     fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
     role="img" :aria-label="label">
     <title>{{ label }}</title>

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark:... classes follow the "dark" class on <html> (see lib/appearance.ts), not Windows directly. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Single source of truth for typography. Every text-* class in the app resolves to these tokens:
    one font family and a size ceiling of 12px (the ChatList username). Do not use text-[Npx] values. */
 @theme {
@@ -34,7 +37,8 @@
   --color-line-soft: var(--color-slate-100);
   --color-ink: var(--color-slate-800);
   --color-ink-muted: var(--color-slate-500);
-  --color-ink-faint: var(--color-slate-400);
+  --color-ink-faint: #7b8a9f; /* the lightest gray used for text: still readable on white */
+  --color-wallpaper: #efeae2; /* behind chat bubbles */
 
   /* The only text above 12px: the incoming shout popup, which is read from across a desk.
      (text-shout, text-shout-name) Nothing else should use these. */
@@ -52,19 +56,33 @@
   --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
 }
 
-/* The developer panel is a dark console. It redefines the shared color names, so anything placed
-   in it (search box, buttons, borders) turns dark without a second version. */
-.console {
-  --color-surface: var(--color-slate-900);
-  --color-surface-muted: var(--color-slate-950);
-  --color-line: var(--color-slate-700);
-  --color-line-soft: var(--color-slate-800);
-  --color-ink: var(--color-slate-200);
-  --color-ink-muted: var(--color-slate-400);
-  --color-ink-faint: var(--color-slate-500);
-  color: var(--color-ink);
+/* Dark mode. Screens are written with the grays and pale tints below, so turning these around here
+   turns every screen dark. Dark gray (slate-700 to 900) therefore means "strong text", never a dark
+   background: for that use black or neutral. */
+html.dark {
   color-scheme: dark;
+  --color-surface: #172033;      /* panels, cards, bars */
+  --color-wallpaper: #0d1422;
+  --color-ink-faint: #7585a0;
+  --color-slate-50: #101828;     /* page behind the panels */
+  --color-slate-100: #222d43;    /* soft fills, hover */
+  --color-slate-200: #2e3a54;    /* borders */
+  --color-slate-300: #40506e;
+  --color-slate-400: #7585a0;    /* faint text */
+  --color-slate-500: #94a3b8;    /* muted text */
+  --color-slate-600: #b4c0d3;
+  --color-slate-700: #ccd5e3;
+  --color-slate-800: #e2e8f0;    /* text */
+  --color-slate-900: #f1f5f9;    /* strong text */
+  --color-emerald-50: #10302a;
+  --color-emerald-100: #134239;  /* sent bubbles, selected chips */
+  --color-red-50: #361b23;
+  --color-red-100: #572831;
+  --color-amber-50: #31280f;
+  --color-amber-100: #463614;
 }
+
+/* Developer panel fields. */
 .dev-field {
   width: 100%;
   height: var(--spacing-control);
@@ -74,7 +92,7 @@
   background: var(--color-surface-muted);
   font-size: var(--text-xs);
 }
-.dev-field:focus { outline: none; border-color: var(--color-emerald-400); }
+.dev-field:focus { outline: none; border-color: var(--color-emerald-600); }
 /* Name and value rows. */
 .dev-pairs {
   display: grid;
@@ -191,7 +209,7 @@ html[data-theme="default"] .app-tab-idle:hover { background: rgb(255 255 255 / 0
   html[data-theme="default"] header .hdr-fg:focus-visible,
   html[data-theme="default"] header nav button:focus-visible,
   .on-dark :focus-visible { outline-color: #fff; }
-  .console :focus-visible { outline-color: var(--color-emerald-400); }
+  html.dark :focus-visible { outline-color: var(--color-emerald-400); }
 }
 
 /* Reduce motion (OS setting): decoration and transitions stop. Loading spinners keep turning, because

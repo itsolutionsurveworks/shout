@@ -64,9 +64,9 @@ const acked = computed(() => lines.value.filter((l) => l.status === "acked").len
           </p>
           <p v-else class="text-2xs text-slate-500">Not online · not sent</p>
         </div>
-        <span v-if="l.status === 'acked'" class="shrink-0 text-xs font-medium tabular-nums text-sky-600">{{ l.latency }}</span>
-        <span v-else-if="l.status === 'pending'" class="shrink-0 text-2xs text-slate-400">No ack yet</span>
-        <span v-else class="shrink-0 text-2xs text-slate-400">—</span>
+        <span v-if="l.status === 'acked'" class="shrink-0 text-xs font-medium tabular-nums text-sky-600 dark:text-sky-400">{{ l.latency }}</span>
+        <span v-else-if="l.status === 'pending'" class="shrink-0 text-2xs text-ink-faint">No ack yet</span>
+        <span v-else class="shrink-0 text-2xs text-ink-faint">—</span>
       </div>
     </section>
   </SidePanel>

@@ -12,6 +12,7 @@ export interface ThemeDef {
   accent: string;         // active tab edge, focus highlights
   overlay: ThemeOverlay;  // subtle animated decoration behind the content
   preview: string;        // one-line description shown in the Dev panel
+  dark: { header: string; background: string }; // the same theme in dark mode
 }
 
 export const THEMES: Record<ThemeKey, ThemeDef> = {
@@ -22,6 +23,7 @@ export const THEMES: Record<ThemeKey, ThemeDef> = {
     accent: "#047857",
     overlay: "none",
     preview: "The standard look",
+    dark: { header: "#047857", background: "#101828" },
   },
   christmas: {
     label: "Christmas",
@@ -31,6 +33,7 @@ export const THEMES: Record<ThemeKey, ThemeDef> = {
     accent: "#15803d",
     overlay: "snow",
     preview: "Red and green with falling snow",
+    dark: { header: "linear-gradient(90deg, #6f1d1d 0%, #1f2937 50%, #14532d 100%)", background: "#0e1a17" },
   },
   halloween: {
     label: "Halloween",
@@ -40,6 +43,7 @@ export const THEMES: Record<ThemeKey, ThemeDef> = {
     accent: "#ea580c",
     overlay: "none",
     preview: "Pumpkin orange fading into dusk purple",
+    dark: { header: "linear-gradient(90deg, #7c2d12 0%, #6b2f0f 55%, #3b1d6e 100%)", background: "#1a1412" },
   },
   new_year: {
     label: "New Year",
@@ -49,16 +53,28 @@ export const THEMES: Record<ThemeKey, ThemeDef> = {
     accent: "#7c3aed",
     overlay: "confetti",
     preview: "Indigo and gold with confetti",
+    dark: { header: "linear-gradient(90deg, #2c2a72 0%, #5c3a0e 100%)", background: "#121022" },
   },
 };
 
 export const THEME_KEYS = Object.keys(THEMES) as ThemeKey[];
 export const isThemeKey = (v: unknown): v is ThemeKey => typeof v === "string" && v in THEMES;
 
+/** The theme's colors for the given mode. */
+export function themeColors(key: ThemeKey, dark: boolean): ThemeDef {
+  const t = THEMES[key] ?? THEMES.default;
+  return dark ? { ...t, ...t.dark } : t;
+}
+
+let applied: ThemeKey = "default";
+/** Applies the current theme again, after switching between light and dark. */
+export const reapplyTheme = () => applyTheme(applied);
+
 // Writes the theme's tokens into CSS variables and tags <html> so CSS can react to the theme.
 export function applyTheme(key: ThemeKey) {
-  const t = THEMES[key] ?? THEMES.default;
+  applied = key;
   const root = document.documentElement;
+  const t = themeColors(key, root.classList.contains("dark"));
   root.style.setProperty("--theme-header", t.header);
   root.style.setProperty("--theme-bg", t.background);
   root.style.setProperty("--theme-accent", t.accent);

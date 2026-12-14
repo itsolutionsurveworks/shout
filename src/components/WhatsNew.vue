@@ -30,10 +30,10 @@ onMounted(() => {
   <AppDialog :open="open" title="What's new" @close="close">
     <div class="space-y-5 pr-1">
       <section v-for="r in CHANGELOG" :key="r.version">
-        <h3 class="text-sm font-semibold">v{{ r.version }} <span class="font-normal text-slate-400">· {{ r.date }}</span></h3>
+        <h3 class="text-sm font-semibold">v{{ r.version }} <span class="font-normal text-ink-faint">· {{ r.date }}</span></h3>
         <template v-for="s in sections" :key="s.key">
           <div v-if="r[s.key]?.length" class="mt-2">
-            <p class="text-xs font-medium uppercase tracking-wide text-slate-400">{{ s.label }}</p>
+            <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">{{ s.label }}</p>
             <ul class="ml-4 list-disc text-sm text-slate-600">
               <li v-for="item in r[s.key]" :key="item">{{ item }}</li>
             </ul>

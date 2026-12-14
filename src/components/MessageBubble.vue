@@ -17,7 +17,7 @@ const isImage = computed(() => !!gifUrl(props.msg.message));
   <div class="group flex flex-col" :class="[msg.mine ? 'items-end' : 'items-start', first ? 'mt-2' : 'mt-0.5']">
     <div class="relative max-w-[min(85%,32rem)] rounded-xl px-2.5 py-1.5 shadow-sm"
       :class="msg.mine ? ['bg-emerald-100', first ? 'rounded-tr-none' : ''] : ['bg-surface', first ? 'rounded-tl-none' : '']">
-      <p v-if="senderName && first" class="text-xs font-semibold text-emerald-700">{{ senderName }}</p>
+      <p v-if="senderName && first" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ senderName }}</p>
       <button v-if="msg.mine" type="button"
         class="absolute -left-6 top-1 rounded-full p-0.5 text-slate-500 opacity-0 transition-opacity hover:bg-slate-200 hover:text-slate-800 focus-visible:opacity-100 group-hover:opacity-100"
         title="Message info" aria-label="Message info" @click="$emit('info')"><Info class="h-4 w-4" /></button>

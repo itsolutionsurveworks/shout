@@ -1,7 +1,7 @@
 // Drives the built app in headless Edge. Every request to https://mock.local is answered here, so
 // nothing leaves the machine. Started by run.mjs: node tests/ui/drive.mjs <dist> <outDir> <version>
 import { spawn } from "node:child_process";
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync } from "node:fs";
 import { join, extname } from "node:path";
 import { tmpdir } from "node:os";
 import { EDGE } from "./edge.mjs";
@@ -147,6 +147,7 @@ const boot = (o) => `(() => {
       expires_at: Math.floor(Date.now() / 1000) + ${o.expired ? -600 : 86400},
       user: { id: "${ME}", aud: "authenticated", email: "riza@example.test", user_metadata: {} } }));
     if (${!o.whatsNew}) localStorage.setItem("oas-changelog-seen", "${VERSION}");
+    if (${!!o.appearance}) localStorage.setItem("oas-appearance", "${o.appearance}");
     const size = ${JSON.stringify(o.savedSize ?? null)};
     if (size) localStorage.setItem("oas-window:" + size.view, JSON.stringify({ width: size.width, height: size.height, maximized: false }));
   }
@@ -231,6 +232,42 @@ const key = async (k) => {
 const text = () => js("document.body.innerText");
 let failed = 0;
 const check = (name, ok) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"} ${name}`); };
+const windowsMode = (mode) => cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: mode }] });
+const isDarkNow = () => js("document.documentElement.classList.contains('dark')");
+// Every piece of text on screen against what is behind it: returns those below a contrast of 3 to 1.
+const faint = () => js(`(() => {
+  const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const over = (top, under) => under.map((v, i) => top[i] * top[3] + v * (1 - top[3]));
+  const behind = (el) => {
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.backgroundImage.includes("linear-gradient")) return null;
+      const c = rgba(s.backgroundColor);
+      if (c[3] > 0) layers.push(c);
+      if (c[3] > 0.99) break;
+    }
+    return layers.reverse().reduce((base, layer) => over(layer, base), [255, 255, 255]);
+  };
+  const light = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const found = [];
+  for (const el of document.querySelectorAll("body *")) {
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    if (!box.width || !box.height || style.visibility === "hidden" || el.closest("[role=tooltip], .sr-only, [aria-hidden=true], :disabled")) continue;
+    let opacity = 1;
+    for (let e = el; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
+    if (opacity < 0.9) continue;
+    const bg = behind(el);
+    if (!bg) continue;
+    const a = light(over(rgba(style.color), bg)), b = light(bg);
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (ratio < 3) found.push(ratio.toFixed(1) + " " + el.textContent.trim().slice(0, 30) + " [" + el.className + "]");
+  }
+  return found;
+})()`);
 const atBottom = () => js(`(() => { const el = [...document.querySelectorAll("[data-thread]")].find((e) => e.offsetParent && e.innerText.includes("Message number")); return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 40 && el.scrollHeight > el.clientHeight; })()`);
 // A change pushed by the server over Realtime.
 const push = (type, record) => js(`(() => {
@@ -660,6 +697,72 @@ try {
   check(`the popup keeps its height through Reply and Cancel (${closed}, ${open_}, ${await popupHeight()})`, open_ === closed && (await popupHeight()) === closed);
   await clickText("button", "Reply");
   await fitShot("11-popup-reply");
+
+  // light and dark
+  await windowsMode("dark");
+  await open({}, 800, 604);
+  check("the app follows Windows into dark", await isDarkNow());
+  await windowsMode("light");
+  await sleep(300);
+  check("and back to light, without a restart", !(await isDarkNow()));
+  await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
+  await clickText("[role=menuitemradio]", "Dark");
+  check("the switch in the account menu overrides it", await isDarkNow());
+  await restart();
+  check("and is remembered", await isDarkNow());
+  await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
+  await clickText("[role=menuitemradio]", "System");
+  check("System goes back to following Windows", !(await isDarkNow()));
+  await open({ pending: true, alert: true, appearance: "dark" }, 460, 360);
+  await sleep(800);
+  check("the popup follows the chosen mode", await isDarkNow());
+
+  // every screen, in both modes, must stay readable
+  for (const mode of ["light", "dark"]) {
+    const poor = [];
+    const look = async (name) => {
+      for (const f of await faint()) poor.push(name + ": " + f);
+      if (mode === "dark") await shot("dark-" + name);
+    };
+    const menu = async (label) => {
+      await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
+      if (label) await clickText("[role=menuitem]", label);
+    };
+    const a = { appearance: mode };
+    await open({ ...a, signedOut: true }, 300, 300); await look("signin");
+    await open({ ...a, manyQuick: true }, 800, 604);
+    await clickText("button", "Ana Cruz"); await look("chat");
+    await js(`document.querySelector('[aria-label="Emoji and GIFs"]').click()`); await sleep(500); await look("emoji"); await key("Escape");
+    await js(`document.querySelector('[aria-label="Edit quick shouts"]').click()`); await sleep(500); await look("quick-edit"); await key("Escape");
+    await js(`[...document.querySelectorAll('[aria-label="Message info"]')].at(-1).click()`); await sleep(500); await look("info"); await key("Escape");
+    await clickText("button", "Front Desk");
+    await js(`document.querySelector('[title="Group info"]').click()`); await sleep(500); await look("group"); await key("Escape");
+    await menu(); await look("menu"); await key("Escape");
+    await menu("Edit profile"); await look("profile"); await key("Escape");
+    await menu("What's new"); await look("whatsnew"); await key("Escape");
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 920, height: 604, deviceScaleFactor: 1, mobile: false });
+    await clickText("header button", "Manage"); await look("users");
+    await clickText("aside button", "Groups"); await look("groups");
+    await clickText("aside button", "Audit log"); await sleep(600); await look("audit");
+    await clickText("aside button", "Dev");
+    for (const tool of ["Releases", "Broadcast", "Test", "Connection", "Device"]) {
+      await clickText("[role=tab]", tool); await look("dev-" + tool.toLowerCase());
+    }
+    await open({ ...a, role: "receiver", header: "Fire drill at 3 PM", unanswered: true }, 400, 604); await look("receiver");
+    await open({ ...a, pending: true, alert: true }, 460, 360); await sleep(800); await look("popup");
+    await clickText("button", "Reply"); await look("popup-reply");
+    check(`text is readable on every screen in ${mode} mode (${poor.length} faint)`, !poor.length);
+    for (const p of [...new Set(poor)].slice(0, 30)) console.log("  ", p.slice(0, 220));
+  }
+  await windowsMode("light");
+
+  // no fixed colors that would stay light in dark mode
+  const sources = readdirSync("src", { recursive: true }).filter((f) => /\.vue$/.test(f));
+  const fixed = sources.flatMap((f) => readFileSync(join("src", f), "utf8").split("\n")
+    .filter((line) => /(?<![\w-])(bg-white(?!\/20)|border-white|bg-slate-(700|800|900)|bg-\[#)/.test(line) && !/translate-x-4|text-neutral-800|border-t-emerald-600 shadow/.test(line))
+    .map((line) => f + ": " + line.trim().slice(0, 100)));
+  check("no fixed light or dark colors are left in the screens", !fixed.length);
+  for (const f of fixed.slice(0, 8)) console.log("  ", f);
 
   // server unreachable with an expired session: not a sign-out
   await open({ offline: true, expired: true }, 800, 604);

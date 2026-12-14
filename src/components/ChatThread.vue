@@ -219,12 +219,12 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
           class="flex h-bar w-full items-center gap-2.5 px-3 text-left hover:bg-slate-100" @click="showMembers = true">
           <GroupAvatar :group="group" size-class="h-8 w-8" />
           <span class="truncate text-xs font-semibold">{{ group.name }}</span>
-          <span class="shrink-0 text-xs" :class="isOnline ? 'text-emerald-600' : 'text-ink-muted'">{{ subtitle }}</span>
+          <span class="shrink-0 text-xs" :class="isOnline ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-muted'">{{ subtitle }}</span>
         </button>
         <div v-else class="flex h-bar items-center gap-2.5 px-3">
           <UserAvatar v-if="user" :user="user" size-class="h-8 w-8" />
           <h2 class="truncate text-xs font-semibold">{{ user?.full_name }}</h2>
-          <span class="shrink-0 text-xs" :class="isOnline ? 'text-emerald-600' : 'text-ink-muted'">{{ subtitle }}</span>
+          <span class="shrink-0 text-xs" :class="isOnline ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-muted'">{{ subtitle }}</span>
         </div>
       </header>
 
@@ -232,7 +232,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         @scroll="updateAtBottom" @load.capture="onMediaLoad">
         <div v-if="canEarlier" class="flex justify-center pt-2">
           <button type="button" :disabled="loadingEarlier" @click="loadEarlier"
-            class="rounded-full bg-white px-3 py-1 text-2xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50">
+            class="rounded-full bg-surface px-3 py-1 text-2xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50">
             {{ loadingEarlier ? "Loading…" : "Load earlier messages" }}
           </button>
         </div>
@@ -241,7 +241,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         </p>
         <template v-for="{ m, sep, first } in items" :key="m.key">
           <div v-if="sep" class="mt-2 flex justify-center">
-            <span class="rounded-lg bg-white/90 px-3 py-1 text-2xs font-medium uppercase text-slate-500 shadow-sm">{{ sep }}</span>
+            <span class="rounded-lg bg-surface/90 px-3 py-1 text-2xs font-medium uppercase text-slate-500 shadow-sm">{{ sep }}</span>
           </div>
           <MessageBubble :msg="m" :first="first" :sender-name="!m.mine && group ? nameOf(m.sender_id) : ''" @info="infoKey = m.key" />
         </template>
@@ -275,13 +275,13 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         </Transition>
         <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="sendPhoto" />
         <button type="button" aria-label="Send photo" title="Send photo. Chat photos are cleared every Friday night" :disabled="uploading || !canSend"
-          class="flex h-control w-8 shrink-0 items-center justify-center rounded-full text-emerald-600 transition-colors hover:bg-surface disabled:opacity-40"
+          class="flex h-control w-8 shrink-0 items-center justify-center rounded-full text-emerald-600 dark:text-emerald-400 transition-colors hover:bg-surface disabled:opacity-40"
           @click="showPicker = false; fileInput?.click()">
           <ImagePlus class="h-4 w-4" />
         </button>
         <button ref="pickerToggle" type="button" aria-label="Emoji and GIFs" title="Emoji and GIFs" :disabled="!canSend" :aria-expanded="showPicker"
           class="flex h-control w-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40"
-          :class="showPicker ? 'bg-emerald-600 text-white' : 'text-emerald-600 hover:bg-surface'"
+          :class="showPicker ? 'bg-emerald-600 text-white' : 'text-emerald-600 dark:text-emerald-400 hover:bg-surface'"
           @click="showPicker = !showPicker">
           <Smile class="h-4 w-4" />
         </button>
@@ -290,7 +290,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
             class="h-control w-full rounded-full border border-line bg-surface pl-3.5 text-sm focus:border-emerald-600 focus:outline-none disabled:bg-slate-50"
             :class="nearLimit ? 'pr-16' : 'pr-3.5'" />
           <span v-if="nearLimit" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-2xs tabular-nums"
-            :class="draft.length >= maxFor(draft) ? 'font-semibold text-red-600' : 'text-ink-muted'">
+            :class="draft.length >= maxFor(draft) ? 'font-semibold text-red-600 dark:text-red-400' : 'text-ink-muted'">
             {{ draft.length }}/{{ maxFor(draft) }}
           </span>
         </div>

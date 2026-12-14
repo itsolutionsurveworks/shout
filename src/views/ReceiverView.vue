@@ -195,14 +195,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-white">
+  <div class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
     <!-- Chat wallpaper -->
-    <div ref="scroller" data-thread class="min-h-0 flex-1 space-y-1.5 overflow-auto bg-[#efeae2] px-4 py-3"
+    <div ref="scroller" data-thread class="min-h-0 flex-1 space-y-1.5 overflow-auto bg-wallpaper px-4 py-3"
       @scroll="onScroll" @load.capture="onMediaLoad">
-      <p v-if="earlierError" class="text-center text-2xs text-red-600" role="alert">{{ earlierError }}</p>
+      <p v-if="earlierError" class="text-center text-2xs text-red-600 dark:text-red-400" role="alert">{{ earlierError }}</p>
       <div v-if="canEarlier && items.length" class="flex justify-center pb-1">
         <button type="button" :disabled="loadingEarlier" @click="pressEarlier"
-          class="rounded-full bg-white px-3 py-1 text-2xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50">
+          class="rounded-full bg-surface px-3 py-1 text-2xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50">
           {{ loadingEarlier ? "Loading…" : "Load earlier messages" }}
         </button>
       </div>
@@ -211,23 +211,23 @@ onUnmounted(() => {
       </p>
       <template v-for="g in groups" :key="g.id">
         <div v-if="g.sep" class="flex justify-center py-1">
-          <span class="rounded-lg bg-white/90 px-3 py-1 text-2xs font-medium uppercase text-ink-muted shadow-sm">{{ g.sep }}</span>
+          <span class="rounded-lg bg-surface/90 px-3 py-1 text-2xs font-medium uppercase text-ink-muted shadow-sm">{{ g.sep }}</span>
         </div>
         <div class="flex items-start gap-2 pt-1">
           <UserAvatar :user="senders[g.senderId] ?? { id: g.senderId }" size-class="h-8 w-8" />
           <div class="flex min-w-0 flex-1 flex-col items-start gap-1">
-            <p class="text-xs font-semibold text-emerald-700">{{ nameOf(g.senderId) }}</p>
+            <p class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ nameOf(g.senderId) }}</p>
             <!-- Unanswered shouts stand out; answered ones only carry a small tick. -->
             <div v-for="n in g.list" :key="n.id" class="max-w-[min(100%,28rem)] rounded-lg px-2.5 py-1.5 shadow-sm"
               :class="n.status === 'acknowledged' ? 'bg-surface' : 'border-l-4 border-amber-500 bg-amber-50'">
               <MessageContent :text="n.message" text-class="text-sm text-slate-900" />
               <div class="mt-0.5 flex items-center justify-end gap-1 text-2xs text-ink-muted">
-                <span v-if="n.status !== 'acknowledged'" class="mr-1 flex items-center gap-1 font-semibold text-amber-800">
+                <span v-if="n.status !== 'acknowledged'" class="mr-1 flex items-center gap-1 font-semibold text-amber-800 dark:text-amber-300">
                   <Clock class="h-3 w-3" />Waiting for you
                 </span>
                 <span>{{ time(n.created_at) }}</span>
                 <span v-if="n.status === 'acknowledged'" role="img" aria-label="Acknowledged" title="Acknowledged">
-                  <CheckCheck class="h-3.5 w-3.5 text-emerald-600" />
+                  <CheckCheck class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 </span>
               </div>
             </div>

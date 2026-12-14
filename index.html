@@ -1,5 +1,17 @@
 <!doctype html>
 <html lang="en">
-  <head><meta charset="UTF-8" /><title>Office Shout</title></head>
+  <head><meta charset="UTF-8" /><title>Office Shout</title>
+    <!-- Dark mode before the first paint, so there is no white flash (see src/lib/appearance.ts). The
+         popup window is transparent and must get no page background. -->
+    <script>
+      try {
+        const chosen = localStorage.getItem("oas-appearance");
+        if (chosen === "dark" || (chosen !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.classList.add("dark");
+          if (window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label !== "alert") document.documentElement.style.background = "#101828";
+        }
+      } catch {}
+    </script>
+  </head>
   <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
 </html>

@@ -67,7 +67,7 @@ async function send() {
             class="rounded-full border border-line px-2.5 py-0.5 text-ink-muted hover:text-ink" @click="message = p.text">{{ p.label }}</button>
         </div>
         <div class="flex items-center justify-end gap-3">
-          <span role="status" class="mr-auto min-w-0 whitespace-pre-wrap font-mono text-2xs" :class="result?.failed ? 'text-red-400' : 'text-emerald-400'">{{ result?.text }}</span>
+          <span role="status" class="mr-auto min-w-0 whitespace-pre-wrap font-mono text-2xs" :class="result?.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">{{ result?.text }}</span>
           <AppButton type="submit" size="sm" :loading="sending">Send test shout</AppButton>
         </div>
       </div>
