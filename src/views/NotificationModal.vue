@@ -10,6 +10,7 @@ import { onActive } from "../lib/active";
 import { gifUrl, imageSize } from "../lib/media";
 import { useEscape } from "../lib/dismiss";
 import { syncAppearance } from "../lib/appearance";
+import { SHOUT_OPEN_KEY } from "../lib/updater";
 
 const props = defineProps<{ me: Profile }>();
 
@@ -207,7 +208,10 @@ function stopRepop() {
   repop = undefined;
 }
 
-watch(() => queue.value.length, (len) => (len > 0 ? startRepop() : stopRepop()));
+watch(() => queue.value.length, (len) => {
+  localStorage.setItem(SHOUT_OPEN_KEY, String(len)); // the main window holds updates while this is open
+  if (len > 0) startRepop(); else stopRepop();
+}, { immediate: true });
 
 // Pull every shout still waiting for this user. Runs on connect, after every reconnect, and on a
 // timer, so a shout is never missed even if the realtime socket dropped (the alert window is

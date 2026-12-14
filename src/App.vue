@@ -4,7 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { isAdminRole, listen, supabase, type HeaderMessage, type Profile } from "./lib/supabase";
 import { onlineIds, startPresence, stopPresence } from "./lib/presence";
-import { checkForUpdates, startUpdateChecks, stopUpdateChecks, updateActivity, updateNotice } from "./lib/updater";
+import { checkForUpdates, checkIfStale, installUpdate, startUpdateChecks, stopUpdateChecks, updateActivity, updateNotice, updateWaiting } from "./lib/updater";
 import { applyTheme, isThemeKey, THEMES, type ThemeKey } from "./lib/themes";
 import { onRefresh, refreshAll, refreshedAt, refreshing, refreshState, refreshStep } from "./lib/refresh";
 import { fitWindow, rememberWindowSize, type ViewKey } from "./lib/windowSize";
@@ -58,12 +58,15 @@ async function loadHeaderMessage() {
 // The top bar says something only when there is something to say, highest priority first:
 // server unreachable > update downloading or installing > update failed > refresh failed > header message.
 // A routine update check and a routine refresh show only as the spinning refresh button.
-const notice = computed<{ text: string; tone: "message" | "busy" | "error" } | null>(() => {
+const notice = computed<{ text: string; tone: "message" | "busy" | "error"; action?: () => void } | null>(() => {
   if (unreachable.value) return { text: "Can't reach the server. Showing saved data.", tone: "error" };
   const activity = updateActivity.value;
   if (activity && !activity.startsWith("Checking")) return { text: activity, tone: "busy" };
   const update = updateNotice.value;
   if (update) return { text: update.text, tone: update.error ? "error" : "message" };
+  const waiting = updateWaiting.value;
+  if (waiting?.asks) return { text: "Update ready. Click to install, then choose Yes.", tone: "message", action: () => void installUpdate() };
+  if (waiting) return { text: "Update ready. It installs when you're done.", tone: "message" };
   if (refreshState.value === "error") return { text: "Refresh failed. Try again.", tone: "error" };
   if (headerMessage.value?.enabled && headerMessage.value.message) return { text: headerMessage.value.message, tone: "message" };
   return null;
@@ -211,12 +214,14 @@ onMounted(async () => {
       if (!isFresh("header", 30 * MINUTES)) void loadHeaderMessage();
       if (!isFresh("theme", 60 * MINUTES)) void loadTheme();
       if (me.value && !isFresh("profile", 30 * MINUTES)) void loadProfile(me.value.id);
+      checkIfStale(30 * MINUTES);
     });
     // A developer's "Push update" changes this row; every open app checks for the new release now.
     updateChannel = supabase.channel("app-update")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_update" },
-        () => void checkForUpdates());
-    listen(updateChannel);
+        () => void checkForUpdates(true));
+    // A push sent while the connection was down is not delivered later, so look after reconnecting.
+    listen(updateChannel, (status) => { if (status === "SUBSCRIBED") checkIfStale(MINUTES); });
   }
   // Paint from the cache first: the saved theme, and the saved profile when it belongs to the stored session.
   // Fresh data then replaces these values as soon as the requests finish.

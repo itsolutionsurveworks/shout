@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { supabase, roleLabel, type Profile } from "../../lib/supabase";
 import { cacheEntries, clearCache } from "../../lib/cache";
-import { checkForUpdates, updateActivity, updateNotice } from "../../lib/updater";
+import { checkForUpdates, updateActivity, updateNotice, updateWaiting } from "../../lib/updater";
 import { refreshAll, refreshing, refreshState } from "../../lib/refresh";
 import { forgetWindowSizes } from "../../lib/windowSize";
 import AppButton from "../ui/AppButton.vue";
@@ -49,7 +49,7 @@ async function checkUpdate() {
   say("Checking…");
   const status = await checkForUpdates();
   if (status === "up-to-date") say("Up to date");
-  else if (status === "ready") say("Installing the new release");
+  else if (status === "ready") say(updateWaiting.value ? "New release downloaded. See the message in the top bar." : "Installing the new release");
   else say(updateNotice.value?.text ?? "The check failed", true);
 }
 async function refresh() {

@@ -5,7 +5,12 @@ import { computed, ref, watch } from "vue";
 import { LoaderCircle, Megaphone, TriangleAlert } from "lucide-vue-next";
 import { useEscape } from "../lib/dismiss";
 
-const props = defineProps<{ notice: { text: string; tone: "message" | "busy" | "error" } | null; strip?: boolean }>();
+// A notice with an action runs it when clicked, instead of opening its text.
+const props = defineProps<{ notice: { text: string; tone: "message" | "busy" | "error"; action?: () => void } | null; strip?: boolean }>();
+function press() {
+  if (props.notice?.action) return props.notice.action();
+  open.value = !props.strip && !open.value;
+}
 
 const icon = computed(() => ({ message: Megaphone, busy: LoaderCircle, error: TriangleAlert })[props.notice?.tone ?? "message"]);
 const open = ref(false);
@@ -19,9 +24,9 @@ watch(() => !props.notice, (gone) => { if (gone) open.value = false; });
   <div :class="strip ? 'relative z-10 shrink-0' : 'relative flex min-w-0 flex-1 justify-center'">
     <div role="status" :class="{ 'flex min-w-0 max-w-full': !strip }">
       <Transition name="notice" mode="out-in">
-        <component :is="strip ? 'p' : 'button'" v-if="notice" :key="notice.tone" class="notice"
+        <component :is="strip && !notice.action ? 'p' : 'button'" v-if="notice" :key="notice.tone" class="notice"
           :class="strip ? 'notice-strip' : 'notice-pill'" :data-tone="notice.tone"
-          v-bind="strip ? {} : { type: 'button', title: notice.text, 'aria-expanded': open }" @click="open = !strip && !open">
+          v-bind="strip && !notice.action ? {} : { type: 'button', title: notice.text, 'aria-expanded': notice.action ? undefined : open }" @click="press">
           <span class="notice-icon" aria-hidden="true">
             <component :is="icon" class="h-3.5 w-3.5" :class="{ 'animate-spin': notice.tone === 'busy' }" />
           </span>
