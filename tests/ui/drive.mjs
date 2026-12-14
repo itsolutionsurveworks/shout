@@ -889,11 +889,17 @@ try {
   const thread = () => js("document.querySelector('[data-audit-thread]').innerText");
   const titles = await list();
   check(`chats is the default view, one row per conversation (${titles.join(" | ")})`,
-    titles.length === 3 && titles.includes("Ana Cruz ↔ Riza Santos") && titles.includes("Ben Reyes ↔ Riza Santos") && titles.includes("Front Desk"));
+    titles.length === 3 && ["Ana Cruz ↔ Riza Santos", "Ben Reyes ↔ Riza Santos", "Front Desk"].every((want) => titles.some((t) => t.split(" ↔ ").sort().join(" ↔ ") === want)));
   await shot("44-audit-chats-group");
   const readsAtOpen = reads();
   await clickText("[data-conversations] button", "Ana Cruz");
   check("a pair shows one person on each side", await js(`(() => { const all = [...document.querySelectorAll('[data-audit-thread] .group')]; return all.some((b) => b.className.includes("items-end")) && all.some((b) => b.className.includes("items-start")); })()`));
+  const latest = world.notes.filter((n) => !n.group_id && [n.sender_id, n.recipient_id].sort().join() === [ANA, ME].sort().join())
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).at(-1);
+  const sentBy = latest.sender_id === ANA ? "Ana Cruz" : "Riza Santos";
+  check(`whoever sent the latest message is named first (${sentBy})`, (await list()).some((t) => t.startsWith(sentBy + " ↔") && t.includes("Ana Cruz"))
+    && (await js("document.querySelector('[data-audit-thread]').previousElementSibling.textContent.trim()")).startsWith(sentBy));
+  check("and that message sits on their side, the left", await js("[...document.querySelectorAll('[data-audit-thread] .group')].at(-1).className.includes('items-start')"));
   check("with how long until seen", (await thread()).includes("seen in 1.0m"));
   check("opening and switching conversations asks the server for nothing", reads() === readsAtOpen);
   await shot("45-audit-chats-pair");

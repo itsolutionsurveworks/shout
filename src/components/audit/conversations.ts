@@ -32,7 +32,7 @@ export interface Conversation {
   key: string;
   // many: one send to several people outside a group.
   kind: "pair" | "group" | "many";
-  // pair: the two people, by name (first on the left). group: the group. many: the sender.
+  // pair: the two people, whoever sent the latest message first (and on the left). group: the group. many: the sender.
   ids: string[];
   names: string[];
   entries: Entry[]; // oldest first
@@ -70,7 +70,7 @@ export function buildConversations(rows: LogRow[], personName: (id: string) => s
         ?? (id === head.sender_id ? head.sender?.full_name : head.recipient?.full_name) ?? "Someone";
       const kind = head.group_id ? "group" : group.length > 1 ? "many" : "pair";
       const ids = kind === "group" ? [head.group_id!] : kind === "many" ? [head.sender_id]
-        : [head.sender_id, head.recipient_id].sort((a, b) => name(a).localeCompare(name(b)));
+        : [head.sender_id, head.recipient_id];
       const names = kind === "group" ? [groupName(head.group_id!) ?? "Deleted group"] : ids.map(name);
       found.set(conversation, (c = { key: conversation, kind, ids, names, entries: [], last: entry }));
     }
@@ -80,6 +80,7 @@ export function buildConversations(rows: LogRow[], personName: (id: string) => s
   for (const c of found.values()) {
     c.entries.sort((a, b) => at(a) - at(b));
     c.last = c.entries[c.entries.length - 1];
+    if (c.kind === "pair" && c.ids[0] !== c.last.senderId) { c.ids.reverse(); c.names.reverse(); }
   }
   return [...found.values()].sort((a, b) => at(b.last) - at(a.last));
 }
