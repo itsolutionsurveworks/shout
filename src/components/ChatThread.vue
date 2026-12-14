@@ -221,7 +221,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         <!-- For a group the whole avatar + name + counter block is one button that opens the group panel. -->
         <button v-if="group && !user" type="button" title="Group info"
           class="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-200/60" @click="showMembers = true">
-          <GroupAvatar :group="group" size-class="h-10 w-10" icon-class="h-5 w-5" />
+          <GroupAvatar :group="group" size-class="h-10 w-10" />
           <span class="min-w-0">
             <span class="block truncate text-sm font-medium leading-tight">{{ group.name }}</span>
             <span class="block text-xs text-emerald-600">{{ subtitle }}</span>

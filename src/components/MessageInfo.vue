@@ -13,7 +13,7 @@ defineEmits<{ close: [] }>();
 
 const time = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
-const person = (id: string) => props.people.find((p) => p.id === id) ?? { full_name: "Unknown", avatar_url: null };
+const person = (id: string) => props.people.find((p) => p.id === id) ?? { id, full_name: "Unknown", avatar_url: null };
 
 interface Section { title: string; rows: Notification[]; at: (r: Notification) => string | null; receipt: Receipt }
 

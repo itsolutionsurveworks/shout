@@ -1,0 +1,387 @@
+// Drives the built app in headless Edge. Every request to https://mock.local is answered here, so
+// nothing leaves the machine. Started by run.mjs: node tests/ui/drive.mjs <dist> <outDir> <version>
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
+import { join, extname } from "node:path";
+import { tmpdir } from "node:os";
+import { EDGE } from "./edge.mjs";
+
+const [dist, out, VERSION] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const profileDir = join(tmpdir(), `oas-ui-test-${process.pid}`);
+rmSync(profileDir, { recursive: true, force: true });
+const edge = spawn(EDGE, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profileDir}`,
+  "--no-first-run", "--disable-gpu", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let port;
+for (let i = 0; i < 100 && !port; i++) {
+  await sleep(100);
+  const f = join(profileDir, "DevToolsActivePort");
+  if (existsSync(f)) port = readFileSync(f, "utf8").split("\n")[0];
+}
+const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page");
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let seq = 0;
+const waiting = new Map();
+const cdp = (method, params = {}) => new Promise((resolve, reject) => {
+  waiting.set(++seq, { resolve, reject, method });
+  ws.send(JSON.stringify({ id: seq, method, params }));
+});
+
+// ---- fake backend ------------------------------------------------------
+const uid = (n) => `00000000-0000-0000-0000-0000000000${String(n).padStart(2, "0")}`;
+const ME = uid(1), ANA = uid(2), BEN = uid(3), CARA = uid(4), GROUP = uid(20);
+let world, calls, scenario;
+const iso = (minsAgo) => new Date(Date.now() - minsAgo * 60_000).toISOString();
+
+function makeWorld(o) {
+  const person = (id, full_name, role, department) =>
+    ({ id, full_name, role, department, email: `${full_name.split(" ")[0].toLowerCase()}@example.test`, avatar_url: null, app_version: id === CARA ? "0.1.17" : VERSION });
+  const note = (i, from, to, message, minsAgo, extra = {}) =>
+    ({ id: `n${i}`, sender_id: from, recipient_id: to, message, status: "acknowledged", batch_id: `b${i}`, group_id: null, created_at: iso(minsAgo), delivered_at: iso(minsAgo), acknowledged_at: iso(minsAgo - 1), ...extra });
+  const notes = [];
+  for (let i = 1; i <= 44; i++) notes.push(note(i, i % 3 ? ME : ANA, i % 3 ? ANA : ME, `Message number ${i}`, 600 - i * 10));
+  notes.push(note(90, ANA, ME, "Group notice for everyone", 40, { group_id: GROUP }));
+  return {
+    users: [person(ME, "Riza Santos", o.role, "IT"), person(ANA, "Ana Cruz", "sender", "Front Desk"), person(BEN, "Ben Reyes", "receiver", "Accounting"), person(CARA, "Cara Lim", "receiver", "HR")],
+    groups: [{ id: GROUP, name: "Front Desk", avatar_url: null, created_by: ME, group_members: [{ user_id: ME }, { user_id: ANA }, { user_id: BEN }] }],
+    notes: o.pending ? [
+      note(1, ANA, ME, "First: please come to Office 3", 2, { status: "sent", acknowledged_at: null, delivered_at: null }),
+      note(2, BEN, ME, "Second: call Ext. 102", 1, { status: "sent", acknowledged_at: null, delivered_at: null }),
+    ] : notes,
+  };
+}
+
+function api(method, url, headers, body) {
+  const p = url.pathname, q = url.searchParams;
+  const single = String(headers.Accept || headers.accept || "").includes("vnd.pgrst.object");
+  const eq = (rows) => rows.filter((r) => [...q].every(([k, v]) => {
+    if (["select", "order", "limit", "offset", "or"].includes(k)) return true;
+    const [op, ...rest] = v.split("."); const val = rest.join(".");
+    if (op === "eq") return String(r[k]) === val;
+    if (op === "neq") return String(r[k]) !== val;
+    if (op === "in") return val.slice(1, -1).split(",").map((s) => s.replace(/"/g, "")).includes(String(r[k]));
+    if (op === "is") return r[k] === null;
+    if (op === "lt") return Date.parse(r[k]) < Date.parse(val);
+    return true;
+  }));
+  const reply = (data, status = 200) => ({ status, data: single && Array.isArray(data) ? data[0] ?? null : data });
+  if (p === "/rest/v1/profiles") return reply(eq(world.users));
+  if (p === "/rest/v1/groups") return reply(world.groups);
+  if (p === "/rest/v1/group_members") return reply([], 201);
+  if (p === "/rest/v1/header_message") return reply([{ message: scenario.header ?? "", enabled: !!scenario.header }]);
+  if (p === "/rest/v1/app_theme") return reply([{ theme_key: "default" }]);
+  if (p === "/rest/v1/quick_shouts") return reply([{ id: "q1", owner_id: ME, text: "Please come to my desk", created_at: iso(999) }]);
+  if (p === "/rest/v1/rpc/report_app_version") return reply(null);
+  if (p === "/auth/v1/user") return reply({ id: ME, user_metadata: {} });
+  const named = (n) => ({ ...n, sender: world.users.find((u) => u.id === n.sender_id), recipient: world.users.find((u) => u.id === n.recipient_id) });
+  if (p === "/rest/v1/notifications") {
+    if (method === "POST") {
+      if (scenario.failSend) return reply({ message: "boom" }, 400);
+      const rows = [].concat(body).map((r, i) => ({ id: `new${calls.length}-${i}`, status: "sent", created_at: new Date().toISOString(), delivered_at: null, acknowledged_at: null, ...r }));
+      world.notes.push(...rows);
+      return reply(rows, 201);
+    }
+    if (method === "PATCH") {
+      for (const n of eq(world.notes)) Object.assign(n, body);
+      return reply(null, 204);
+    }
+    let rows = eq(world.notes);
+    rows = rows.slice().sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    if ((q.get("order") || "").includes("desc")) rows.reverse();
+    return reply(rows.slice(0, Number(q.get("limit") || 1000)).map((n) => ((q.get("select") || "").includes("sender:") ? named(n) : n)));
+  }
+  return reply({ message: "unknown " + p }, 404);
+}
+
+const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".mp3": "audio/mpeg" };
+const errors = [];
+ws.onmessage = async (ev) => {
+  const m = JSON.parse(ev.data);
+  if (m.id) {
+    const w = waiting.get(m.id); waiting.delete(m.id);
+    return m.error ? w.reject(new Error(`${w.method}: ${m.error.message}`)) : w.resolve(m.result);
+  }
+  if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+  if (m.method === "Runtime.consoleAPICalled" && m.params.type === "warning") {
+    const text = m.params.args.map((a) => a.value ?? a.description).join(" ");
+    if (text.includes("[Vue warn]")) errors.push(text);
+  }
+  if (m.method !== "Fetch.requestPaused") return;
+  const { requestId, request } = m.params;
+  const url = new URL(request.url);
+  const fulfill = (status, type, buf) => cdp("Fetch.fulfillRequest", { requestId, responseCode: status, responseHeaders: [{ name: "Content-Type", value: type }], body: buf.toString("base64") }).catch(() => {});
+  if (url.host !== "mock.local") return cdp("Fetch.failRequest", { requestId, errorReason: "Failed" }).catch(() => {});
+  if (url.pathname.startsWith("/rest/") || url.pathname.startsWith("/auth/")) {
+    if (scenario.offline) return cdp("Fetch.failRequest", { requestId, errorReason: "ConnectionFailed" }).catch(() => {});
+    const body = request.postData ? JSON.parse(request.postData) : undefined;
+    calls.push({ method: request.method, path: url.pathname, query: url.search, body });
+    const r = api(request.method, url, request.headers, body);
+    return fulfill(r.status, "application/json", Buffer.from(r.data === null || r.status === 204 ? "" : JSON.stringify(r.data)));
+  }
+  const file = join(dist, url.pathname === "/" ? "index.html" : url.pathname);
+  if (!existsSync(file)) return fulfill(404, "text/plain", Buffer.from("no"));
+  fulfill(200, TYPES[extname(file)] ?? "application/octet-stream", readFileSync(file));
+};
+
+await cdp("Page.enable");
+await cdp("Runtime.enable");
+await cdp("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
+
+// Runs in the page before the app: stored session, and a stand-in for the Realtime socket.
+const boot = (o) => `(() => {
+  if (!sessionStorage.getItem("booted")) {
+    sessionStorage.setItem("booted", "1");
+    localStorage.clear();
+    if (${!o.signedOut}) localStorage.setItem("sb-mock-auth-token", JSON.stringify({
+      access_token: "x.y.z", refresh_token: "r", token_type: "bearer", expires_in: 86400,
+      expires_at: Math.floor(Date.now() / 1000) + ${o.expired ? -600 : 86400},
+      user: { id: "${ME}", aud: "authenticated", email: "riza@example.test", user_metadata: {} } }));
+    if (${!o.whatsNew}) localStorage.setItem("oas-changelog-seen", "${VERSION}");
+  }
+  const online = ${JSON.stringify([ME, ANA, BEN])};
+  window.WebSocket = class {
+    static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+    constructor() { this.readyState = 0; setTimeout(() => { this.readyState = 1; this.onopen && this.onopen({}); }, 20); }
+    send(raw) {
+      if (typeof raw !== "string") return;
+      const [joinRef, ref, topic, event, payload] = JSON.parse(raw);
+      const push = (m) => setTimeout(() => this.onmessage && this.onmessage({ data: JSON.stringify(m) }), 10);
+      if (event !== "phx_join" && event !== "heartbeat") return;
+      const changes = (payload.config && payload.config.postgres_changes) || [];
+      (window.__subs ||= []).push({ topic, changes, send: push });
+      push([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: changes.map((c, i) => ({ ...c, id: i + 1 })) } }]);
+      if (topic.endsWith("office-presence")) push([joinRef, null, topic, "presence_state", Object.fromEntries(online.map((id) => [id, { metas: [{ phx_ref: id }] }]))]);
+    }
+    close() { this.readyState = 3; setTimeout(() => this.onclose && this.onclose({ code: 1000 }), 0); }
+  };
+  if (${!!o.alert}) {
+    window.__tauriCalls = [];
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "alert" }, currentWebview: { label: "alert", windowLabel: "alert" } },
+      transformCallback: () => 1,
+      invoke: async (cmd) => { window.__tauriCalls.push(cmd); return null; },
+    };
+  }
+})();`;
+
+const js = async (expr) => {
+  const r = await cdp("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+  return r.result.value;
+};
+let script;
+async function open(o, w, h) {
+  scenario = o; calls = []; world = makeWorld({ role: "developer", ...o });
+  if (script) await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: script });
+  await cdp("Page.navigate", { url: "about:blank" });
+  await cdp("Storage.clearDataForOrigin", { origin: "https://mock.local", storageTypes: "all" });
+  script = (await cdp("Page.addScriptToEvaluateOnNewDocument", { source: boot(o) })).identifier;
+  await cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  await cdp("Page.navigate", { url: "https://mock.local/" });
+  await sleep(1200);
+}
+const shot = async (name) => writeFileSync(join(out, name + ".png"), Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
+const clickText = async (selector, text) => {
+  const ok = await js(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.textContent.includes(${JSON.stringify(text)})); el && el.click(); return !!el; })()`);
+  if (!ok) throw new Error(`nothing to click: ${selector} "${text}"`);
+  await sleep(400);
+};
+const type = async (selector, text) => {
+  await js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(text)}; el.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+  await sleep(100);
+};
+const key = async (k) => {
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: k, code: k });
+  await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: k, code: k });
+  await sleep(400);
+};
+const text = () => js("document.body.innerText");
+let failed = 0;
+const check = (name, ok) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"} ${name}`); };
+const atBottom = () => js(`(() => { const el = [...document.querySelectorAll(".overflow-auto")].find((e) => e.className.includes("space-y-1.5") && e.innerText.includes("Message number")); return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 40 && el.scrollHeight > el.clientHeight; })()`);
+const composer = 'input[aria-label="Message"]';
+
+try {
+  // sign-in
+  await open({ signedOut: true, whatsNew: true }, 300, 300);
+  await shot("01-signin");
+  check("sign-in window shows the form", (await text()).includes("Sign In to Shout"));
+  check("What's new stays out of the sign-in window", !(await js("!!document.querySelector('[role=dialog]')")));
+  check("sign-in form fits 300x300", await js("document.querySelector('form').getBoundingClientRect().bottom <= 300"));
+
+  // sender chat (developer account)
+  await open({}, 800, 604);
+  await clickText("button", "Ana Cruz");
+  await shot("02-chat");
+  check("chat opens at the newest message", await atBottom());
+  await type(composer, "for Ana only");
+  await clickText("button", "Ben Reyes");
+  check("a draft does not follow you to another chat", (await js(`document.querySelector('${composer}').value`)) === "");
+  await clickText("button", "Ana Cruz");
+  check("the draft is still there on return", (await js(`document.querySelector('${composer}').value`)) === "for Ana only");
+  scenario.failSend = true;
+  await js(`document.querySelector('${composer}').form.requestSubmit()`); await sleep(500);
+  check("a failed send gives the text back", (await js(`document.querySelector('${composer}').value`)) === "for Ana only");
+  check("and says why", (await text()).includes("Failed: boom"));
+  await shot("03-send-failed");
+  scenario.failSend = false;
+  await type(composer, "Freshly sent one");
+  await js(`document.querySelector('${composer}').form.requestSubmit()`); await sleep(700);
+  check("sent text clears the box", (await js(`document.querySelector('${composer}').value`)) === "");
+  check("new message is scrolled into view past the 30 cap", await atBottom() && (await text()).includes("Freshly sent one"));
+  await clickText("button", "Load earlier messages");
+  check("Load earlier shows older messages", /Message number 2\b/.test(await text()));
+
+  // admin screens
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 920, height: 604, deviceScaleFactor: 1, mobile: false });
+  await clickText("header button", "Dev");
+  await shot("04-users");
+  check("own role cannot be changed", await js(`[...document.querySelectorAll('tbody tr')].find((r) => r.innerText.includes('riza@')).querySelector('select').disabled`));
+  await clickText("aside button", "Groups");
+  await shot("05-groups");
+  const before = calls.length;
+  await clickText("label", "Cara Lim");
+  check("member tick updates the count at once", await js(`[...document.querySelectorAll('button')].some((b) => /Front Desk\\s*4/.test(b.textContent))`));
+  check("a tick costs one write, no refetch", calls.slice(before).length === 1 && calls[before].method === "POST");
+  await clickText("aside button", "Audit log");
+  await sleep(500);
+  await shot("06-audit");
+  await clickText("aside button", "Dev");
+  await shot("07-dev");
+  check("dev cards keep their header divider", (await js(`[...document.querySelectorAll('section > header')].filter((h) => getComputedStyle(h).borderBottomWidth !== '0px').length`)) === 5);
+  await clickText("header button", "People");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 800, height: 604, deviceScaleFactor: 1, mobile: false });
+  await sleep(300);
+  check("chat is still at the newest message after switching tabs", await atBottom());
+
+  // panels, popovers and the profile dialog
+  await open({}, 800, 604);
+  const has = (s) => js(`!!document.querySelector(${JSON.stringify(s)})`);
+  const shown = (label) => js(`[...document.querySelectorAll('h3')].some((h) => h.textContent.includes(${JSON.stringify(label)}))`);
+  await clickText("button", "Ana Cruz");
+  await js(`document.querySelector('[aria-label="Quick shouts"]').click()`); await sleep(500);
+  await shot("14-quick");
+  const posts = () => calls.filter((c) => c.method === "POST" && c.path === "/rest/v1/notifications").length;
+  await clickText("button", "Please come to my desk");
+  check("a quick shout is sent", posts() === 1);
+  await key("Escape");
+  check("Escape closes quick shouts", await js(`document.querySelector('[aria-label="Quick shouts"]').getAttribute('aria-expanded') === 'false'`));
+  await js(`document.querySelector('[aria-label="Emoji and GIFs"]').click()`); await sleep(400);
+  await shot("15-emoji");
+  await key("Escape");
+  await js(`[...document.querySelectorAll('[aria-label="Message info"]')].at(-1).click()`); await sleep(500);
+  await shot("16-info");
+  check("message info opens", await shown("Info"));
+  await key("Escape");
+  check("Escape closes message info", !(await shown("Info")));
+  await clickText("button", "Front Desk");
+  await js(`document.querySelector('[title="Group info"]').click()`); await sleep(500);
+  await shot("17-group");
+  check("group panel opens", await has("aside h3"));
+  await key("Escape");
+  await sleep(300);
+  check("Escape closes the group panel", !(await js(`[...document.querySelectorAll('h4')].some((h) => h.textContent.includes('Online ·'))`)));
+  await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
+  await key("Escape");
+  check("Escape closes the account menu", !(await has('[role=menu]')));
+  await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
+  await clickText("[role=menuitem]", "Edit profile");
+  await shot("18-profile");
+  check("profile dialog takes focus", await js(`!!document.activeElement.closest('[role=dialog]')`));
+  await key("Escape");
+  check("Escape closes the profile dialog", !(await has('[role=dialog]')));
+
+  // a plain sender has no group list but must see group shouts sent to them
+  await open({ role: "sender" }, 800, 604);
+  await clickText("button", "Ana Cruz");
+  check("sender sees a group shout under the person who sent it", (await text()).includes("Group notice for everyone"));
+
+  // receiver
+  await open({ role: "receiver", header: "Fire drill at 3 PM" }, 400, 604);
+  await shot("08-receiver");
+  check("receiver history opens at the newest shout", await atBottom());
+  check("receiver sees the header message", (await text()).includes("Fire drill at 3 PM"));
+
+  // What's new, after sign-in only
+  await open({ role: "receiver", whatsNew: true }, 400, 604);
+  await shot("09-whatsnew");
+  check("What's new opens after sign-in", await js("!!document.querySelector('[role=dialog]')"));
+  check("focus lands on Got it", (await js("document.activeElement.textContent.trim()")) === "Got it");
+  await key("Escape");
+  check("Escape closes it", !(await js("!!document.querySelector('[role=dialog]')")));
+
+  // incoming shout popup
+  await open({ pending: true, alert: true }, 460, 360);
+  await sleep(800);
+  await shot("10-popup");
+  check("popup shows the first shout and the count", (await text()).includes("First:") && (await text()).includes("1 of 2"));
+  await js(`(() => { const b = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Acknowledged'); b.click(); b.click(); })()`);
+  await sleep(700);
+  const acks = calls.filter((c) => c.method === "PATCH" && c.body.status === "acknowledged");
+  check("a double click acknowledges one shout only", acks.length === 1 && (await text()).includes("Second:"));
+  check("the window was shown", (await js("window.__tauriCalls.some((c) => c.includes('show'))")));
+  const push = (type, record) => js(`(() => {
+    for (const s of window.__subs || []) {
+      const ids = s.changes.map((c, i) => [c, i + 1]).filter(([c]) => c.table === "notifications" && (c.event === "*" || c.event === "${type}")).map(([, i]) => i);
+      if (ids.length) s.send([null, null, s.topic, "postgres_changes", { ids, data: { type: "${type}", schema: "public", table: "notifications", record: ${JSON.stringify(record)}, old_record: {}, columns: [], commit_timestamp: new Date().toISOString() } }]);
+    }
+  })()`);
+  const second = world.notes.find((n) => n.id === "n2");
+  second.status = "acknowledged"; // as if pressed on another computer
+  await push("UPDATE", second);
+  await sleep(500);
+  check("acknowledged elsewhere: the popup clears and hides", !(await text()).includes("Second:") && (await js("window.__tauriCalls.some((c) => c.includes('hide'))")));
+  const third = { id: "n3", sender_id: ANA, recipient_id: ME, message: "Third: live shout", status: "sent", batch_id: "b3", group_id: null, created_at: new Date().toISOString(), delivered_at: null, acknowledged_at: null };
+  world.notes.push(third);
+  await push("INSERT", third);
+  await sleep(250);
+  check("a pushed shout is on screen within a quarter second", (await text()).includes("Third:"));
+  await sleep(300);
+  check("and is marked delivered", third.status === "delivered");
+  world.notes.find((n) => n.id === "n3").status = "acknowledged"; // missed event: the catch-up must notice
+  await js(`window.dispatchEvent(new Event("focus"))`);
+  await sleep(700);
+  check("a missed acknowledgement is picked up on focus", !(await text()).includes("Third:"));
+  const fourth = { ...third, id: "n4", message: "Fourth: reply to me", status: "sent" };
+  world.notes.push(fourth);
+  await push("INSERT", fourth);
+  await sleep(500);
+  await clickText("button", "Reply");
+  check("reply box takes focus", (await js("document.activeElement.getAttribute('aria-label')")) === "Reply");
+  await shot("11-popup-reply");
+
+  // server unreachable with an expired session: not a sign-out
+  await open({ offline: true, expired: true }, 800, 604);
+  await sleep(33000); // the auth library retries for about 30 s before giving up
+  await shot("12-offline-no-cache");
+  check("offline first start says the server is unreachable", (await text()).includes("Can't reach the server"));
+  check("and keeps the session", await js("!!localStorage.getItem('sb-mock-auth-token')"));
+
+  await open({}, 800, 604);
+  scenario.offline = true;
+  await js(`(() => { const s = JSON.parse(localStorage.getItem("sb-mock-auth-token")); s.expires_at = Math.floor(Date.now() / 1000) - 600; localStorage.setItem("sb-mock-auth-token", JSON.stringify(s)); })()`);
+  await js("window.__old = 1");
+  await cdp("Page.reload");
+  for (let i = 0; i < 100 && (await js("!!window.__old").catch(() => true)); i++) await sleep(100);
+  await sleep(1500);
+  await shot("13-offline-cached");
+  check("offline start with saved data shows the app at once", (await text()).includes("Ana Cruz"));
+  await sleep(33000);
+  check("then says it is showing saved data", (await text()).includes("Showing saved data"));
+  check("and is still signed in", await js("!!localStorage.getItem('sb-mock-auth-token')"));
+} catch (e) {
+  failed++;
+  console.log("FAIL harness:", e.message);
+}
+const unexpected = errors.filter((e) => !/Failed to fetch|AuthRetryableFetchError/.test(e));
+check("no uncaught errors or Vue warnings", !unexpected.length);
+for (const e of unexpected.slice(0, 8)) console.log("  ", e.slice(0, 300));
+ws.close();
+const closed = new Promise((r) => edge.once("exit", r));
+edge.kill();
+await closed;
+try { rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
+process.exit(failed ? 1 : 0);

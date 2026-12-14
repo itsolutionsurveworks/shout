@@ -23,7 +23,7 @@ const fmt = (ms: number) => {
   if (s < 3600) return `${(s / 60).toFixed(1)}m`;
   return `${(s / 3600).toFixed(1)}h`;
 };
-const person = (id: string) => props.people.find((p) => p.id === id) ?? { full_name: "Unknown", avatar_url: null };
+const person = (id: string) => props.people.find((p) => p.id === id) ?? { id, full_name: "Unknown", avatar_url: null };
 
 interface Line { id: string; name: string; avatar: Pick<Profile, "full_name" | "avatar_url">; status: "acked" | "pending" | "notSent"; receipt: ReturnType<typeof receiptOf> | null; latency: string | null; ms: number | null }
 

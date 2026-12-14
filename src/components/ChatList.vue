@@ -84,7 +84,7 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
           <span class="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white"
             :class="r.online ? 'bg-emerald-500' : 'bg-slate-300'" />
         </UserAvatar>
-        <GroupAvatar v-else :group="{ name: r.name, avatar_url: r.avatar_url }" size-class="h-8 w-8" icon-class="h-3.5 w-3.5" />
+        <GroupAvatar v-else :group="{ id: r.target.id, name: r.name, avatar_url: r.avatar_url }" size-class="h-8 w-8" />
         <span class="min-w-0 flex-1">
           <span class="flex items-baseline justify-between gap-2">
             <span class="truncate text-xs font-medium text-slate-900">{{ r.name }}</span>

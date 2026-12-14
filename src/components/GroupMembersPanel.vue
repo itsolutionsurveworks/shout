@@ -104,7 +104,7 @@ const offlineMembers = computed(() =>
       <div class="min-h-0 flex-1 overflow-auto">
         <section class="flex flex-col items-center gap-2 border-b border-slate-100 py-4">
           <div class="relative">
-            <GroupAvatar :group="group" size-class="h-24 w-24" icon-class="h-10 w-10" :class="busy ? 'opacity-50' : ''" />
+            <GroupAvatar :group="group" size-class="h-24 w-24" :class="busy ? 'opacity-50' : ''" />
             <template v-if="canEdit">
               <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="setPhoto" />
               <button type="button" :disabled="busy" :title="group.avatar_url ? 'Change photo' : 'Upload photo'"

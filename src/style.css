@@ -26,6 +26,20 @@
   --color-emerald-700: #047857;
   --color-emerald-800: #047857;
 
+  /* Surfaces, borders and text. Screens use these names, so a change here changes all of them.
+     (bg-surface, bg-surface-muted, border-line, border-line-soft, text-ink, text-ink-muted, text-ink-faint) */
+  --color-surface: var(--color-white);
+  --color-surface-muted: var(--color-slate-50);
+  --color-line: var(--color-slate-200);
+  --color-line-soft: var(--color-slate-100);
+  --color-ink: var(--color-slate-800);
+  --color-ink-muted: var(--color-slate-500);
+  --color-ink-faint: var(--color-slate-400);
+
+  /* Shared heights: the top bar, buttons and inputs, list rows. (h-bar, h-control, min-h-row) */
+  --spacing-bar: 2.75rem;
+  --spacing-control: 2rem;
+  --spacing-row: 3rem;
 }
 
 html, body {
