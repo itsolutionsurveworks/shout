@@ -26,9 +26,11 @@ export const CHANGELOG: Release[] = [
       "The incoming shout pop-up is larger and easier to read",
       "Sign-in has a button to show your password, and says plainly what went wrong",
       "Chat previews say Photo or GIF, ticks show only on your own shouts, and dates read like Dec 4",
+      "The message at the top of the app is easier to spot and opens in full when clicked, and the refresh button shows a tick when it is done",
       "Admins: the side menu starts as icons (open it with the button at the bottom), ticking group members responds instantly, your own role is protected, and group names can be up to 30 characters",
     ],
     fixed: [
+      "Seasonal themes show their header colours",
       "Names and messages with ñ, accents or emoji show correctly again",
       "A profile photo that cannot be loaded now shows the person's initials",
       "Incoming shouts open straight away, and double-clicking Acknowledged no longer skips the next one",

@@ -132,6 +132,43 @@ html[data-theme="default"] .hdr-fg,
 html[data-theme="default"] .hdr-fg-text { color: #fff; }
 html[data-theme="default"] .hdr-fg:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
+/* The top bar's message pill and refresh button: the same soft shape, dark on the green bar. */
+.notice-pill,
+.refresh-btn {
+  height: var(--spacing-control);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.7);
+  color: var(--color-ink);
+  transition: background-color 0.15s, transform 0.1s;
+}
+.notice-pill:hover,
+.refresh-btn:hover:enabled { background: var(--color-surface); }
+html.dark .notice-pill,
+html.dark .refresh-btn { background: rgb(0 0 0 / 0.3); }
+html.dark .notice-pill:hover,
+html.dark .refresh-btn:hover:enabled { background: rgb(0 0 0 / 0.5); }
+html[data-theme="default"] .notice-pill,
+html[data-theme="default"] .refresh-btn { background: rgb(0 0 0 / 0.18); color: #fff; }
+html[data-theme="default"] .notice-pill:hover,
+html[data-theme="default"] .refresh-btn:hover:enabled { background: rgb(0 0 0 / 0.3); }
+.refresh-btn { display: flex; width: var(--spacing-control); flex-shrink: 0; align-items: center; justify-content: center; }
+.refresh-btn:active:enabled { transform: scale(0.9); }
+
+.notice { display: flex; min-width: 0; gap: 0.5rem; font-size: var(--text-sm); }
+.notice-pill { max-width: 100%; align-items: center; padding: 0 0.875rem 0 0.25rem; }
+.notice-icon { display: flex; height: 1.5rem; width: 1.5rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; }
+.notice[data-tone="message"] .notice-icon { background: #fcd34d; color: #451a03; }
+.notice[data-tone="error"] .notice-icon { background: #fee2e2; color: #b91c1c; }
+/* A problem stands out on any theme. */
+html .notice-pill[data-tone="error"] { background: var(--color-surface); color: #b91c1c; }
+html.dark .notice-pill[data-tone="error"] { color: #f87171; }
+.notice-strip { align-items: flex-start; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-ink); }
+.notice-strip > span:last-child { padding-top: 0.125rem; }
+.notice-strip[data-tone="error"] { color: #b91c1c; }
+html.dark .notice-strip[data-tone="error"] { color: #f87171; }
+.notice-enter-active, .notice-leave-active { transition: opacity 0.18s, transform 0.18s; }
+.notice-enter-from, .notice-leave-to { opacity: 0; transform: translateY(-0.25rem); }
+
 /* Browser-style tabs in the top bar. Every tab has the same shape, curved feet included, in a faint
    fill. One solid shape (the slider) slides behind the label of the open tab and runs into the band
    below the bar. Only a sliver separates the tabs, so the open one's feet reach over the closed one. */
@@ -256,6 +293,8 @@ html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-in
   /* The ring is green, so it turns white on the green bars. */
   html[data-theme="default"] header .hdr-fg:focus-visible,
   html[data-theme="default"] header nav button:focus-visible,
+  html[data-theme="default"] header .refresh-btn:focus-visible,
+  html[data-theme="default"] header .notice-pill:focus-visible,
   .on-dark :focus-visible { outline-color: #fff; }
   html.dark :focus-visible { outline-color: var(--color-emerald-400); }
 }

@@ -413,6 +413,7 @@ try {
   await js(`document.querySelector('.console input[value=christmas]').click()`); await sleep(200);
   await clickText(".console button", "Apply");
   check("a theme applies with one write, at once", writes("app_theme") === 1 && (await js("document.documentElement.dataset.theme")) === "christmas");
+  check("the seasonal header shows its gradient", await js("getComputedStyle(document.querySelector('header')).backgroundImage.startsWith('linear-gradient')"));
   await clickText("[role=tab]", "Test");
   await clickText(".console button", "Long link");
   check("presets can go past the plain limit when they are links", await js("document.querySelector('#test-text').value.length > 100"));
@@ -652,6 +653,19 @@ try {
   check("and focus returns to the account button", (await js("document.activeElement.title")) === "Account menu");
   await open({ role: "sender", header: "Fire drill at 3 PM" }, 900, 639);
   check("the header message is shown in the bar", (await js("document.querySelector('header').textContent")).includes("Fire drill at 3 PM"));
+  const long = "Fire drill at 3 PM today. Leave your things, use the north stairs and meet at the parking lot until your name is called.";
+  await open({ role: "sender", header: long }, 900, 639);
+  await shot("53-header");
+  const full = () => js("document.querySelector('header .notice-full')?.textContent ?? ''");
+  await js("document.querySelector('header .notice-pill').click()"); await sleep(300);
+  check("a long message opens in full when clicked", (await full()) === long && await js("document.querySelector('header .notice-pill').getAttribute('aria-expanded') === 'true'"));
+  await shot("54-header-open");
+  await key("Escape"); await sleep(200);
+  check("and Escape closes it", (await full()) === "");
+  await js(`document.querySelector('header [aria-label="Refresh"]').click()`); await sleep(700);
+  check("a refresh that was asked for ends with a tick", await js("!!document.querySelector('header [data-done]')"));
+  await sleep(2000);
+  check("and the button goes back to normal", !(await js("!!document.querySelector('header [data-done]')")));
 
   // one size for each job
   await open({}, 900, 639);
@@ -794,6 +808,7 @@ try {
     && (await js(`document.querySelectorAll('[aria-label="Acknowledged"]').length`)) === fromAna);
   check("receiver history opens at the newest shout", await atBottom());
   check("receiver sees the header message", (await text()).includes("Fire drill at 3 PM"));
+  check("in a strip of its own under the bar", await js("!!document.querySelector('.notice-strip') && !document.querySelector('header .notice')"));
 
   // What's new, after sign-in only
   await open({ role: "receiver", whatsNew: true }, 450, 679);

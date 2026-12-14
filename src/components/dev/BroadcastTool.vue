@@ -72,7 +72,7 @@ async function applyDraft() {
           Header message <span class="font-mono text-xs font-normal text-amber-700 dark:text-amber-300">everyone sees this</span>
         </h2>
         <div class="space-y-3 p-3">
-          <div class="flex h-control items-center justify-end rounded-md bg-[var(--theme-header)] px-3" aria-label="Preview">
+          <div class="flex h-control items-center justify-end rounded-md [background:var(--theme-header)] px-3" aria-label="Preview">
             <span class="hdr-fg-text min-w-0 flex-1 truncate text-right" :class="live ? 'text-slate-700' : 'italic text-slate-700 opacity-70'">
               {{ live ? preview : (enabled ? "Empty message" : "Hidden") }}
             </span>

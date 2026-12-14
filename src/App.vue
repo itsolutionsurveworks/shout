@@ -20,8 +20,9 @@ import ProfileModal from "./views/ProfileModal.vue";
 import UserAvatar from "./components/UserAvatar.vue";
 import WhatsNew from "./components/WhatsNew.vue";
 import VersionLine from "./components/VersionLine.vue";
+import HeaderNotice from "./components/HeaderNotice.vue";
 import AppButton from "./components/ui/AppButton.vue";
-import { ChevronDown, LogOut, RotateCw, ShieldCheck, Sparkles, UserRoundPen, Users, Monitor, Moon, Sun } from "lucide-vue-next";
+import { Check, ChevronDown, LogOut, RotateCw, ShieldCheck, Sparkles, UserRoundPen, Users, Monitor, Moon, Sun } from "lucide-vue-next";
 import { appearance, setAppearance } from "./lib/appearance";
 
 // The "alert" window is a small frameless popup that shows only the shout modal.
@@ -57,13 +58,14 @@ async function loadHeaderMessage() {
 // The top bar says something only when there is something to say, highest priority first:
 // server unreachable > update downloading or installing > update failed > refresh failed > header message.
 // A routine update check and a routine refresh show only as the spinning refresh button.
-const notice = computed<{ text: string; error: boolean } | null>(() => {
-  if (unreachable.value) return { text: "Can't reach the server. Showing saved data.", error: true };
+const notice = computed<{ text: string; tone: "message" | "busy" | "error" } | null>(() => {
+  if (unreachable.value) return { text: "Can't reach the server. Showing saved data.", tone: "error" };
   const activity = updateActivity.value;
-  if (activity && !activity.startsWith("Checking")) return { text: activity, error: false };
-  if (updateNotice.value) return updateNotice.value;
-  if (refreshState.value === "error") return { text: "Refresh failed. Try again.", error: true };
-  if (headerMessage.value?.enabled && headerMessage.value.message) return { text: headerMessage.value.message, error: false };
+  if (activity && !activity.startsWith("Checking")) return { text: activity, tone: "busy" };
+  const update = updateNotice.value;
+  if (update) return { text: update.text, tone: update.error ? "error" : "message" };
+  if (refreshState.value === "error") return { text: "Refresh failed. Try again.", tone: "error" };
+  if (headerMessage.value?.enabled && headerMessage.value.message) return { text: headerMessage.value.message, tone: "message" };
   return null;
 });
 
@@ -286,9 +288,17 @@ onUnmounted(() => {
   stopUpdateChecks();
 });
 
-function onRefreshClick() {
+// A tick for a moment after a refresh someone asked for, so the click visibly did something.
+const refreshed = ref(false);
+let refreshedTimer: ReturnType<typeof setTimeout> | undefined;
+async function onRefreshClick() {
   if (refreshing.value) return;
-  void refreshAll();
+  refreshed.value = false;
+  clearTimeout(refreshedTimer);
+  await refreshAll();
+  if (refreshState.value !== "ok") return;
+  refreshed.value = true;
+  refreshedTimer = setTimeout(() => { refreshed.value = false; }, 2000);
 }
 
 function onAvatarSaved(url: string | null) {
@@ -340,7 +350,7 @@ async function logout() {
   </div>
   <LoginView v-else-if="!me" />
   <div v-else class="flex min-h-0 flex-1 flex-col">
-    <header ref="header" class="relative z-30 flex h-bar shrink-0 items-center gap-2 bg-[var(--theme-header)] px-3">
+    <header ref="header" class="relative z-30 flex h-bar shrink-0 items-center gap-2 [background:var(--theme-header)] px-3">
       <span v-if="themeBadge" class="text-base leading-none" aria-hidden="true">{{ themeBadge }}</span>
       <p v-if="me.role === 'receiver'" class="hdr-fg-text flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-700">
         <span class="h-2 w-2 rounded-full bg-emerald-300 ring-1 ring-emerald-700" />{{ onlineIds.size }} online
@@ -356,13 +366,12 @@ async function logout() {
           @click="tab = 'admin'">
           <span><ShieldCheck class="h-3.5 w-3.5 shrink-0" />Manage</span></button>
       </nav>
-      <p role="status" class="min-w-0 flex-1 truncate text-right text-sm">
-        <span v-if="notice && me.role !== 'receiver'" :title="notice.text"
-          :class="notice.error ? 'rounded-md bg-red-50 px-2 py-1 text-red-700 dark:text-red-400' : 'hdr-fg-text text-slate-700'">{{ notice.text }}</span>
-      </p>
-      <button type="button" class="hdr-fg flex h-control w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-60"
-        :title="refreshTitle" aria-label="Refresh" :disabled="refreshing" @click="onRefreshClick">
-        <RotateCw class="h-4 w-4" :class="{ 'animate-spin': refreshing }" />
+      <HeaderNotice v-if="me.role !== 'receiver'" :notice="notice" />
+      <div v-else class="flex-1" />
+      <button type="button" class="refresh-btn" :title="refreshTitle" aria-label="Refresh"
+        :aria-busy="refreshing" :disabled="refreshing" @click="onRefreshClick">
+        <Check v-if="refreshed && !refreshing" class="h-4 w-4" data-done />
+        <RotateCw v-else class="h-4 w-4" :class="{ 'animate-spin': refreshing }" />
       </button>
       <div class="relative flex shrink-0">
         <button ref="menuButton" type="button" class="hdr-fg flex h-9 items-center gap-2 rounded-md px-1.5 text-slate-800 hover:bg-slate-100"
@@ -411,9 +420,7 @@ async function logout() {
     <!-- A strip below the tabs, like a browser's toolbar: the open tab runs into it, not into the page. -->
     <div v-if="me.role !== 'receiver'" ref="band" class="app-band relative z-20 h-2 shrink-0 border-b border-line bg-surface" aria-hidden="true" />
     <!-- The receiver window is too narrow to fit a message in the bar, so it gets its own line. -->
-    <p v-if="notice && me.role === 'receiver'" role="status" :title="notice.text"
-      class="relative z-10 shrink-0 truncate border-b px-4 py-1.5 text-center text-sm"
-      :class="notice.error ? 'border-red-100 bg-red-50 text-red-600 dark:text-red-400' : 'border-line bg-surface-muted text-slate-700'">{{ notice.text }}</p>
+    <HeaderNotice v-if="me.role === 'receiver'" :notice="notice" strip />
 
     <main id="app-main" class="relative z-10 flex min-h-0 flex-1">
       <!-- Receivers see their shout history here; new shouts still arrive in their popup window. -->
