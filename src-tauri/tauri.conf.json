@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Office Shout",
+  "productName": "Shout",
   "version": "0.1.19",
   "identifier": "com.office.shout",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Office Shout",
+        "title": "Shout",
         "width": 340,
         "height": 340,
         "visible": true,
@@ -42,6 +42,7 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Shout",
     "targets": [
       "msi",
       "nsis"
@@ -53,8 +54,12 @@
     ],
     "createUpdaterArtifacts": true,
     "windows": {
+      "wix": {
+        "upgradeCode": "f59da9bb-bc5e-56f4-bd37-68e89775428d"
+      },
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "installer-hooks.nsh"
       }
     }
   },

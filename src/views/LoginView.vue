@@ -50,7 +50,7 @@ async function login() {
     <!-- shrink-0: the form keeps its 340px width, so App.vue's fitWindow() measures the real size, not a squeezed one -->
     <form class="w-[340px] shrink-0 space-y-3 px-5 pb-6 pt-3" @submit.prevent="login">
       <div class="flex flex-col items-center text-center">
-        <img :src="appIcon" alt="Office Shout" class="mb-2 h-16 w-16" />
+        <img :src="appIcon" alt="Shout" class="mb-2 h-16 w-16" />
         <h1 class="text-2xl font-semibold leading-tight">Sign In to Shout</h1>
       </div>
       <input ref="emailInput" v-model="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required

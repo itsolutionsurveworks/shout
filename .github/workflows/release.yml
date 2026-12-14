@@ -37,6 +37,6 @@ jobs:
           VITE_GIPHY_KEY: ${{ secrets.VITE_GIPHY_KEY }}
         with:
           tagName: v__VERSION__
-          releaseName: "Office Shout v__VERSION__"
+          releaseName: "Shout v__VERSION__"
           releaseDraft: false
           includeUpdaterJson: true

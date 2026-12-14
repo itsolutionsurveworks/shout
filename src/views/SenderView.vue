@@ -150,7 +150,7 @@ onUnmounted(() => {
       @group-photo="(id, url) => { const g = groups.find((x) => x.id === id); if (g) g.avatar_url = url; }"
       @group-rename="(id, name) => { const g = groups.find((x) => x.id === id); if (g) g.name = name; }" />
     <section v-else class="flex flex-1 flex-col items-center justify-center bg-slate-50">
-      <EmptyState :icon="MessageCircle" title="Office Shout"
+      <EmptyState :icon="MessageCircle" title="Shout"
         :hint="`Pick a person${canUseGroups ? ' or group' : ''} to send a shout and see when it's delivered and seen.`" />
     </section>
 
