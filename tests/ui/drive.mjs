@@ -38,7 +38,7 @@ const iso = (minsAgo) => new Date(Date.now() - minsAgo * 60_000).toISOString();
 
 function makeWorld(o) {
   const person = (id, full_name, role, department) =>
-    ({ id, full_name, role, department, email: `${full_name.split(" ")[0].toLowerCase()}@example.test`, avatar_url: null, app_version: id === CARA ? "0.1.17" : VERSION });
+    ({ id, full_name, role, department, email: `${full_name.split(" ")[0].toLowerCase()}@example.test`, avatar_url: null, app_version: id === CARA ? "0.1.17" : VERSION, app_version_at: iso(id === CARA ? 3000 : 20) });
   const note = (i, from, to, message, minsAgo, extra = {}) =>
     ({ id: `n${i}`, sender_id: from, recipient_id: to, message, status: "acknowledged", batch_id: `b${i}`, group_id: null, created_at: iso(minsAgo), delivered_at: iso(minsAgo), acknowledged_at: iso(minsAgo - 1), ...extra });
   const notes = [];
@@ -76,6 +76,7 @@ function api(method, url, headers, body) {
   if (p === "/rest/v1/group_members") return reply([], 201);
   if (p === "/rest/v1/header_message") return reply([{ message: scenario.header ?? "", enabled: !!scenario.header }]);
   if (p === "/rest/v1/app_theme") return reply([{ theme_key: "default" }]);
+  if (p === "/rest/v1/app_update") return reply(null, 204);
   if (p === "/rest/v1/quick_shouts") {
     const texts = ["Please come to my desk", ...(scenario.manyQuick ? ["Please come to Office 3", "Call Ext. 102", "Meeting in 5 minutes", "Lunch is here", "Please answer your phone"] : [])];
     return reply(texts.map((text, i) => ({ id: `q${i + 1}`, owner_id: ME, text, created_at: iso(999 - i) })));
@@ -302,7 +303,6 @@ try {
   check("Load more is always in view", await js(`[...document.querySelectorAll('button')].some((b) => b.textContent.includes("Load 100 more") && b.offsetParent)`));
   await clickText("aside button", "Dev");
   await shot("07-dev");
-  check("dev cards keep their header divider", (await js(`[...document.querySelectorAll('section > header')].filter((h) => getComputedStyle(h).borderBottomWidth !== '0px').length`)) === 5);
   await clickText("header button", "People");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 800, height: 604, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
@@ -325,6 +325,43 @@ try {
   await type('input[placeholder^="Search messages"]', "number");
   await shot("30-search-audit-typed");
   check(`search boxes match on every screen (${[...new Set(found)].join(", ")})`, found.length === 5 && new Set(found).size === 1);
+
+  // the developer console
+  await open({}, 920, 604);
+  await clickText("header button", "Manage");
+  const writes = (table, method = "PATCH") => calls.filter((c) => c.method === method && c.path === `/rest/v1/${table}`).length;
+  const opened = calls.length;
+  await clickText("aside button", "Dev");
+  check("opening the Dev panel asks the server for nothing", calls.length === opened);
+  await shot("35-dev-releases");
+  check("outdated builds are listed first", await js(`document.querySelector('.console tbody tr').textContent.includes("Cara Lim")`));
+  await clickText(".console button", "Outdated 1");
+  check("the Outdated filter narrows the table", await js(`document.querySelectorAll('.console tbody tr').length === 1`));
+  await clickText(".console button", "Push update");
+  check("Push update asks first", writes("app_update") === 0 && await js("!!document.querySelector('[role=dialog]')"));
+  await clickText("[role=dialog] button", "Push");
+  check("and pushes once after that", writes("app_update") === 1 && (await text()).includes("Pushed to open apps"));
+  await clickText("[role=tab]", "Broadcast");
+  await type("#header-message", "Server maintenance at 6 PM");
+  await js(`document.querySelector('.console [role=switch]').click()`);
+  await clickText(".console button", "Save");
+  check("the header message saves once and shows at once", writes("header_message") === 1 && (await js("document.querySelector('header').textContent")).includes("Server maintenance at 6 PM"));
+  await shot("36-dev-broadcast");
+  await js(`document.querySelector('.console input[value=christmas]').click()`); await sleep(200);
+  await clickText(".console button", "Apply");
+  check("a theme applies with one write, at once", writes("app_theme") === 1 && (await js("document.documentElement.dataset.theme")) === "christmas");
+  await clickText("[role=tab]", "Test");
+  await clickText(".console button", "Long link");
+  check("presets can go past the plain limit when they are links", await js("document.querySelector('#test-text').value.length > 100"));
+  await clickText(".console button", "Send test shout");
+  check("the test shout sends once and says how long it took", writes("notifications", "POST") === 1 && /sent to Riza Santos in \d+ ms/.test(await text()));
+  await shot("37-dev-test");
+  await clickText("aside button", "Users");
+  await clickText("aside button", "Dev");
+  check("the panel reopens on the tool last used", (await js("document.querySelector('[role=tab][aria-selected=true]').textContent")) === "Test");
+  await js("document.querySelector('#dev-tab-test').focus()");
+  await key("ArrowRight");
+  check("arrow keys move between tools", (await js("document.activeElement.textContent")) === "Releases");
 
   // the frame: one slim bar, no footer, What's new in the account menu
   await open({}, 800, 604);

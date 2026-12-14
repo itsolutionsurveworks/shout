@@ -2,7 +2,8 @@
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
 import { ChevronDown, ChevronLeft, ChevronRight, Code, Plus, ScrollText, UserRound, UsersRound } from "lucide-vue-next";
 import { supabase, type HeaderMessage, type Profile, type Role } from "../lib/supabase";
-import DevPanel from "../components/DevPanel.vue";
+import DevPanel from "../components/dev/DevPanel.vue";
+import type { ThemeKey } from "../lib/themes";
 import { onlineIds } from "../lib/presence";
 import { onRefresh } from "../lib/refresh";
 import { onActive } from "../lib/active";
@@ -22,8 +23,8 @@ import AppButton from "../components/ui/AppButton.vue";
 import SearchBox from "../components/ui/SearchBox.vue";
 
 // isDev: the signed-in user has the developer role, so the Dev section is listed.
-const props = defineProps<{ isDev: boolean; headerMessage: HeaderMessage | null; meId: string }>();
-const emit = defineEmits<{ headerSaved: [value: HeaderMessage] }>();
+const props = defineProps<{ isDev: boolean; headerMessage: HeaderMessage | null; themeKey: ThemeKey; meId: string }>();
+const emit = defineEmits<{ headerSaved: [value: HeaderMessage]; themeSaved: [value: ThemeKey] }>();
 
 // Cached so the admin lists show instantly; a failed reload leaves the cached copy on screen.
 const users = cached<Profile[]>("admin:users", []);
@@ -476,7 +477,8 @@ onUnmounted(() => {
 
     <!-- Right content: one card per section, its toolbar on top -->
     <section class="flex min-w-0 flex-1 flex-col bg-surface-muted">
-      <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4">
+      <!-- The developer console fills the whole area; the other sections sit on cards. -->
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :class="section === 'dev' ? '' : 'gap-3 p-4'">
         <p v-if="err" role="alert" class="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">
           <span class="min-w-0 flex-1">{{ err }}</span>
           <button type="button" class="shrink-0 font-medium hover:underline" @click="err = ''">Dismiss</button>
@@ -632,7 +634,8 @@ onUnmounted(() => {
 
         <!-- Dev (developers only) -->
         <template v-if="section === 'dev' && isDev">
-          <DevPanel :header-message="headerMessage" :users="users" @header-saved="emit('headerSaved', $event)" />
+          <DevPanel :header-message="headerMessage" :theme-key="themeKey" :users="users" :me-id="meId"
+            @header-saved="emit('headerSaved', $event)" @theme-saved="emit('themeSaved', $event)" />
         </template>
 
         <!-- Audit log -->

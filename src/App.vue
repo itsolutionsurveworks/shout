@@ -400,7 +400,7 @@ async function logout() {
         <ReceiverView v-if="me.role === 'receiver'" :me="me" />
         <SenderView v-else-if="tab === 'people'" :me="me" />
         <AdminView v-else-if="isAdminRole(me.role) && tab === 'admin'" :is-dev="me.role === 'developer'" :me-id="me.id"
-          :header-message="headerMessage" @header-saved="headerMessage = $event" />
+          :header-message="headerMessage" :theme-key="themeKey" @header-saved="headerMessage = $event" @theme-saved="setTheme" />
       </KeepAlive>
     </main>
     <WhatsNew v-model:open="showWhatsNew" />

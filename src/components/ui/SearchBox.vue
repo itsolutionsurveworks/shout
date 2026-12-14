@@ -17,7 +17,7 @@ defineProps<{ placeholder: string; action?: string; busy?: boolean }>();
       :class="model && action ? 'pr-24' : 'pr-7'" />
     <span v-if="model" class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1">
       <button type="button" title="Clear" aria-label="Clear search" @click="model = ''"
-        class="rounded p-0.5 text-ink-faint hover:bg-slate-100 hover:text-slate-700">
+        class="rounded p-0.5 text-ink-faint hover:bg-surface-muted hover:text-ink">
         <X class="h-3.5 w-3.5" />
       </button>
       <button v-if="action" type="submit" :disabled="busy" :aria-busy="busy || undefined"

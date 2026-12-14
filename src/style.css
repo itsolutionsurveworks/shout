@@ -47,7 +47,34 @@
   --spacing-bar: 2.75rem;
   --spacing-control: 2rem;
   --spacing-row: 3rem;
+
+  /* Fixed-width text, used by the developer console. */
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
 }
+
+/* The developer panel is a dark console. It redefines the shared color names, so anything placed
+   in it (search box, buttons, borders) turns dark without a second version. */
+.console {
+  --color-surface: var(--color-slate-900);
+  --color-surface-muted: var(--color-slate-950);
+  --color-line: var(--color-slate-700);
+  --color-line-soft: var(--color-slate-800);
+  --color-ink: var(--color-slate-200);
+  --color-ink-muted: var(--color-slate-400);
+  --color-ink-faint: var(--color-slate-500);
+  color: var(--color-ink);
+  color-scheme: dark;
+}
+.dev-field {
+  width: 100%;
+  height: var(--spacing-control);
+  padding: 0 0.625rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.375rem;
+  background: var(--color-surface-muted);
+  font-size: var(--text-xs);
+}
+.dev-field:focus { outline: none; border-color: var(--color-emerald-400); }
 
 html, body {
   font-family: var(--font-sans);
@@ -153,6 +180,7 @@ html[data-theme="default"] .app-tab-idle:hover { background: rgb(255 255 255 / 0
   html[data-theme="default"] header .hdr-fg:focus-visible,
   html[data-theme="default"] header nav button:focus-visible,
   .on-dark :focus-visible { outline-color: #fff; }
+  .console :focus-visible { outline-color: var(--color-emerald-400); }
 }
 
 /* Reduce motion (OS setting): decoration and transitions stop. Loading spinners keep turning, because
