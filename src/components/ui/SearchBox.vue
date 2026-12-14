@@ -2,7 +2,8 @@
 import { Search, X } from "lucide-vue-next";
 
 // The one search box of the app. It sits at the left of its toolbar and is 240px wide (w-60, or
-// w-full in a w-[257px] column: p-2 plus the 1px divider), so every screen looks the same.
+// w-full in a w-[257px] column: p-2 plus the 1px divider), so every screen looks the same. The chat
+// list can be resized, and its box stretches with it.
 // action: label of a button shown inside the box once there is text, for searches that run on request.
 // It submits the surrounding form, as Enter does.
 const model = defineModel<string>({ required: true });

@@ -407,6 +407,62 @@ try {
   await clickText("[role=tab]", "Releases");
   await shot("41-dev-large");
 
+  // the side menu collapses, and the chat list can be resized
+  await open({}, 920, 604);
+  const mouse = (type, x, y, more = {}) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", ...more });
+  const centre = (selector) => js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  const restart = async () => {
+    await js("window.__old = 1");
+    await cdp("Page.reload");
+    for (let i = 0; i < 100 && !(await js("!window.__old && !!document.querySelector('header')").catch(() => false)); i++) await sleep(100);
+    await sleep(800);
+  };
+  const menuWidth = () => js("Math.round(document.querySelector('aside').getBoundingClientRect().width)");
+  await clickText("header button", "Manage");
+  await js(`document.querySelector('[aria-label="Collapse menu"]').click()`); await sleep(400);
+  check("the menu collapses to icons", (await menuWidth()) === 56);
+  await mouse("mouseMoved", ...(await centre("aside nav button:nth-child(2)")), { button: "none" });
+  await sleep(400);
+  check("hovering an icon names it", await js(`(() => { const t = document.querySelector('aside nav button:nth-child(2) [role=tooltip]'); return getComputedStyle(t).opacity === "1" && t.textContent.trim() === "Groups · 1"; })()`));
+  await shot("42-menu-collapsed");
+  await restart();
+  await clickText("header button", "Manage");
+  check("and stays collapsed after a restart", (await menuWidth()) === 56);
+  await js(`document.querySelector('[aria-label="Expand menu"]').click()`); await sleep(300);
+  check("and expands again", (await menuWidth()) === 200);
+
+  await clickText("header button", "People");
+  const EDGE_HANDLE = '[aria-label="Resize the list"]';
+  const listWidth = () => js(`Math.round(document.querySelector('${EDGE_HANDLE}').parentElement.getBoundingClientRect().width)`);
+  const drag = async (by) => {
+    const [x, y] = await centre(EDGE_HANDLE);
+    await mouse("mouseMoved", x, y, { button: "none" });
+    await mouse("mousePressed", x, y, { clickCount: 1, buttons: 1 });
+    await mouse("mouseMoved", x + by, y, { buttons: 1 });
+    await mouse("mouseReleased", x + by, y, { clickCount: 1 });
+    await sleep(700); // longer than a double-click, so two drags do not count as one
+  };
+  check("the chat list starts at its usual width", (await listWidth()) === 257);
+  await drag(60);
+  check("dragging its edge widens it", (await listWidth()) === 317);
+  await shot("43-list-wide");
+  await drag(400);
+  check("no wider than 360", (await listWidth()) === 360);
+  await drag(-400);
+  check("and no narrower than 200", (await listWidth()) === 200);
+  const [hx, hy] = await centre(EDGE_HANDLE);
+  for (const clickCount of [1, 2]) {
+    await mouse("mousePressed", hx, hy, { clickCount, buttons: 1 });
+    await mouse("mouseReleased", hx, hy, { clickCount });
+  }
+  await sleep(300);
+  check("a double-click goes back to the usual width", (await listWidth()) === 257);
+  await js(`document.querySelector('${EDGE_HANDLE}').focus()`);
+  await key("ArrowRight");
+  check("the arrow keys move it", (await listWidth()) === 273);
+  await restart();
+  check("and the width is remembered", (await listWidth()) === 273);
+
   // the frame: one slim bar, no footer, What's new in the account menu
   await open({}, 800, 604);
   check("the top bar is slim and there is no footer", await js("document.querySelector('header').offsetHeight === 44 && !document.querySelector('footer')"));

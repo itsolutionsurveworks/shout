@@ -9,10 +9,17 @@ import { onActive } from "../lib/active";
 import { PAGE, useThread, type ChatGroup, type ChatTarget } from "../lib/thread";
 import ChatList from "../components/ChatList.vue";
 import ChatThread from "../components/ChatThread.vue";
+import ResizeEdge from "../components/ui/ResizeEdge.vue";
 import AppToast from "../components/ui/AppToast.vue";
 import { useToast } from "../lib/toast";
 
 const props = defineProps<{ me: Profile }>();
+
+// The width of the chat list, chosen by dragging its edge. Kept on this computer, outside the data cache.
+const LIST = { min: 200, max: 360, start: 257 };
+const LIST_KEY = "oas-list-width";
+const listWidth = ref(Math.min(LIST.max, Math.max(LIST.min, Number(localStorage.getItem(LIST_KEY)) || LIST.start)));
+watch(listWidth, (width) => localStorage.setItem(LIST_KEY, String(width)));
 
 // People and groups are cached per user: the list shows at once, then fresh data replaces it.
 const people = cached<Profile[]>(`people:${props.me.id}`, []);
@@ -125,9 +132,10 @@ onUnmounted(() => {
 <template>
   <!-- WhatsApp Web layout: chat list on the left, conversation on the right. -->
   <div class="flex min-h-0 min-w-0 flex-1 bg-white">
-    <section class="flex w-[257px] shrink-0 flex-col border-r border-line">
+    <section class="relative flex shrink-0 flex-col border-r border-line" :style="{ width: `${listWidth}px` }">
       <ChatList :people="people" :groups="canUseGroups ? groups : []" :show-groups="canUseGroups" :online="onlineIds" :selected="target"
         :for-target="thread.forTarget" @select="target = $event" />
+      <ResizeEdge v-model="listWidth" v-bind="LIST" label="Resize the list" />
     </section>
 
     <ChatThread v-if="user || group" :me="me" :user="user" :group="group" :people="people" :online="onlineIds"
