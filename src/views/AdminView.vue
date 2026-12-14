@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
-import { ChevronDown, ChevronLeft, ChevronRight, Code, Plus, ScrollText, Search, UserRound, UsersRound } from "lucide-vue-next";
+import { ChevronDown, ChevronLeft, ChevronRight, Code, Plus, ScrollText, UserRound, UsersRound } from "lucide-vue-next";
 import { supabase, type HeaderMessage, type Profile, type Role } from "../lib/supabase";
 import DevPanel from "../components/DevPanel.vue";
 import { onlineIds } from "../lib/presence";
@@ -17,6 +17,9 @@ import AppToast from "../components/ui/AppToast.vue";
 import { useToast } from "../lib/toast";
 import { useEscape } from "../lib/dismiss";
 import { GROUP_NAME_MAX } from "../lib/limits";
+import GroupAvatar from "../components/GroupAvatar.vue";
+import AppButton from "../components/ui/AppButton.vue";
+import SearchBox from "../components/ui/SearchBox.vue";
 
 // isDev: the signed-in user has the developer role, so the Dev section is listed.
 const props = defineProps<{ isDev: boolean; headerMessage: HeaderMessage | null; meId: string }>();
@@ -24,7 +27,7 @@ const emit = defineEmits<{ headerSaved: [value: HeaderMessage] }>();
 
 // Cached so the admin lists show instantly; a failed reload leaves the cached copy on screen.
 const users = cached<Profile[]>("admin:users", []);
-const groups = cached<{ id: string; name: string; members: string[] }[]>("admin:groups", []);
+const groups = cached<{ id: string; name: string; avatar_url?: string | null; members: string[] }[]>("admin:groups", []);
 // The default audit log is cached. A search result is kept separately so it is never saved as "last known".
 const logs = cached<any[]>("admin:logs", []);
 const searchLogs = ref<any[] | null>(null);
@@ -36,9 +39,13 @@ const memberQuery = ref("");
 
 // Same frame as the People tab: a list on the left, the selected section on the right.
 const section = ref<"users" | "groups" | "audit" | "dev">("users");
-const query = ref("");
+// Each section has its own search box, so a term typed in one never filters another.
+const userQuery = ref("");
+const groupQuery = ref("");
+const auditQuery = ref("");
+// The audit search that is on screen: it changes only when Search is pressed (or the box is cleared).
+const searchedTerm = ref("");
 
-// Status column filter: the column header is the dropdown trigger.
 type StatusFilter = "all" | "online" | "offline";
 const statusFilter = ref<StatusFilter>("all");
 const statusOptions: { key: StatusFilter; label: string }[] = [
@@ -46,30 +53,20 @@ const statusOptions: { key: StatusFilter; label: string }[] = [
   { key: "online", label: "Online" },
   { key: "offline", label: "Offline" },
 ];
-const statusMenuOpen = ref(false);
-useEscape(() => statusMenuOpen.value, () => { statusMenuOpen.value = false; });
 const { toast, show: showToast } = useToast();
-const statusMenu = ref<HTMLElement | null>(null);
-function pickStatus(key: StatusFilter) {
-  statusFilter.value = key;
-  statusMenuOpen.value = false;
-}
-function closeStatusMenuOnOutside(e: PointerEvent) {
-  if (statusMenuOpen.value && !statusMenu.value?.contains(e.target as Node)) statusMenuOpen.value = false;
-}
 
 // Throws when a request fails (the refresh button reports it); the cached lists stay on screen.
 async function load(withLogs = true) {
   const [u, g] = await Promise.all([
     supabase.from("profiles").select("*").order("full_name"),
-    supabase.from("groups").select("id, name, group_members(user_id)").order("name"),
+    supabase.from("groups").select("id, name, avatar_url, group_members(user_id)").order("name"),
   ]);
   if (u.error) throw u.error;
   if (g.error) throw g.error;
   markFetched("admin:people");
   users.value = (u.data ?? []) as Profile[];
   groups.value = (g.data ?? []).map((x: any) => ({
-    id: x.id, name: x.name, members: x.group_members.map((m: any) => m.user_id),
+    id: x.id, name: x.name, avatar_url: x.avatar_url, members: x.group_members.map((m: any) => m.user_id),
   }));
   if (!groups.value.some((g) => g.id === selectedGroupId.value)) {
     selectedGroupId.value = groups.value[0]?.id ?? null;
@@ -88,7 +85,7 @@ function quietLoad() {
   return load().catch((e) => console.error("Load failed", e));
 }
 
-// Audit log: the newest LOG_LIMIT rows when the search box is empty; otherwise a database-wide
+// Audit log: the newest LOG_LIMIT rows when nothing is searched; otherwise a database-wide
 // search over every message (plus people and group names), capped at SEARCH_LIMIT rows.
 // Entries = audit lines (one per send). Rows are fetched in pages until enough entries exist:
 // a group shout is one row per recipient, so 200 entries can need far more than 200 rows.
@@ -103,7 +100,7 @@ let logReq = 0;
 const batchKey = (n: any) => n.batch_id ?? n.id;
 async function loadLogs() {
   const my = ++logReq;
-  const term = query.value.trim();
+  const term = searchedTerm.value;
   err.value = "";
   searching.value = !!term;
   let filter: string | null = null;
@@ -144,14 +141,22 @@ async function loadLogs() {
     markFetched("admin:logs");
   }
 }
-// Egress: an audit search runs on Enter, not on every keystroke. Clearing the box goes back to the
-// newest entries, which stayed up to date underneath, so nothing is fetched.
-function runSearch() { if (auditShown() && query.value.trim()) void loadLogs(); }
-watch(query, (v) => {
+// Egress: an audit search runs on Enter or the Search button, not on every keystroke. Clearing the box
+// goes back to the newest entries, which stayed up to date underneath, so nothing is fetched.
+function runSearch() {
+  const term = auditQuery.value.trim();
+  if (!auditShown() || !term) return;
+  searchedTerm.value = term;
+  page.value = 0;
+  void loadLogs();
+}
+watch(auditQuery, (v) => {
   if (v.trim()) return;
   logReq++; // drop a search still in flight
+  searchedTerm.value = "";
   searchLogs.value = null;
   searchCapped.value = searching.value = false;
+  page.value = 0;
 });
 
 async function updateUser(u: Profile, patch: Partial<{ full_name: string; role: Role; department: string }>) {
@@ -211,14 +216,22 @@ async function setMembers(groupId: string, userIds: string[], add: boolean) {
 }
 const toggleMember = (groupId: string, userId: string, isMember: boolean) => setMembers(groupId, [userId], !isMember);
 
-const q = computed(() => query.value.trim().toLowerCase());
-const shownUsers = computed(() =>
-  users.value.filter((u) => {
+const shownUsers = computed(() => {
+  const q = userQuery.value.trim().toLowerCase();
+  return users.value.filter((u) => {
     if (statusFilter.value === "online" && !onlineIds.value.has(u.id)) return false;
     if (statusFilter.value === "offline" && onlineIds.value.has(u.id)) return false;
-    return !q.value || u.full_name.toLowerCase().includes(q.value) || u.email.toLowerCase().includes(q.value) || (u.department ?? "").toLowerCase().includes(q.value);
-  }));
-const shownGroups = computed(() => groups.value.filter((g) => !q.value || g.name.toLowerCase().includes(q.value)));
+    return !q || u.full_name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (u.department ?? "").toLowerCase().includes(q);
+  });
+});
+const shownGroups = computed(() => {
+  const q = groupQuery.value.trim().toLowerCase();
+  return groups.value.filter((g) => !q || g.name.toLowerCase().includes(q));
+});
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+// Why a role can't be edited here, if it can't.
+const roleLock = (u: Profile) =>
+  u.role === "developer" ? "Developer roles are changed in the Supabase dashboard" : u.id === props.meId ? "You can't change your own role" : "";
 const selectedGroup = computed(() => groups.value.find((g) => g.id === selectedGroupId.value) ?? null);
 const allShownSelected = computed(() => {
   const g = selectedGroup.value;
@@ -339,14 +352,13 @@ const PAGE_SIZE = 20;
 const page = ref(0);
 const pageCount = computed(() => Math.max(1, Math.ceil(auditRows.value.length / PAGE_SIZE)));
 const pagedLogs = computed(() => auditRows.value.slice(page.value * PAGE_SIZE, (page.value + 1) * PAGE_SIZE));
-watch(q, () => { page.value = 0; usersPage.value = 0; });
 watch(pageCount, (c) => { if (page.value > c - 1) page.value = c - 1; });
 
 // Users pagination: same rules as the audit log, with its own page so the two tabs don't share one.
 const usersPage = ref(0);
 const usersPageCount = computed(() => Math.max(1, Math.ceil(shownUsers.value.length / PAGE_SIZE)));
 const pagedUsers = computed(() => shownUsers.value.slice(usersPage.value * PAGE_SIZE, (usersPage.value + 1) * PAGE_SIZE));
-watch(statusFilter, () => { usersPage.value = 0; });
+watch([userQuery, statusFilter], () => { usersPage.value = 0; });
 watch(usersPageCount, (c) => { if (usersPage.value > c - 1) usersPage.value = c - 1; });
 
 const nav = computed(() => [
@@ -358,7 +370,6 @@ const nav = computed(() => [
     { key: "dev" as const, label: "Dev", icon: Code, count: null },
   ] : []),
 ]);
-const title = computed(() => nav.value.find((n) => n.key === section.value)?.label ?? "");
 
 // Runs on first show and on every return to the tab (KeepAlive). Existing rows stay until new data arrives.
 // Re-capturing the member order happens here, not in load(), so toggling a member never reshuffles the list.
@@ -379,7 +390,6 @@ onDeactivated(() => {
   offRefresh?.();
   // The member panel is teleported outside this view, so it has to be closed by hand.
   auditInfoKey.value = null;
-  statusMenuOpen.value = false;
 });
 watch(selectedGroupId, snapshotMemberOrder);
 
@@ -433,50 +443,40 @@ onMounted(() => {
   // Egress: no polling timer. Returning to the app refetches only when the cached lists are older than ADMIN_TTL;
   // live edits (people, groups, memberships) arrive through Realtime and always reload.
   offActive = onActive(() => { if (!(users.value.length && isFresh("admin:people", ADMIN_TTL))) refresh(); });
-  document.addEventListener("pointerdown", closeStatusMenuOnOutside);
 });
 onUnmounted(() => {
   offRefresh?.();
   offActive?.();
   clearTimeout(pending);
   clearTimeout(pendingPeople);
-  document.removeEventListener("pointerdown", closeStatusMenuOnOutside);
   supabase.removeChannel(channel);
 });
 </script>
 
 <template>
   <div class="flex min-h-0 min-w-0 flex-1">
-    <!-- Left list, narrower than the chat list -->
-    <aside class="flex w-[22%] min-w-[160px] max-w-[220px] shrink-0 flex-col border-r border-slate-200 bg-white">
-      <div class="px-3 pb-3 pt-4" :class="section === 'dev' ? 'invisible' : ''">
-        <div class="relative">
-          <Search class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          <input v-model="query" :placeholder="section === 'audit' ? 'Search, then Enter' : `Search ${title.toLowerCase()}`"
-            :aria-label="`Search ${title.toLowerCase()}`" @keydown.enter="runSearch"
-            class="w-full rounded-md border border-slate-200 bg-white py-1.5 pl-8 pr-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
-        </div>
-      </div>
-      <nav class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto px-4 py-1.5">
-        <button v-for="n in nav" :key="n.key"
+    <!-- Side menu. Its width matches the two tabs above it (see App.vue). -->
+    <aside class="flex w-[200px] shrink-0 flex-col border-r border-line bg-surface">
+      <nav class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto p-2">
+        <button v-for="n in nav" :key="n.key" type="button" :aria-current="section === n.key ? 'page' : undefined"
           class="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors"
           :class="section === n.key
-            ? 'bg-white font-semibold text-emerald-800 shadow-sm ring-1 ring-slate-200'
-            : 'font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'"
+            ? 'bg-emerald-50 font-semibold text-emerald-800'
+            : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
           @click="section = n.key">
           <component :is="n.icon" class="h-4 w-4 shrink-0"
             :class="section === n.key ? 'text-emerald-600' : 'text-slate-400 group-hover:text-slate-600'" />
           <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
           <span v-if="n.count != null"
             class="shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold tabular-nums"
-            :class="section === n.key ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'">{{ n.count }}</span>
+            :class="section === n.key ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'">{{ n.count }}</span>
         </button>
       </nav>
     </aside>
 
-    <!-- Right content: header bar and body mirror the chat thread -->
-    <section class="flex min-w-0 flex-1 flex-col bg-slate-50">
-      <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-5">
+    <!-- Right content: one card per section, its toolbar on top -->
+    <section class="flex min-w-0 flex-1 flex-col bg-surface-muted">
+      <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4">
         <p v-if="err" role="alert" class="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">
           <span class="min-w-0 flex-1">{{ err }}</span>
           <button type="button" class="shrink-0 font-medium hover:underline" @click="err = ''">Dismiss</button>
@@ -484,70 +484,63 @@ onUnmounted(() => {
 
         <!-- Users -->
         <template v-if="section === 'users'">
-          <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-sm">
+          <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
+          <div class="flex shrink-0 items-center gap-2 border-b border-line p-2">
+            <SearchBox v-model="userQuery" placeholder="Search name, email or department" class="max-w-xs flex-1" />
+            <div class="flex shrink-0 gap-1" role="group" aria-label="Status">
+              <button v-for="o in statusOptions" :key="o.key" type="button" :aria-pressed="statusFilter === o.key"
+                class="rounded-full px-2.5 py-1 text-xs font-medium"
+                :class="statusFilter === o.key ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                @click="statusFilter = o.key">{{ o.label }}</button>
+            </div>
+            <span class="ml-auto shrink-0 pr-1 text-2xs tabular-nums text-ink-muted">
+              {{ shownUsers.length === users.length ? count(users.length, "person", "people") : `${shownUsers.length} of ${users.length}` }}
+            </span>
+          </div>
           <ScrollHint :card="false">
             <table class="w-full table-fixed text-sm">
-              <thead class="sticky top-0 z-10 bg-white">
-                <tr class="border-b border-slate-200 text-left text-2xs uppercase tracking-wide text-slate-500">
-                  <th class="w-[5%] px-4 py-2.5 font-medium">#</th>
-                  <th class="w-[39%] px-4 py-2.5 font-medium">User</th>
-                  <th class="w-[19%] px-2 py-2.5 font-medium">Department</th>
-                  <th class="w-[19%] px-2 py-2.5 font-medium">Role</th>
-                  <th class="relative w-[18%] px-4 py-2.5 font-medium" ref="statusMenu">
-                    <button type="button" aria-haspopup="listbox" :aria-expanded="statusMenuOpen"
-                      class="flex items-center gap-1 rounded uppercase tracking-wide hover:text-slate-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500"
-                      :class="statusFilter !== 'all' ? 'text-emerald-700' : ''"
-                      @click="statusMenuOpen = !statusMenuOpen">
-                      {{ statusFilter === "all" ? "Status" : statusOptions.find((o) => o.key === statusFilter)?.label }}
-                      <ChevronDown class="h-3 w-3 shrink-0 transition-transform" :class="statusMenuOpen ? 'rotate-180' : ''" />
-                    </button>
-                    <div v-if="statusMenuOpen" role="listbox"
-                      class="absolute left-2 top-full z-20 mt-1 min-w-[8rem] rounded-lg border border-slate-200 bg-white py-1 normal-case tracking-normal shadow-lg">
-                      <button v-for="o in statusOptions" :key="o.key" type="button" role="option" :aria-selected="statusFilter === o.key"
-                        class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-100"
-                        :class="statusFilter === o.key ? 'font-semibold text-emerald-800' : 'text-slate-700'"
-                        @click="pickStatus(o.key)">
-                        <span class="h-2 w-2 rounded-full"
-                          :class="o.key === 'online' ? 'bg-emerald-500' : o.key === 'offline' ? 'bg-slate-300' : 'bg-transparent'" />
-                        {{ o.label }}
-                      </button>
-                    </div>
-                  </th>
+              <thead class="sticky top-0 z-10 bg-surface">
+                <tr class="border-b border-line text-left text-2xs uppercase tracking-wide text-ink-muted">
+                  <th class="w-[44%] px-3 py-2 font-medium">User</th>
+                  <th class="w-[23%] px-2 py-2 font-medium">Department</th>
+                  <th class="w-[18%] px-2 py-2 font-medium">Role</th>
+                  <th class="w-[15%] px-3 py-2 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(u, i) in pagedUsers" :key="u.id" class="border-b border-slate-100 last:border-0 hover:bg-slate-50">
-                  <td class="px-4 py-2.5 text-xs tabular-nums text-slate-400">{{ usersPage * PAGE_SIZE + i + 1 }}</td>
-                  <td class="px-4 py-2.5">
+                <tr v-for="u in pagedUsers" :key="u.id" class="border-b border-line-soft last:border-0 hover:bg-surface-muted">
+                  <td class="px-3 py-1.5">
                     <span class="flex items-center gap-2.5">
                       <UserAvatar :user="u" size-class="h-8 w-8" />
                       <span class="min-w-0 flex-1">
                         <input :value="u.full_name" title="Edit name" aria-label="Edit name"
-                          class="-mx-1 block w-[calc(100%+0.5rem)] truncate rounded px-1 py-0.5 text-xs font-medium text-slate-900 hover:bg-slate-100 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          class="-mx-1 block w-[calc(100%+0.5rem)] truncate rounded border border-transparent bg-transparent px-1 text-xs font-medium text-slate-900 hover:border-line hover:bg-surface focus:border-emerald-500 focus:bg-surface focus:outline-none"
                           @change="renameUser(u, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
-                        <span class="block truncate px-1 text-xs text-slate-500">{{ u.email }}</span>
+                        <span class="block truncate px-px text-xs text-ink-muted">{{ u.email }}</span>
                       </span>
                     </span>
                   </td>
-                  <td class="px-2 py-2.5">
-                    <input :value="u.department" class="w-full rounded-lg bg-slate-100 px-2.5 py-1.5 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                      @change="changeDepartment(u, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" aria-label="Department" />
+                  <!-- Department and role read as plain text until pointed at or focused. -->
+                  <td class="px-2 py-1.5">
+                    <input :value="u.department" aria-label="Department" title="Edit department"
+                      class="h-control w-full truncate rounded-md border border-transparent bg-transparent px-2 text-xs hover:border-line hover:bg-surface focus:border-emerald-500 focus:bg-surface focus:outline-none"
+                      @change="changeDepartment(u, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
                   </td>
-                  <td class="px-2 py-2.5">
-                    <div class="relative">
+                  <td class="px-2 py-1.5">
+                    <div class="group/role relative">
                       <!-- Developer role is managed only in the Supabase dashboard: shown read-only here.
                            Your own role is read-only too, so an admin cannot lock themselves out. -->
-                      <select :value="u.role" :disabled="u.role === 'developer' || u.id === meId" aria-label="Role"
-                        class="w-full appearance-none rounded-lg bg-slate-100 py-1.5 pl-2.5 pr-9 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                      <select :value="u.role" :disabled="!!roleLock(u)" :title="roleLock(u) || 'Change role'" aria-label="Role"
+                        class="h-control w-full appearance-none rounded-md border border-transparent bg-transparent pl-2 pr-7 text-xs enabled:cursor-pointer enabled:hover:border-line enabled:hover:bg-surface focus:border-emerald-500 focus:bg-surface focus:outline-none disabled:text-ink-muted"
                         @change="updateUser(u, { role: ($event.target as HTMLSelectElement).value as Role })">
                         <option v-if="u.role === 'developer'" value="developer">dev</option>
                         <option value="admin">admin</option><option value="sender">sender</option><option value="receiver">receiver</option>
                       </select>
-                      <ChevronDown class="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                      <ChevronDown v-if="!roleLock(u)" class="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted opacity-0 group-focus-within/role:opacity-100 group-hover/role:opacity-100" />
                     </div>
                   </td>
-                  <td class="px-4 py-2.5">
-                    <span class="flex items-center gap-1.5 text-xs" :class="onlineIds.has(u.id) ? 'text-emerald-700' : 'text-slate-500'">
+                  <td class="px-3 py-1.5">
+                    <span class="flex items-center gap-1.5 text-xs" :class="onlineIds.has(u.id) ? 'text-emerald-700' : 'text-ink-muted'">
                       <span class="h-2 w-2 rounded-full" :class="onlineIds.has(u.id) ? 'bg-emerald-500' : 'bg-slate-300'" />
                       {{ onlineIds.has(u.id) ? "Online" : "Offline" }}
                     </span>
@@ -557,16 +550,16 @@ onUnmounted(() => {
             </table>
             <p v-if="!shownUsers.length" class="p-6 text-center text-sm text-slate-400">No people found</p>
           </ScrollHint>
-          <div v-if="shownUsers.length > PAGE_SIZE" class="flex shrink-0 items-center justify-between border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+          <div v-if="shownUsers.length > PAGE_SIZE" class="flex shrink-0 items-center justify-between border-t border-line px-3 py-1.5 text-xs text-ink-muted">
             <span class="tabular-nums">{{ usersPage * PAGE_SIZE + 1 }}–{{ Math.min((usersPage + 1) * PAGE_SIZE, shownUsers.length) }} of {{ shownUsers.length }}</span>
             <div class="flex items-center gap-1">
               <button :disabled="usersPage === 0" title="Previous page" aria-label="Previous page" @click="usersPage--"
-                class="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40">
+                class="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-slate-600 hover:bg-slate-100 disabled:opacity-40">
                 <ChevronLeft class="h-4 w-4" />
               </button>
               <span class="px-2 tabular-nums">Page {{ usersPage + 1 }} of {{ usersPageCount }}</span>
               <button :disabled="usersPage >= usersPageCount - 1" title="Next page" aria-label="Next page" @click="usersPage++"
-                class="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40">
+                class="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-slate-600 hover:bg-slate-100 disabled:opacity-40">
                 <ChevronRight class="h-4 w-4" />
               </button>
             </div>
@@ -576,52 +569,53 @@ onUnmounted(() => {
 
         <!-- Groups -->
         <template v-if="section === 'groups'">
-          <div class="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <!-- Pick a group, create new ones at the top -->
-            <div class="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-white">
-              <form class="flex shrink-0 gap-2 px-3 pb-3 pt-4" @submit.prevent="addGroup">
+          <div class="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-line bg-surface">
+            <!-- Pick a group (same rows as the chat list); create new ones at the bottom -->
+            <div class="flex w-60 shrink-0 flex-col border-r border-line">
+              <div class="shrink-0 border-b border-line p-2">
+                <SearchBox v-model="groupQuery" placeholder="Search groups" />
+              </div>
+              <div class="min-h-0 flex-1 overflow-auto">
+                <button v-for="g in shownGroups" :key="g.id" type="button" :aria-current="g.id === selectedGroupId || undefined"
+                  class="flex w-full items-center gap-2 border-b border-line-soft px-2.5 py-2 text-left"
+                  :class="g.id === selectedGroupId ? 'bg-slate-100' : 'hover:bg-surface-muted'"
+                  @click="selectedGroupId = g.id">
+                  <GroupAvatar :group="g" size-class="h-8 w-8" />
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-xs font-medium text-slate-900" :title="g.name">{{ g.name }}</span>
+                    <span class="block text-2xs text-ink-muted">{{ count(g.members.length, "member", "members") }}</span>
+                  </span>
+                </button>
+                <p v-if="!shownGroups.length" class="p-6 text-center text-sm text-slate-400">{{ groups.length ? "No group matches" : "No groups yet" }}</p>
+              </div>
+              <form class="flex shrink-0 gap-1.5 border-t border-line p-2" @submit.prevent="addGroup">
                 <input v-model="newGroup" placeholder="New group name" :maxlength="GROUP_NAME_MAX" aria-label="New group name"
-                  class="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+                  class="h-control min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 text-xs placeholder:text-ink-faint focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
                 <button :disabled="!newGroup.trim()" title="Create group" aria-label="Create group"
-                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40">
+                  class="flex h-control w-8 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40">
                   <Plus class="h-4 w-4" />
                 </button>
               </form>
-              <div class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto px-2 py-1.5">
-                <button v-for="(g, i) in shownGroups" :key="g.id"
-                  class="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors"
-                  :class="g.id === selectedGroupId
-                    ? 'bg-white font-semibold text-emerald-800 shadow-sm ring-1 ring-slate-200'
-                    : 'font-medium text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'"
-                  @click="selectedGroupId = g.id">
-                  <span class="w-4 shrink-0 text-right text-2xs tabular-nums text-slate-400">{{ i + 1 }}</span>
-                  <span class="min-w-0 flex-1 truncate" :title="g.name">{{ g.name }}</span>
-                  <span class="shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold tabular-nums"
-                    :class="g.id === selectedGroupId ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'">{{ g.members.length }}</span>
-                </button>
-                <p v-if="!shownGroups.length" class="p-6 text-center text-sm text-slate-400">No groups yet</p>
-              </div>
             </div>
 
             <!-- Manage the selected group's members -->
             <div v-if="selectedGroup" class="flex min-w-0 flex-1 flex-col">
-              <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
-                <h3 class="min-w-0 truncate font-medium" :title="selectedGroup.name">{{ selectedGroup.name }}</h3>
-                <input v-model="memberQuery" placeholder="Filter people"
-                  class="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
-                <label v-if="groupPeople.length" class="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+              <div class="flex shrink-0 items-center gap-3 border-b border-line p-2 pl-4">
+                <h3 class="min-w-0 truncate text-xs font-semibold" :title="selectedGroup.name">{{ selectedGroup.name }}</h3>
+                <span class="shrink-0 text-2xs text-ink-muted">{{ count(selectedGroup.members.length, "member", "members") }}</span>
+                <SearchBox v-model="memberQuery" placeholder="Filter people" class="ml-auto w-48" />
+                <label v-if="groupPeople.length" class="flex shrink-0 cursor-pointer items-center gap-1.5 pr-2 text-xs text-slate-600">
                   <input type="checkbox" class="h-4 w-4 accent-emerald-600" :checked="allShownSelected" @change="toggleAllShown" />
                   All
                 </label>
               </div>
               <div class="min-h-0 flex-1 overflow-auto">
-                <label v-for="(u, i) in groupPeople" :key="u.id"
-                  class="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-4 py-2 last:border-0 hover:bg-slate-50">
-                  <span class="w-5 shrink-0 text-right text-xs tabular-nums text-slate-400">{{ i + 1 }}</span>
+                <label v-for="u in groupPeople" :key="u.id"
+                  class="flex cursor-pointer items-center gap-3 border-b border-line-soft px-4 py-1.5 last:border-0 hover:bg-surface-muted">
                   <UserAvatar :user="u" size-class="h-8 w-8" />
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm font-medium text-slate-900">{{ u.full_name }}</span>
-                    <span class="block truncate text-xs text-slate-500">{{ u.department || u.email }}</span>
+                    <span class="block truncate text-xs font-medium text-slate-900">{{ u.full_name }}</span>
+                    <span class="block truncate text-2xs text-ink-muted">{{ u.department || u.email }}</span>
                   </span>
                   <input type="checkbox" class="h-4 w-4 shrink-0 accent-emerald-600"
                     :checked="selectedGroup.members.includes(u.id)"
@@ -643,42 +637,46 @@ onUnmounted(() => {
 
         <!-- Audit log -->
         <template v-if="section === 'audit' && isDev">
-          <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-sm">
+          <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
+          <form class="flex shrink-0 items-center gap-2 border-b border-line p-2" @submit.prevent="runSearch">
+            <SearchBox v-model="auditQuery" placeholder="Search messages, people or groups" class="max-w-sm flex-1" />
+            <AppButton type="submit" size="sm" :disabled="!auditQuery.trim()">{{ searching ? "Searching…" : "Search" }}</AppButton>
+            <span class="ml-auto shrink-0 pr-1 text-2xs tabular-nums text-ink-muted">
+              {{ searchedTerm ? count(auditRows.length, "match", "matches") : `Newest ${auditRows.length}` }}
+            </span>
+          </form>
           <ScrollHint :card="false">
             <table class="w-full table-fixed text-xs">
-              <thead class="sticky top-0 z-10 bg-white">
-                <tr class="border-b border-slate-200 text-left text-2xs uppercase tracking-wide text-slate-500">
-                  <th class="w-[5%] px-2 py-2.5 text-center font-medium">#</th>
-                  <th class="w-[12%] px-2 py-2.5 font-medium">Time</th>
-                  <th class="w-[20%] px-2 py-2.5 font-medium">From / To</th>
-                  <th class="w-[35%] px-2 py-2.5 font-medium">Message</th>
-                  <th class="w-[14%] px-2 py-2.5 font-medium">Status</th>
-                  <th class="w-[14%] px-2 py-2.5 font-medium">Latency</th>
+              <thead class="sticky top-0 z-10 bg-surface">
+                <tr class="border-b border-line text-left text-2xs uppercase tracking-wide text-ink-muted">
+                  <th class="w-[13%] px-3 py-2 font-medium">Time</th>
+                  <th class="w-[23%] px-2 py-2 font-medium">From / To</th>
+                  <th class="w-[37%] px-2 py-2 font-medium">Message</th>
+                  <th class="w-[15%] px-2 py-2 font-medium">Status</th>
+                  <th class="w-[12%] px-2 py-2 font-medium">Latency</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(n, i) in pagedLogs" :key="n.key" class="border-b border-slate-100 last:border-0 hover:bg-slate-50">
-                  <td class="px-2 py-2.5 text-center text-2xs tabular-nums text-slate-400">{{ page * PAGE_SIZE + i + 1 }}</td>
-                  <td class="px-2 py-2.5 text-2xs text-slate-500">
+                <tr v-for="n in pagedLogs" :key="n.key" class="border-b border-line-soft last:border-0 hover:bg-surface-muted">
+                  <td class="px-3 py-1 text-2xs text-ink-muted">
                     <span class="block truncate">{{ auditTime(n.created_at).top }}</span>
                     <span v-if="auditTime(n.created_at).bottom" class="block truncate">{{ auditTime(n.created_at).bottom }}</span>
                   </td>
-                  <td class="px-2 py-2.5 text-xs">
+                  <td class="px-2 py-1">
                     <span class="block truncate font-medium text-slate-900" :title="n.sender?.full_name">{{ n.sender?.full_name }}</span>
-                    <span class="block truncate text-slate-500" :title="n.to">{{ n.to }}</span>
-                    <span v-if="n.toSub" class="block truncate text-2xs text-slate-400">{{ n.toSub }}</span>
+                    <span class="block truncate text-ink-muted" :title="n.toSub ? `${n.to} (${n.toSub})` : n.to">{{ n.to }}<span v-if="n.toSub" class="text-ink-faint"> · {{ n.toSub }}</span></span>
                   </td>
-                  <td class="truncate px-2 py-2.5 text-slate-700" :title="n.message">
-                    <MessageContent :text="n.message" text-class="truncate text-sm" img-class="max-h-12 max-w-full rounded" :max-h="48" />
+                  <td class="truncate px-2 py-1 text-slate-700" :title="n.message">
+                    <MessageContent :text="n.message" text-class="truncate text-xs" img-class="max-h-8 max-w-full rounded" :max-h="32" />
                   </td>
-                  <td class="px-2 py-2.5">
-                    <span class="flex items-center gap-1.5 text-2xs" :class="n.receipt === 'seen' ? 'text-sky-600' : 'text-slate-500'">
+                  <td class="px-2 py-1">
+                    <span class="flex items-center gap-1.5 text-2xs" :class="n.receipt === 'seen' ? 'text-sky-600' : 'text-ink-muted'">
                       <ReceiptIcon :receipt="n.receipt" />
                       {{ receiptLabel[n.receipt] }}
                     </span>
                   </td>
-                  <td class="truncate px-2 py-2.5 text-xs text-slate-500">
-                    <button v-if="n.group" class="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-2xs text-slate-600 hover:bg-slate-100"
+                  <td class="truncate px-2 py-1 text-ink-muted">
+                    <button v-if="n.group" type="button" class="rounded-md border border-line bg-surface px-2 text-2xs text-slate-600 hover:bg-slate-100"
                       title="Show each member's latency" @click="auditInfoKey = n.key">Show</button>
                     <template v-else>{{ n.latency }}</template>
                   </td>
@@ -688,7 +686,7 @@ onUnmounted(() => {
             <p v-if="!auditRows.length" class="p-6 text-center text-sm text-slate-400">
               {{ searching ? "Searching…" : searchLogs ? "No shouts match" : "No shouts found" }}
             </p>
-            <p v-else-if="searchCapped" class="border-t border-slate-100 px-4 py-2 text-center text-2xs text-slate-500">
+            <p v-else-if="searchCapped" class="border-t border-line-soft px-4 py-2 text-center text-2xs text-ink-muted">
               Showing the newest matches only. Narrow the search to see older ones.
             </p>
           </ScrollHint>
@@ -700,22 +698,24 @@ onUnmounted(() => {
                 @close="auditInfoKey = null" />
             </Transition>
           </Teleport>
-          <div v-if="auditRows.length > PAGE_SIZE" class="flex shrink-0 items-center justify-between border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+          <!-- Always there while there are entries, so "Load more" doesn't have to be hunted for. -->
+          <div v-if="auditRows.length" class="flex shrink-0 items-center gap-2 border-t border-line px-3 py-1.5 text-xs text-ink-muted">
             <span class="tabular-nums">{{ page * PAGE_SIZE + 1 }}–{{ Math.min((page + 1) * PAGE_SIZE, auditRows.length) }} of {{ auditRows.length }}</span>
-            <div class="flex items-center gap-1">
+            <div class="mx-auto flex items-center gap-1">
               <button :disabled="page === 0" title="Previous page" aria-label="Previous page" @click="page--"
-                class="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40">
+                class="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-slate-600 hover:bg-slate-100 disabled:opacity-40">
                 <ChevronLeft class="h-4 w-4" />
               </button>
               <span class="px-2 tabular-nums">Page {{ page + 1 }} of {{ pageCount }}</span>
               <button :disabled="page >= pageCount - 1" title="Next page" aria-label="Next page" @click="page++"
-                class="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40">
+                class="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface text-slate-600 hover:bg-slate-100 disabled:opacity-40">
                 <ChevronRight class="h-4 w-4" />
               </button>
             </div>
-            <button v-if="isDev && canLoadMore" :disabled="loadingMore" class="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-slate-600 hover:bg-slate-100 disabled:opacity-40" @click="loadMoreLogs">
+            <AppButton variant="secondary" size="sm" :disabled="!canLoadMore || loadingMore"
+              :title="canLoadMore ? '' : 'Nothing older to load'" class="disabled:opacity-40" @click="loadMoreLogs">
               {{ loadingMore ? "Loading…" : "Load " + LOG_STEP + " more" }}
-            </button>
+            </AppButton>
           </div>
           </div>
         </template>

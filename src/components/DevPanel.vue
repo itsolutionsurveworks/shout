@@ -17,7 +17,7 @@ const meterTotal = computed(() => Object.values(netStats.value).reduce(
   (t, v) => ({ requests: t.requests + v.requests, bytes: t.bytes + v.bytes }), { requests: 0, bytes: 0 }));
 const kb = (b: number) => (b < 1024 * 1024 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(2)} MB`);
 
-// Developer-only tools. The header message is shown left of the refresh button for everyone.
+// Developer-only tools. The header message is shown in everyone's top bar.
 const props = defineProps<{ headerMessage: HeaderMessage | null; users: Profile[] }>();
 const emit = defineEmits<{ headerSaved: [value: HeaderMessage] }>();
 
@@ -166,9 +166,9 @@ async function save() {
 
 <template>
   <div class="min-h-0 min-w-0 flex-1 overflow-auto">
-    <div class="grid gap-4 md:grid-cols-2">
-      <!-- Left column: releases and version status -->
-      <div class="flex min-w-0 flex-col gap-4">
+    <!-- Two even columns, the things used most at the top. -->
+    <div class="grid items-start gap-3 md:grid-cols-2">
+      <div class="flex min-w-0 flex-col gap-3">
         <AppCard title="Push update" :bordered="false">
           <template #icon><Send class="h-4 w-4" /></template>
           <template #description>
@@ -180,7 +180,7 @@ async function save() {
             </AppButton>
           </template>
 
-          <p v-if="pushError || pushed" class="flex items-center gap-1.5 border-t border-slate-100 px-5 py-2.5 text-xs">
+          <p v-if="pushError || pushed" class="flex items-center gap-1.5 border-t border-slate-100 px-4 py-2.5 text-xs">
             <span v-if="pushError" class="flex items-center gap-1.5 text-red-600"><CircleAlert class="h-3.5 w-3.5 shrink-0" /> {{ pushError }}</span>
             <span v-else class="flex items-center gap-1.5 text-emerald-700"><Check class="h-3.5 w-3.5 shrink-0" /> Pushed to online users</span>
           </p>
@@ -194,7 +194,7 @@ async function save() {
 
 
           <!-- Counts double as filters -->
-          <div class="grid grid-cols-2 gap-3 px-5 py-4">
+          <div class="grid grid-cols-2 gap-3 px-4 py-3">
             <button type="button" :aria-pressed="versionFilter === 'current'" @click="toggleFilter('current')"
               class="rounded-lg border px-3 py-2.5 text-left transition-colors"
               :class="versionFilter === 'current' ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 hover:bg-slate-50'">
@@ -209,12 +209,12 @@ async function save() {
             </button>
           </div>
 
-          <div class="flex items-center justify-between border-t border-slate-100 px-5 py-2 text-2xs font-medium uppercase tracking-wide text-slate-500">
+          <div class="flex items-center justify-between border-t border-slate-100 px-4 py-2 text-2xs font-medium uppercase tracking-wide text-slate-500">
             <span>{{ versionFilter === 'all' ? 'Everyone' : versionFilter === 'current' ? 'Up to date' : 'Not up to date' }}</span>
             <span class="tabular-nums">{{ shownUsers.length }}</span>
           </div>
           <ul v-if="shownUsers.length" class="max-h-72 divide-y divide-slate-100 overflow-auto border-t border-slate-100 text-xs">
-            <li v-for="u in shownUsers" :key="u.id" class="flex items-center justify-between gap-3 px-5 py-2">
+            <li v-for="u in shownUsers" :key="u.id" class="flex items-center justify-between gap-3 px-4 py-2">
               <span class="min-w-0 truncate text-slate-800">{{ u.full_name }}</span>
               <span class="shrink-0 tabular-nums"
                 :class="u.app_version === CURRENT_VERSION ? 'text-emerald-700' : 'text-amber-700'">
@@ -222,90 +222,24 @@ async function save() {
               </span>
             </li>
           </ul>
-          <p v-else class="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">No accounts here.</p>
-        </AppCard>
-      </div>
-
-      <!-- Right column: shout test, appearance and header message -->
-      <div class="flex min-w-0 flex-col gap-4">
-        <AppCard title="Shout test">
-          <template #icon><Bell class="h-4 w-4" /></template>
-          <template #description>
-            <p class="text-xs text-slate-500">Sends a real shout so the incoming popup opens. Defaults to you.</p>
-          </template>
-
-          <div class="space-y-3 px-5 py-4">
-            <div>
-              <label for="test-recipient" class="mb-1.5 block text-2xs font-medium uppercase tracking-wide text-slate-500">Recipient</label>
-              <select id="test-recipient" v-model="testRecipient"
-                class="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
-                <option v-for="u in users" :key="u.id" :value="u.id">{{ u.full_name }}{{ u.id === myId ? ' (me)' : '' }}</option>
-              </select>
-            </div>
-            <div>
-              <label for="test-text" class="mb-1.5 block text-2xs font-medium uppercase tracking-wide text-slate-500">Message</label>
-              <input id="test-text" v-model="testText" :maxlength="SHOUT_MAX" placeholder="Type a message…"
-                class="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
-            </div>
-          </div>
-          <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
-            <p class="flex min-w-0 items-center gap-1.5 text-xs">
-              <span v-if="testError" class="flex items-center gap-1.5 text-red-600"><CircleAlert class="h-3.5 w-3.5 shrink-0" /> {{ testError }}</span>
-              <span v-else-if="testSent" class="flex items-center gap-1.5 text-emerald-700"><Check class="h-3.5 w-3.5 shrink-0" /> Shout sent</span>
-            </p>
-            <AppButton :disabled="testing || !myId" @click="sendTestShout" class="shrink-0">
-              {{ testing ? "Sending…" : "Send test shout" }}
-            </AppButton>
-          </div>
-        </AppCard>
-
-        <AppCard title="App theme">
-          <template #icon><Palette class="h-4 w-4" /></template>
-          <template #description>
-            <p class="text-xs text-slate-500">Applies to every signed-in user, right away.</p>
-          </template>
-
-          <div class="space-y-3 px-5 py-4">
-            <!-- Mini preview of the header and background for the picked theme -->
-            <div class="overflow-hidden rounded-lg border border-slate-200" :style="{ background: THEMES[themeDraft].background }">
-              <div class="flex items-center gap-2 px-3 py-2" :style="{ background: THEMES[themeDraft].header }">
-                <span v-if="THEMES[themeDraft].badge" class="text-base leading-none" aria-hidden="true">{{ THEMES[themeDraft].badge }}</span>
-                <span class="text-xs font-semibold text-slate-800">{{ THEMES[themeDraft].label }}</span>
-                <span class="ml-auto h-1 w-10 rounded-full" :style="{ background: THEMES[themeDraft].accent }" />
-              </div>
-              <p class="px-3 py-3 text-xs text-slate-600">{{ THEMES[themeDraft].preview }}</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <select v-model="themeDraft" aria-label="App theme"
-                class="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
-                <option v-for="k in THEME_KEYS" :key="k" :value="k">{{ THEMES[k].badge ? THEMES[k].badge + ' ' : '' }}{{ THEMES[k].label }}</option>
-              </select>
-              <AppButton :disabled="themeSaving || themeDraft === themeKey" @click="saveTheme" class="shrink-0">
-                {{ themeSaving ? "Saving…" : "Apply" }}
-              </AppButton>
-            </div>
-          </div>
-          <p v-if="themeError || themeSaved" class="flex items-center gap-1.5 border-t border-slate-100 px-5 py-2.5 text-xs">
-            <span v-if="themeError" class="flex items-center gap-1.5 text-red-600"><CircleAlert class="h-3.5 w-3.5 shrink-0" /> {{ themeError }}</span>
-            <span v-else class="flex items-center gap-1.5 text-emerald-700"><Check class="h-3.5 w-3.5 shrink-0" /> Theme applied</span>
-          </p>
+          <p v-else class="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">No accounts here.</p>
         </AppCard>
 
         <AppCard title="Header message">
           <template #icon><MessageSquareText class="h-4 w-4" /></template>
           <template #description>
-            <p class="text-xs text-slate-500">Shown left of the refresh button for every user.</p>
+            <p class="text-xs text-slate-500">Shown in the top bar for every user.</p>
           </template>
 
 
-          <div class="space-y-4 px-5 py-4">
+          <div class="space-y-4 px-4 py-3">
             <div>
               <p class="mb-1.5 flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wide text-slate-500">
                 <Eye class="h-3 w-3" /> Preview
               </p>
-              <div class="flex items-center justify-end rounded-lg bg-slate-200 px-3 py-2">
-                <span class="min-w-0 flex-1 truncate text-right text-xs"
-                  :class="isLive ? 'text-slate-600' : 'italic text-slate-400'">
+              <div class="flex items-center justify-end rounded-lg bg-[var(--theme-header)] px-3 py-2">
+                <span class="hdr-fg-text min-w-0 flex-1 truncate text-right text-xs"
+                  :class="isLive ? 'text-slate-700' : 'italic opacity-70'">
                   {{ isLive ? previewText : (draftEnabled ? "Empty message" : "Hidden") }}
                 </span>
               </div>
@@ -339,7 +273,7 @@ async function save() {
             </label>
           </div>
 
-          <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">
+          <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
             <p class="flex min-w-0 items-center gap-1.5 text-xs">
               <span v-if="error" class="flex items-center gap-1.5 text-red-600"><CircleAlert class="h-3.5 w-3.5 shrink-0" /> {{ error }}</span>
               <span v-else-if="saved" class="flex items-center gap-1.5 text-emerald-700"><Check class="h-3.5 w-3.5 shrink-0" /> Saved</span>
@@ -348,6 +282,71 @@ async function save() {
               {{ saving ? "Saving…" : "Save" }}
             </AppButton>
           </div>
+        </AppCard>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-3">
+        <AppCard title="Shout test">
+          <template #icon><Bell class="h-4 w-4" /></template>
+          <template #description>
+            <p class="text-xs text-slate-500">Sends a real shout so the incoming popup opens. Defaults to you.</p>
+          </template>
+
+          <div class="space-y-3 px-4 py-3">
+            <div>
+              <label for="test-recipient" class="mb-1.5 block text-2xs font-medium uppercase tracking-wide text-slate-500">Recipient</label>
+              <select id="test-recipient" v-model="testRecipient"
+                class="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                <option v-for="u in users" :key="u.id" :value="u.id">{{ u.full_name }}{{ u.id === myId ? ' (me)' : '' }}</option>
+              </select>
+            </div>
+            <div>
+              <label for="test-text" class="mb-1.5 block text-2xs font-medium uppercase tracking-wide text-slate-500">Message</label>
+              <input id="test-text" v-model="testText" :maxlength="SHOUT_MAX" placeholder="Type a message…"
+                class="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
+            <p class="flex min-w-0 items-center gap-1.5 text-xs">
+              <span v-if="testError" class="flex items-center gap-1.5 text-red-600"><CircleAlert class="h-3.5 w-3.5 shrink-0" /> {{ testError }}</span>
+              <span v-else-if="testSent" class="flex items-center gap-1.5 text-emerald-700"><Check class="h-3.5 w-3.5 shrink-0" /> Shout sent</span>
+            </p>
+            <AppButton :disabled="testing || !myId" @click="sendTestShout" class="shrink-0">
+              {{ testing ? "Sending…" : "Send test shout" }}
+            </AppButton>
+          </div>
+        </AppCard>
+
+        <AppCard title="App theme">
+          <template #icon><Palette class="h-4 w-4" /></template>
+          <template #description>
+            <p class="text-xs text-slate-500">Applies to every signed-in user, right away.</p>
+          </template>
+
+          <div class="space-y-3 px-4 py-3">
+            <!-- Mini preview of the header and background for the picked theme -->
+            <div class="overflow-hidden rounded-lg border border-slate-200" :style="{ background: THEMES[themeDraft].background }">
+              <div class="flex items-center gap-2 px-3 py-2" :style="{ background: THEMES[themeDraft].header }">
+                <span v-if="THEMES[themeDraft].badge" class="text-base leading-none" aria-hidden="true">{{ THEMES[themeDraft].badge }}</span>
+                <span class="text-xs font-semibold" :class="themeDraft === 'default' ? 'text-white' : 'text-slate-800'">{{ THEMES[themeDraft].label }}</span>
+                <span class="ml-auto h-1 w-10 rounded-full" :style="{ background: THEMES[themeDraft].accent }" />
+              </div>
+              <p class="px-3 py-3 text-xs text-slate-600">{{ THEMES[themeDraft].preview }}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select v-model="themeDraft" aria-label="App theme"
+                class="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                <option v-for="k in THEME_KEYS" :key="k" :value="k">{{ THEMES[k].badge ? THEMES[k].badge + ' ' : '' }}{{ THEMES[k].label }}</option>
+              </select>
+              <AppButton :disabled="themeSaving || themeDraft === themeKey" @click="saveTheme" class="shrink-0">
+                {{ themeSaving ? "Saving…" : "Apply" }}
+              </AppButton>
+            </div>
+          </div>
+          <p v-if="themeError || themeSaved" class="flex items-center gap-1.5 border-t border-slate-100 px-4 py-2.5 text-xs">
+            <span v-if="themeError" class="flex items-center gap-1.5 text-red-600"><CircleAlert class="h-3.5 w-3.5 shrink-0" /> {{ themeError }}</span>
+            <span v-else class="flex items-center gap-1.5 text-emerald-700"><Check class="h-3.5 w-3.5 shrink-0" /> Theme applied</span>
+          </p>
         </AppCard>
 
         <AppCard title="Request meter">
@@ -360,12 +359,12 @@ async function save() {
           </template>
 
           <ul v-if="meterRows.length" class="divide-y divide-slate-100 text-xs">
-            <li v-for="r in meterRows" :key="r.key" class="flex items-center justify-between gap-3 px-5 py-2">
+            <li v-for="r in meterRows" :key="r.key" class="flex items-center justify-between gap-3 px-4 py-2">
               <span class="min-w-0 flex-1 truncate font-mono text-slate-700" :title="r.key">{{ r.key }}</span>
               <span class="shrink-0 tabular-nums text-slate-500">{{ r.requests }} × · {{ kb(r.bytes) }}</span>
             </li>
           </ul>
-          <p v-else class="px-5 py-3 text-xs text-slate-500">No requests yet.</p>
+          <p v-else class="px-4 py-3 text-xs text-slate-500">No requests yet.</p>
         </AppCard>
       </div>
     </div>

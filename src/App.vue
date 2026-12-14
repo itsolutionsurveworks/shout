@@ -338,10 +338,10 @@ async function logout() {
       <p v-if="me.role === 'receiver'" class="hdr-fg-text flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-700">
         <span class="h-2 w-2 rounded-full bg-emerald-300 ring-1 ring-emerald-700" />{{ onlineIds.size }} online
       </p>
-      <!-- Browser-style tabs: the open one runs into the white panel below. They span the same width as the
-           Manage side menu, so the Manage tab's right edge lines up with it. -->
+      <!-- Browser-style tabs: the open one runs into the white panel below. For admins they span the same width
+           as the Manage side menu (200px less the bar's padding), so their right edge lines up with it. -->
       <nav v-else class="flex shrink-0 items-end gap-1 self-end"
-        :class="isAdminRole(me.role) ? 'w-[22%] min-w-[190px] max-w-[250px]' : 'w-[9%] min-w-[120px] max-w-[145px]'">
+        :class="isAdminRole(me.role) ? 'w-[188px]' : 'w-[9%] min-w-[120px] max-w-[145px]'">
         <button type="button" class="app-tab" :aria-current="tab === 'people' ? 'page' : undefined"
           :class="tab === 'people' ? 'app-tab-open' : 'app-tab-idle hdr-fg'" @click="tab = 'people'">
           <Users class="h-3.5 w-3.5 shrink-0" />People</button>

@@ -75,7 +75,7 @@ html[data-theme="default"] .hdr-fg:hover { background: rgba(255, 255, 255, 0.18)
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  padding: 0 0.75rem;
+  padding: 0 0.5rem;
   border-radius: 0.625rem 0.625rem 0 0;
   font-size: var(--text-xs);
   font-weight: 600;

@@ -277,6 +277,14 @@ try {
   await clickText("header button", "Manage");
   await shot("04-users");
   check("own role cannot be changed", await js(`[...document.querySelectorAll('tbody tr')].find((r) => r.innerText.includes('riza@')).querySelector('select').disabled`));
+  check("search sits in the section, not the side menu, and there is no # column", await js(`!document.querySelector('aside input') && !!document.querySelector('input[placeholder^="Search name"]') && ![...document.querySelectorAll('th')].some((h) => h.textContent.trim() === '#')`));
+  const patches = () => calls.filter((c) => c.method === "PATCH" && c.path === "/rest/v1/profiles");
+  await js(`(() => { const i = [...document.querySelectorAll('input[aria-label="Department"]')][1]; i.value = "Reception"; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await sleep(500);
+  check("a department edit still saves", patches().length === 1 && patches()[0].body.department === "Reception");
+  await clickText("button", "Offline");
+  check("the Offline filter narrows the list", await js(`document.querySelectorAll('tbody tr').length === 1`));
+  await clickText('[role=group] button', "All");
   await clickText("aside button", "Groups");
   await shot("05-groups");
   const before = calls.length;
@@ -286,6 +294,12 @@ try {
   await clickText("aside button", "Audit log");
   await sleep(500);
   await shot("06-audit");
+  const searches = () => calls.filter((c) => c.path === "/rest/v1/notifications" && decodeURIComponent(c.query).includes("ilike")).length;
+  await type('input[placeholder^="Search messages"]', "number");
+  check("typing alone does not search", searches() === 0);
+  await clickText('button[type="submit"]', "Search");
+  check("the Search button does", searches() === 1);
+  check("Load more is always in view", await js(`[...document.querySelectorAll('button')].some((b) => b.textContent.includes("Load 100 more") && b.offsetParent)`));
   await clickText("aside button", "Dev");
   await shot("07-dev");
   check("dev cards keep their header divider", (await js(`[...document.querySelectorAll('section > header')].filter((h) => getComputedStyle(h).borderBottomWidth !== '0px').length`)) === 5);

@@ -7,8 +7,8 @@ withDefaults(defineProps<{ title?: string; bordered?: boolean }>(), { bordered: 
 <template>
   <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
     <header v-if="title || $slots.description || $slots.actions"
-      :class="['flex items-center gap-3 px-5 py-4', bordered ? 'border-b border-slate-100' : '']">
-      <span v-if="$slots.icon" class="flex h-8 w-8 shrink-0 items-center justify-center text-emerald-700">
+      :class="['flex items-center gap-2 px-4 py-2.5', bordered ? 'border-b border-slate-100' : '']">
+      <span v-if="$slots.icon" class="flex h-6 w-6 shrink-0 items-center justify-center text-emerald-700">
         <slot name="icon" />
       </span>
       <div class="min-w-0 flex-1">
