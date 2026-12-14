@@ -76,7 +76,10 @@ function api(method, url, headers, body) {
   if (p === "/rest/v1/group_members") return reply([], 201);
   if (p === "/rest/v1/header_message") return reply([{ message: scenario.header ?? "", enabled: !!scenario.header }]);
   if (p === "/rest/v1/app_theme") return reply([{ theme_key: "default" }]);
-  if (p === "/rest/v1/quick_shouts") return reply([{ id: "q1", owner_id: ME, text: "Please come to my desk", created_at: iso(999) }]);
+  if (p === "/rest/v1/quick_shouts") {
+    const texts = ["Please come to my desk", ...(scenario.manyQuick ? ["Please come to Office 3", "Call Ext. 102", "Meeting in 5 minutes", "Lunch is here", "Please answer your phone"] : [])];
+    return reply(texts.map((text, i) => ({ id: `q${i + 1}`, owner_id: ME, text, created_at: iso(999 - i) })));
+  }
   if (p === "/rest/v1/rpc/report_app_version") return reply(null);
   if (p === "/auth/v1/user") return reply({ id: ME, user_metadata: {} });
   const named = (n) => ({ ...n, sender: world.users.find((u) => u.id === n.sender_id), recipient: world.users.find((u) => u.id === n.recipient_id) });
@@ -227,7 +230,14 @@ const key = async (k) => {
 const text = () => js("document.body.innerText");
 let failed = 0;
 const check = (name, ok) => { if (!ok) failed++; console.log(`${ok ? "PASS" : "FAIL"} ${name}`); };
-const atBottom = () => js(`(() => { const el = [...document.querySelectorAll(".overflow-auto")].find((e) => e.className.includes("space-y-1.5") && e.innerText.includes("Message number")); return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 40 && el.scrollHeight > el.clientHeight; })()`);
+const atBottom = () => js(`(() => { const el = [...document.querySelectorAll("[data-thread]")].find((e) => e.offsetParent && e.innerText.includes("Message number")); return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 40 && el.scrollHeight > el.clientHeight; })()`);
+// A change pushed by the server over Realtime.
+const push = (type, record) => js(`(() => {
+  for (const s of window.__subs || []) {
+    const ids = s.changes.map((c, i) => [c, i + 1]).filter(([c]) => c.table === "notifications" && (c.event === "*" || c.event === "${type}")).map(([, i]) => i);
+    if (ids.length) s.send([null, null, s.topic, "postgres_changes", { ids, data: { type: "${type}", schema: "public", table: "notifications", record: ${JSON.stringify(record)}, old_record: {}, columns: [], commit_timestamp: new Date().toISOString() } }]);
+  }
+})()`);
 const composer = 'input[aria-label="Message"]';
 
 try {
@@ -336,13 +346,38 @@ try {
   const has = (s) => js(`!!document.querySelector(${JSON.stringify(s)})`);
   const shown = (label) => js(`[...document.querySelectorAll('h3')].some((h) => h.textContent.includes(${JSON.stringify(label)}))`);
   await clickText("button", "Ana Cruz");
-  await js(`document.querySelector('[aria-label="Quick shouts"]').click()`); await sleep(500);
-  await shot("14-quick");
+  const chip = 'button[title="Please come to my desk"]';
+  check("quick shouts are on screen without opening anything", await js(`!!document.querySelector('${chip}').offsetParent`));
+  check("the counter stays away while the box is empty", !(await text()).includes("/100"));
+  await type(composer, "x".repeat(85));
+  check("and appears near the limit", (await text()).includes("85/100"));
+  await type(composer, "");
   const posts = () => calls.filter((c) => c.method === "POST" && c.path === "/rest/v1/notifications").length;
   await clickText("button", "Please come to my desk");
-  check("a quick shout is sent", posts() === 1);
+  check("one tap sends a quick shout", posts() === 1);
+  check("the chips rest during the cooldown", await js(`document.querySelector('${chip}').disabled`));
+  await shot("14-quick");
+  await js(`document.querySelector('[aria-label="Edit quick shouts"]').click()`); await sleep(500);
+  await shot("23-quick-edit");
+  check("the pencil opens editing", await js(`!!document.querySelector('[aria-label="New quick shout"]')`));
   await key("Escape");
-  check("Escape closes quick shouts", await js(`document.querySelector('[aria-label="Quick shouts"]').getAttribute('aria-expanded') === 'false'`));
+  await sleep(300);
+  check("Escape closes the quick shout editor", !(await js(`!!document.querySelector('[aria-label="New quick shout"]')`)));
+  check("runs from one person share a tail", await js(`(() => { const all = [...document.querySelectorAll('[data-thread] .group > div')]; const tails = all.filter((b) => /rounded-t[lr]-none/.test(b.className)); return tails.length > 0 && tails.length < all.length; })()`));
+  // reading further up when something arrives
+  await js(`(() => { const el = document.querySelector('[data-thread]'); el.scrollTop = 0; el.dispatchEvent(new Event("scroll")); })()`);
+  const late = { id: "n-late", sender_id: ANA, recipient_id: ME, message: "Arrived while reading up", status: "sent", batch_id: "b-late", group_id: null, created_at: new Date().toISOString(), delivered_at: null, acknowledged_at: null };
+  world.notes.push(late);
+  await push("INSERT", late);
+  await sleep(500);
+  check("a new shout offers a way down instead of jumping", !(await atBottom()) && (await text()).includes("New messages"));
+  await shot("24-new-messages");
+  await clickText("button", "New messages");
+  check("which goes to the newest", await atBottom() && !(await text()).includes("New messages"));
+  await clickText("button", "Cara Lim");
+  await shot("25-offline-chat");
+  check("an offline chat keeps the box, disabled, with the reason", await js(`(() => { const i = document.querySelector('${composer}'); return !!i && i.disabled && i.placeholder.includes("Offline") && document.querySelector('${chip}').disabled; })()`));
+  await clickText("button", "Ana Cruz");
   await js(`document.querySelector('[aria-label="Emoji and GIFs"]').click()`); await sleep(400);
   await shot("15-emoji");
   await key("Escape");
@@ -367,6 +402,18 @@ try {
   check("profile dialog takes focus", await js(`!!document.activeElement.closest('[role=dialog]')`));
   await key("Escape");
   check("Escape closes the profile dialog", !(await has('[role=dialog]')));
+
+  // several quick shouts, and a group conversation
+  await open({ manyQuick: true }, 800, 604);
+  await clickText("button", "Front Desk");
+  await sleep(400);
+  await shot("26-group-chat");
+  check("a group message names its sender", await js(`[...document.querySelectorAll('[data-thread] p')].some((p) => p.textContent === "Ana Cruz")`));
+  const strip = (expr) => js(`(() => { const el = document.querySelector('[aria-label="Quick shouts"]'); return ${expr}; })()`);
+  check("extra quick shouts stay on one line, to be scrolled", await strip("el.scrollWidth > el.clientWidth && el.offsetHeight < 45"));
+  await strip(`el.dispatchEvent(new WheelEvent("wheel", { deltaY: 200, bubbles: true, cancelable: true }))`);
+  await sleep(200);
+  check("and the mouse wheel moves them", await strip("el.scrollLeft > 0"));
 
   // a plain sender has no group list but must see group shouts sent to them
   await open({ role: "sender" }, 800, 604);
@@ -414,12 +461,6 @@ try {
   const acks = calls.filter((c) => c.method === "PATCH" && c.body.status === "acknowledged");
   check("a double click acknowledges one shout only", acks.length === 1 && (await text()).includes("Second:"));
   check("the window was shown", (await js("window.__tauriCalls.some((c) => c.includes('show'))")));
-  const push = (type, record) => js(`(() => {
-    for (const s of window.__subs || []) {
-      const ids = s.changes.map((c, i) => [c, i + 1]).filter(([c]) => c.table === "notifications" && (c.event === "*" || c.event === "${type}")).map(([, i]) => i);
-      if (ids.length) s.send([null, null, s.topic, "postgres_changes", { ids, data: { type: "${type}", schema: "public", table: "notifications", record: ${JSON.stringify(record)}, old_record: {}, columns: [], commit_timestamp: new Date().toISOString() } }]);
-    }
-  })()`);
   const second = world.notes.find((n) => n.id === "n2");
   second.status = "acknowledged"; // as if pressed on another computer
   await push("UPDATE", second);

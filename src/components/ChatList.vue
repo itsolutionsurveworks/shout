@@ -80,14 +80,14 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
         class="flex w-full items-center gap-2 border-b border-slate-100 px-2.5 py-2 text-left hover:bg-slate-50"
         :class="isSel(r) ? 'bg-slate-100 hover:bg-slate-100' : ''" :aria-current="isSel(r) || undefined"
         @click="emit('select', r.target)" @keydown.down.prevent="moveFocus($event, 1)" @keydown.up.prevent="moveFocus($event, -1)">
-        <UserAvatar v-if="r.user" :user="r.user" size-class="h-8 w-8">
+        <UserAvatar v-if="r.user" :user="r.user" size-class="h-8 w-8" :class="r.online ? '' : 'opacity-50 grayscale'">
           <span class="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white"
             :class="r.online ? 'bg-emerald-500' : 'bg-slate-300'" />
         </UserAvatar>
         <GroupAvatar v-else :group="{ id: r.target.id, name: r.name, avatar_url: r.avatar_url }" size-class="h-8 w-8" />
         <span class="min-w-0 flex-1">
           <span class="flex items-baseline justify-between gap-2">
-            <span class="truncate text-xs font-medium text-slate-900">{{ r.name }}</span>
+            <span class="truncate text-xs font-medium" :class="r.user && !r.online ? 'text-ink-muted' : 'text-slate-900'">{{ r.name }}</span>
             <span v-if="r.last" class="shrink-0 text-2xs text-slate-500">{{ chatTime(r.last.created_at) }}</span>
           </span>
           <span class="flex items-center gap-1 text-2xs text-slate-500">

@@ -197,7 +197,7 @@ onUnmounted(() => {
 <template>
   <div class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-white">
     <!-- Chat wallpaper -->
-    <div ref="scroller" class="min-h-0 flex-1 space-y-1.5 overflow-auto bg-[#efeae2] px-4 py-3"
+    <div ref="scroller" data-thread class="min-h-0 flex-1 space-y-1.5 overflow-auto bg-[#efeae2] px-4 py-3"
       @scroll="onScroll" @load.capture="onMediaLoad">
       <p v-if="earlierError" class="text-center text-2xs text-red-600" role="alert">{{ earlierError }}</p>
       <div v-if="canEarlier && items.length" class="flex justify-center pb-1">
