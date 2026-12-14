@@ -36,6 +36,13 @@
   --color-ink-muted: var(--color-slate-500);
   --color-ink-faint: var(--color-slate-400);
 
+  /* The only text above 12px: the incoming shout popup, which is read from across a desk.
+     (text-shout, text-shout-name) Nothing else should use these. */
+  --text-shout: 1.125rem;       /* 18px */
+  --text-shout--line-height: 1.5rem;
+  --text-shout-name: 0.875rem;  /* 14px */
+  --text-shout-name--line-height: 1.25rem;
+
   /* Shared heights: the top bar, buttons and inputs, list rows. (h-bar, h-control, min-h-row) */
   --spacing-bar: 2.75rem;
   --spacing-control: 2rem;

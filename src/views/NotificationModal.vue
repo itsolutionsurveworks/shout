@@ -4,7 +4,8 @@ import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { supabase, type Notification, type Profile } from "../lib/supabase";
 import UserAvatar from "../components/UserAvatar.vue";
 import MessageContent from "../components/MessageContent.vue";
-import { clampShout, maxFor } from "../lib/limits";
+import { clampShout, maxFor, SHOUT_MAX } from "../lib/limits";
+import { Check } from "lucide-vue-next";
 import { onActive } from "../lib/active";
 import { imageSize } from "../lib/media";
 import { useEscape } from "../lib/dismiss";
@@ -72,6 +73,8 @@ onUnmounted(() => {
     document.body.style.overflow = "";
   }
 });
+
+const waiting = computed(() => queue.value.length - 1);
 
 // Every shout id shown or queued so far. Realtime and the catch-up poll can both deliver the
 // same shout, so this makes sure one shout never opens twice (and never gets lost by a race).
@@ -290,49 +293,50 @@ onUnmounted(() => {
     </header>
 
     <!-- Sender -->
-    <div class="flex shrink-0 items-center gap-3 bg-slate-100 px-4 py-3">
-      <UserAvatar :user="current.sender ?? {}" size-class="h-11 w-11" />
+    <div class="flex shrink-0 items-center gap-3 bg-surface px-4 py-3">
+      <UserAvatar :user="current.sender ?? {}" size-class="h-14 w-14" />
       <div class="min-w-0">
-        <h2 class="truncate font-medium leading-tight">{{ current.sender?.full_name ?? "Someone" }}</h2>
-        <p class="truncate text-xs text-slate-500">{{ current.sender?.department }}</p>
+        <h2 class="truncate text-shout-name font-semibold">{{ current.sender?.full_name ?? "Someone" }}</h2>
+        <p class="truncate text-xs text-ink-muted">{{ current.sender?.department }}</p>
       </div>
     </div>
 
     <!-- Message: an incoming bubble on the chat wallpaper -->
     <div class="flex items-center px-4 py-3">
-      <div class="relative w-full rounded-lg bg-white px-5 py-4 shadow-sm">
-        <!-- Images show whole (never cropped): the window grows to fit, capped to what the screen can hold. -->
+      <div class="relative w-full rounded-xl bg-surface px-5 py-4 shadow-sm">
+        <!-- Images show whole (never cropped): the window grows to fit, capped to what the screen can hold.
+             Long pasted links use smaller text so the buttons stay on screen. -->
         <MessageContent :text="current.n.message" img-class="mx-auto block max-w-full" :max-h="imgMaxH" :zoomable="false"
-          text-class="font-medium leading-snug text-slate-900" />
+          :text-class="`font-semibold text-ink ${current.n.message.length > SHOUT_MAX ? 'text-sm' : 'text-shout'}`" />
       </div>
     </div>
 
     <!-- Actions -->
-    <div class="shrink-0 space-y-2 bg-slate-100 px-4 py-3">
-      <p v-if="queue.length > 1" class="text-center text-2xs text-slate-500">
-        {{ queue.length - 1 }} more waiting
+    <div class="shrink-0 space-y-2 bg-surface px-4 py-3">
+      <p v-if="waiting" class="mx-auto flex w-fit items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+        <span class="h-1.5 w-1.5 rounded-full bg-amber-500" />{{ waiting }} more {{ waiting === 1 ? "shout" : "shouts" }} waiting
       </p>
-      <p v-if="replyError" class="text-center text-xs text-red-600">{{ replyError }}</p>
+      <p v-if="replyError" class="text-center text-xs text-red-600" role="alert">{{ replyError }}</p>
       <form v-if="replying" class="flex items-center gap-2" @submit.prevent="replyText.trim() && acknowledge(replyText.trim())">
         <div class="relative flex-1">
           <input ref="replyInput" v-model="replyText" @input="replyText = clampShout(replyText)" placeholder="Type a reply" aria-label="Reply"
-            class="w-full rounded-lg bg-white py-2 pl-3 pr-14 text-sm focus:outline-none" />
+            class="w-full rounded-lg border border-line bg-surface-muted py-2.5 pl-3 pr-14 text-sm focus:border-emerald-600 focus:outline-none" />
           <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-2xs tabular-nums"
-            :class="replyText.length >= maxFor(replyText) ? 'font-semibold text-red-600' : 'text-slate-500'">
+            :class="replyText.length >= maxFor(replyText) ? 'font-semibold text-red-600' : 'text-ink-muted'">
             {{ replyText.length }}/{{ maxFor(replyText) }}
           </span>
         </div>
-        <button type="button" class="rounded-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-200" @click="replying = false">Cancel</button>
+        <button type="button" class="rounded-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="replying = false">Cancel</button>
         <button :disabled="!replyText.trim() || busy" class="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
           {{ busy ? "Sending…" : "Send" }}
         </button>
       </form>
-      <!-- Capped width and centred: on a very wide window the buttons stay normal-sized in the middle. -->
-      <div v-else class="mx-auto flex w-full max-w-[360px] gap-2">
-        <button class="flex-1 rounded-full bg-white py-2.5 text-sm font-semibold text-emerald-700 shadow-sm ring-1 ring-emerald-600 transition hover:bg-emerald-50 active:scale-[0.98]"
+      <!-- Acknowledged takes the room; capped so that it stays button-sized under a wide photo. -->
+      <div v-else class="mx-auto flex w-full max-w-[480px] gap-2">
+        <button class="h-11 shrink-0 rounded-full px-6 text-sm font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600 transition hover:bg-emerald-50 active:scale-[0.98]"
           @click="startReply">Reply</button>
-        <button :disabled="busy" class="flex-1 rounded-full bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60"
-          @click="acknowledge()">Acknowledged</button>
+        <button :disabled="busy" class="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+          @click="acknowledge()"><Check class="h-4 w-4" />Acknowledged</button>
       </div>
     </div>
   </div>

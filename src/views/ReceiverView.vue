@@ -7,6 +7,7 @@ import { onActive } from "../lib/active";
 import { cached, isFresh, markFetched, MINUTES } from "../lib/cache";
 import { dayLabel } from "../lib/thread";
 import MessageContent from "../components/MessageContent.vue";
+import UserAvatar from "../components/UserAvatar.vue";
 
 // Receiver's home: the same chat look as the sender, but showing only incoming shouts.
 // Shouts still pop up in their own alert window; this is the history behind it.
@@ -121,6 +122,17 @@ const items = computed(() => {
   });
 });
 
+// Shouts that follow each other from one person, on one day, sit under one name and photo.
+const groups = computed(() => {
+  const out: { id: string; sep: string | null; senderId: string; list: Notification[] }[] = [];
+  for (const { n, sep } of items.value) {
+    const last = out[out.length - 1];
+    if (last && !sep && last.senderId === n.sender_id) last.list.push(n);
+    else out.push({ id: n.id, sep, senderId: n.sender_id, list: [n] });
+  }
+  return out;
+});
+
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const nameOf = (id: string) => senders.value[id]?.full_name ?? "Someone";
 
@@ -197,24 +209,27 @@ onUnmounted(() => {
       <p v-if="!items.length" class="mx-auto mt-8 w-fit rounded-lg bg-amber-50 px-3 py-1.5 text-center text-xs text-slate-600 shadow-sm">
         No shouts yet. You'll see them here when someone reaches you.
       </p>
-      <template v-for="{ n, sep } in items" :key="n.id">
-        <div v-if="sep" class="flex justify-center py-1">
-          <span class="rounded-lg bg-white/90 px-3 py-1 text-2xs font-medium uppercase text-slate-500 shadow-sm">{{ sep }}</span>
+      <template v-for="g in groups" :key="g.id">
+        <div v-if="g.sep" class="flex justify-center py-1">
+          <span class="rounded-lg bg-white/90 px-3 py-1 text-2xs font-medium uppercase text-ink-muted shadow-sm">{{ g.sep }}</span>
         </div>
-        <div class="flex justify-start">
-          <div class="relative max-w-[85%] rounded-lg rounded-tl-none bg-white px-2.5 py-1.5 shadow-sm">
-            <p class="text-xs font-semibold text-emerald-700">{{ nameOf(n.sender_id) }}</p>
-            <MessageContent :text="n.message" text-class="text-sm text-slate-900" />
-            <div class="mt-0.5 flex items-center justify-end gap-1 text-2xs text-slate-500">
-              <template v-if="n.status === 'acknowledged'">
-                <CheckCheck class="h-3.5 w-3.5 text-emerald-600" />
-                <span class="text-emerald-700">Acknowledged</span>
-              </template>
-              <template v-else>
-                <Clock class="h-3 w-3" />
-                <span>Waiting for your reply</span>
-              </template>
-              <span class="ml-1">{{ time(n.created_at) }}</span>
+        <div class="flex items-start gap-2 pt-1">
+          <UserAvatar :user="senders[g.senderId] ?? { id: g.senderId }" size-class="h-8 w-8" />
+          <div class="flex min-w-0 flex-1 flex-col items-start gap-1">
+            <p class="text-xs font-semibold text-emerald-700">{{ nameOf(g.senderId) }}</p>
+            <!-- Unanswered shouts stand out; answered ones only carry a small tick. -->
+            <div v-for="n in g.list" :key="n.id" class="max-w-[min(100%,28rem)] rounded-lg px-2.5 py-1.5 shadow-sm"
+              :class="n.status === 'acknowledged' ? 'bg-surface' : 'border-l-4 border-amber-500 bg-amber-50'">
+              <MessageContent :text="n.message" text-class="text-sm text-slate-900" />
+              <div class="mt-0.5 flex items-center justify-end gap-1 text-2xs text-ink-muted">
+                <span v-if="n.status !== 'acknowledged'" class="mr-1 flex items-center gap-1 font-semibold text-amber-800">
+                  <Clock class="h-3 w-3" />Waiting for you
+                </span>
+                <span>{{ time(n.created_at) }}</span>
+                <span v-if="n.status === 'acknowledged'" role="img" aria-label="Acknowledged" title="Acknowledged">
+                  <CheckCheck class="h-3.5 w-3.5 text-emerald-600" />
+                </span>
+              </div>
             </div>
           </div>
         </div>

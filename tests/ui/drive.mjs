@@ -52,6 +52,7 @@ function makeWorld(o) {
       note(2, BEN, ME, "Second: call Ext. 102", 1, { status: "sent", acknowledged_at: null, delivered_at: null }),
     ] : notes,
   };
+  if (o.unanswered) world.notes.push(note(91, BEN, ME, "Please sign the form at the counter", 5, { status: "delivered", acknowledged_at: null }));
   world.users.find((u) => u.id === BEN).avatar_url = "https://mock.local/gone.png"; // a photo that no longer exists
   return world;
 }
@@ -373,8 +374,13 @@ try {
   check("sender sees a group shout under the person who sent it", (await text()).includes("Group notice for everyone"));
 
   // receiver
-  await open({ role: "receiver", header: "Fire drill at 3 PM" }, 400, 604);
+  await open({ role: "receiver", header: "Fire drill at 3 PM", unanswered: true }, 400, 604);
   await shot("08-receiver");
+  const names = await js(`[...document.querySelectorAll('main p')].filter((p) => p.textContent === 'Ana Cruz').length`);
+  const fromAna = await js(`[...document.querySelectorAll('main p')].filter((p) => /^(Message number|Group notice)/.test(p.textContent)).length`);
+  check("shouts in a row from one person share one name", names >= 1 && names <= 2 && fromAna > 10);
+  check("only the unanswered shout is marked as waiting", (await text()).split("Waiting for you").length === 2
+    && (await js(`document.querySelectorAll('[aria-label="Acknowledged"]').length`)) === fromAna);
   check("receiver history opens at the newest shout", await atBottom());
   check("receiver sees the header message", (await text()).includes("Fire drill at 3 PM"));
 
@@ -389,7 +395,19 @@ try {
   // incoming shout popup
   await open({ pending: true, alert: true }, 460, 360);
   await sleep(800);
-  await shot("10-popup");
+  // the real window is resized to the popup's height; do the same before the picture
+  const fitShot = async (name) => {
+    const height = await js(`Math.ceil(document.querySelector('header').parentElement.getBoundingClientRect().height)`);
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 460, height, deviceScaleFactor: 1, mobile: false });
+    await sleep(200);
+    await shot(name);
+    return height;
+  };
+  await fitShot("10-popup");
+  const size = (selector) => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).fontSize`);
+  check("the shout is 18px and the sender 14px in the popup", (await size("h2")) === "14px"
+    && (await js(`getComputedStyle([...document.querySelectorAll('p')].find((p) => p.textContent.startsWith('First:'))).fontSize`)) === "18px");
+  check("and says how many more are waiting", (await text()).includes("1 more shout waiting"));
   check("popup shows the first shout and the count", (await text()).includes("First:") && (await text()).includes("1 of 2"));
   await js(`(() => { const b = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Acknowledged'); b.click(); b.click(); })()`);
   await sleep(700);
@@ -424,7 +442,7 @@ try {
   await sleep(500);
   await clickText("button", "Reply");
   check("reply box takes focus", (await js("document.activeElement.getAttribute('aria-label')")) === "Reply");
-  await shot("11-popup-reply");
+  await fitShot("11-popup-reply");
 
   // server unreachable with an expired session: not a sign-out
   await open({ offline: true, expired: true }, 800, 604);
