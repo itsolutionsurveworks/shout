@@ -279,8 +279,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Fills the alert window (no dimming overlay of the main app). -->
-  <div v-if="current" ref="root" :style="{ width: `${alertWidth}px` }" class="flex flex-col overflow-hidden rounded-2xl bg-[#efeae2] font-sans text-slate-900">
+  <!-- Fills the alert window (no dimming overlay of the main app). The outline sets it apart from a
+       window of the same color behind it. -->
+  <div v-if="current" ref="root" :style="{ width: `${alertWidth}px` }" class="flex flex-col overflow-hidden rounded-2xl border-2 border-emerald-600 bg-[#efeae2] font-sans text-slate-900">
     <!-- Header: same bar style as the chat header, emerald for an incoming alert -->
     <header class="on-dark flex shrink-0 items-center justify-between bg-emerald-600 px-4 py-2.5 text-white">
       <span class="text-xs font-semibold uppercase tracking-wider">Incoming shout</span>
@@ -317,17 +318,18 @@ onUnmounted(() => {
         <span class="h-1.5 w-1.5 rounded-full bg-amber-500" />{{ waiting }} more {{ waiting === 1 ? "shout" : "shouts" }} waiting
       </p>
       <p v-if="replyError" class="text-center text-xs text-red-600" role="alert">{{ replyError }}</p>
-      <form v-if="replying" class="flex items-center gap-2" @submit.prevent="replyText.trim() && acknowledge(replyText.trim())">
-        <div class="relative flex-1">
+      <!-- Same height as the buttons below, so the window keeps its size when switching between them. -->
+      <form v-if="replying" class="flex h-11 items-center gap-2" @submit.prevent="replyText.trim() && acknowledge(replyText.trim())">
+        <div class="relative h-full flex-1">
           <input ref="replyInput" v-model="replyText" @input="replyText = clampShout(replyText)" placeholder="Type a reply" aria-label="Reply"
-            class="w-full rounded-lg border border-line bg-surface-muted py-2.5 pl-3 pr-14 text-sm focus:border-emerald-600 focus:outline-none" />
+            class="h-full w-full rounded-lg border border-line bg-surface-muted pl-3 pr-14 text-sm focus:border-emerald-600 focus:outline-none" />
           <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-2xs tabular-nums"
             :class="replyText.length >= maxFor(replyText) ? 'font-semibold text-red-600' : 'text-ink-muted'">
             {{ replyText.length }}/{{ maxFor(replyText) }}
           </span>
         </div>
-        <button type="button" class="rounded-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-100" @click="replying = false">Cancel</button>
-        <button :disabled="!replyText.trim() || busy" class="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+        <button type="button" class="h-full rounded-full px-3 text-sm text-slate-600 hover:bg-slate-100" @click="replying = false">Cancel</button>
+        <button :disabled="!replyText.trim() || busy" class="h-full rounded-full bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-40">
           {{ busy ? "Sending…" : "Send" }}
         </button>
       </form>

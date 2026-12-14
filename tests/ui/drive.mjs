@@ -564,6 +564,8 @@ try {
     return height;
   };
   await fitShot("10-popup");
+  const popupHeight = () => js("Math.round(document.querySelector('header').parentElement.getBoundingClientRect().height)");
+  check("the popup has a 2px outline", await js("(() => { const s = getComputedStyle(document.querySelector('header').parentElement); return s.borderTopWidth === '2px' && s.borderTopStyle === 'solid'; })()"));
   const size = (selector) => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).fontSize`);
   check("the shout is 18px and the sender 14px in the popup", (await size("h2")) === "14px"
     && (await js(`getComputedStyle([...document.querySelectorAll('p')].find((p) => p.textContent.startsWith('First:'))).fontSize`)) === "18px");
@@ -594,8 +596,13 @@ try {
   world.notes.push(fourth);
   await push("INSERT", fourth);
   await sleep(500);
+  const closed = await popupHeight();
   await clickText("button", "Reply");
   check("reply box takes focus", (await js("document.activeElement.getAttribute('aria-label')")) === "Reply");
+  const open_ = await popupHeight();
+  await clickText("button", "Cancel");
+  check(`the popup keeps its height through Reply and Cancel (${closed}, ${open_}, ${await popupHeight()})`, open_ === closed && (await popupHeight()) === closed);
+  await clickText("button", "Reply");
   await fitShot("11-popup-reply");
 
   // server unreachable with an expired session: not a sign-out
