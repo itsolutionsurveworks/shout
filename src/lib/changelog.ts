@@ -25,6 +25,8 @@ export const CHANGELOG: Release[] = [
       "Admins: ticking group members responds instantly, your own role is protected, and group names can be up to 30 characters",
     ],
     fixed: [
+      "Names and messages with ñ, accents or emoji show correctly again",
+      "A profile photo that cannot be loaded now shows the person's initials",
       "Incoming shouts open straight away, and double-clicking Acknowledged no longer skips the next one",
       "A shout acknowledged on one computer stops popping up on your others",
       "A server or connection hiccup no longer locks the app for minutes or signs you out",

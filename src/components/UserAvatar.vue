@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import { ref, watch } from "vue";
 import InitialsArt from "./ui/InitialsArt.vue";
-// Round avatar: the user's uploaded photo, or their initials on their own color when they have none.
-// Parents can overlay a status dot through the default slot.
-defineProps<{ user: { id?: string; full_name?: string | null; avatar_url?: string | null }; sizeClass?: string }>();
+// Round avatar: the user's uploaded photo. Without one, or when it can't be loaded, their initials
+// on their own color. Parents can overlay a status dot through the default slot.
+const props = defineProps<{ user: { id?: string; full_name?: string | null; avatar_url?: string | null }; sizeClass?: string }>();
+const broken = ref(false);
+watch(() => props.user.avatar_url, () => (broken.value = false));
 </script>
 
 <template>
   <span class="relative flex shrink-0 items-center justify-center" :class="sizeClass ?? 'h-9 w-9'">
-    <img v-if="user.avatar_url" :src="user.avatar_url" :alt="user.full_name ?? ''"
+    <img v-if="user.avatar_url && !broken" :src="user.avatar_url" :alt="user.full_name ?? ''" @error="broken = true"
       class="h-full w-full rounded-full bg-slate-100 object-cover" />
     <span v-else-if="user.full_name?.trim()" class="h-full w-full" role="img" :aria-label="user.full_name">
       <InitialsArt :name="user.full_name" :color-key="user.id ?? user.full_name" />

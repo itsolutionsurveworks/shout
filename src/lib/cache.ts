@@ -2,10 +2,15 @@ import { ref, watch, type Ref } from "vue";
 
 // Last-known-data cache. Every cached ref starts with the value saved on the previous run,
 // so screens paint immediately; the normal loaders then replace it when fresh data arrives.
-// Bump CACHE_VERSION if a stored shape changes, so old entries are ignored instead of misread.
-const CACHE_VERSION = "v1";
+// Bump CACHE_VERSION if a stored shape changes, or stored data has to be fetched again: older entries
+// are then deleted at startup.
+const CACHE_VERSION = "v2"; // v2: messages copied to the new database were garbled and then repaired
 const PREFIX = `oas-cache:${CACHE_VERSION}:`;
 const SAVE_DELAY_MS = 300;
+
+for (const k of Object.keys(localStorage)) {
+  if (k.startsWith("oas-cache:") && !k.startsWith(PREFIX)) localStorage.removeItem(k);
+}
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 

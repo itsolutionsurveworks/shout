@@ -44,7 +44,7 @@ function makeWorld(o) {
   const notes = [];
   for (let i = 1; i <= 44; i++) notes.push(note(i, i % 3 ? ME : ANA, i % 3 ? ANA : ME, `Message number ${i}`, 600 - i * 10));
   notes.push(note(90, ANA, ME, "Group notice for everyone", 40, { group_id: GROUP }));
-  return {
+  const world = {
     users: [person(ME, "Riza Santos", o.role, "IT"), person(ANA, "Ana Cruz", "sender", "Front Desk"), person(BEN, "Ben Reyes", "receiver", "Accounting"), person(CARA, "Cara Lim", "receiver", "HR")],
     groups: [{ id: GROUP, name: "Front Desk", avatar_url: null, created_by: ME, group_members: [{ user_id: ME }, { user_id: ANA }, { user_id: BEN }] }],
     notes: o.pending ? [
@@ -52,6 +52,8 @@ function makeWorld(o) {
       note(2, BEN, ME, "Second: call Ext. 102", 1, { status: "sent", acknowledged_at: null, delivered_at: null }),
     ] : notes,
   };
+  world.users.find((u) => u.id === BEN).avatar_url = "https://mock.local/gone.png"; // a photo that no longer exists
+  return world;
 }
 
 function api(method, url, headers, body) {
@@ -216,6 +218,7 @@ try {
   await open({}, 800, 604);
   await clickText("button", "Ana Cruz");
   await shot("02-chat");
+  check("a photo that cannot load falls back to initials", await js(`![...document.images].some((i) => i.src.endsWith("gone.png")) && !!document.querySelector('[aria-label="Ben Reyes"] svg')`));
   check("chat opens at the newest message", await atBottom());
   await type(composer, "for Ana only");
   await clickText("button", "Ben Reyes");
