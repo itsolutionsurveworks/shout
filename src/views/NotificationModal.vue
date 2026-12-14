@@ -287,9 +287,9 @@ onUnmounted(() => {
     <!-- Header: same bar style as the chat header, emerald for an incoming alert -->
     <header class="on-dark flex shrink-0 items-center justify-between bg-brand-bar px-4 py-2.5 text-white">
       <span class="text-sm font-semibold uppercase tracking-wider">Incoming shout</span>
-      <span class="flex items-center gap-2 text-2xs text-white/80">
+      <span class="flex items-center gap-2 text-2xs text-white/95">
         {{ ago(current.n.created_at) }}
-        <span v-if="queue.length > 1" class="rounded-full bg-white/20 px-2 py-0.5 font-semibold text-white">
+        <span v-if="queue.length > 1" class="rounded-full bg-black/25 px-2 py-0.5 font-semibold text-white">
           1 of {{ queue.length }}
         </span>
       </span>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, toRef, watch } from "vue";
 import { MessageCircle } from "lucide-vue-next";
+import EmptyState from "../components/ui/EmptyState.vue";
 import { supabase, type Notification, type Profile } from "../lib/supabase";
 import { onlineIds } from "../lib/presence";
 import { onRefresh } from "../lib/refresh";
@@ -27,6 +28,9 @@ const groups = cached<ChatGroup[]>(`groups:${props.me.id}`, []);
 // Plain senders can message people 1:1 but have no access to groups or group shouts.
 const canUseGroups = computed(() => props.me.role !== "sender");
 const target = ref<ChatTarget | null>(null);
+// Only until the first fetch ends, and only when nothing is saved yet.
+const peopleLoading = ref(!people.value.length);
+const peopleFailed = ref(false);
 const { toast, show: showToast } = useToast();
 const thread = useThread(toRef(() => props.me.id), () => canUseGroups.value);
 
@@ -35,6 +39,8 @@ async function load() {
     supabase.from("profiles").select("*").neq("id", props.me.id).order("full_name"),
     canUseGroups.value ? supabase.from("groups").select("id, name, avatar_url, created_by, group_members(user_id)") : Promise.resolve({ data: [], error: null }),
   ]);
+  peopleLoading.value = false;
+  peopleFailed.value = !!(p.error || g.error);
   // A failed request keeps the last known list on screen; the error goes to the caller.
   if (p.error) throw p.error;
   if (g.error) throw g.error;
@@ -134,19 +140,18 @@ onUnmounted(() => {
   <div class="flex min-h-0 min-w-0 flex-1 bg-surface">
     <section class="relative flex shrink-0 flex-col border-r border-line" :style="{ width: `${listWidth}px` }">
       <ChatList :people="people" :groups="canUseGroups ? groups : []" :show-groups="canUseGroups" :online="onlineIds" :selected="target"
-        :for-target="thread.forTarget" @select="target = $event" />
+        :for-target="thread.forTarget" :loading="peopleLoading" :failed="peopleFailed" @select="target = $event" />
       <ResizeEdge v-model="listWidth" v-bind="LIST" label="Resize the list" />
     </section>
 
     <ChatThread v-if="user || group" :me="me" :user="user" :group="group" :people="people" :online="onlineIds"
-      :messages="messages" :can-send="canSend" :can-earlier="canEarlier" :loading-earlier="thread.loadingEarlier.value" :send="send"
+      :messages="messages" :can-send="canSend" :can-earlier="canEarlier" :loading-earlier="thread.loadingEarlier.value" :loading="!thread.loaded.value" :send="send"
       @earlier="showEarlier" @error="showToast"
       @group-photo="(id, url) => { const g = groups.find((x) => x.id === id); if (g) g.avatar_url = url; }"
       @group-rename="(id, name) => { const g = groups.find((x) => x.id === id); if (g) g.name = name; }" />
-    <section v-else class="flex flex-1 flex-col items-center justify-center bg-slate-50 text-center text-slate-500">
-      <MessageCircle class="mb-3 h-14 w-14 text-slate-300" />
-      <p class="text-base font-light text-slate-600">Office Shout</p>
-      <p class="mt-1 max-w-xs text-sm">Pick a person{{ canUseGroups ? " or group" : "" }} to send a shout and see when it's delivered and seen.</p>
+    <section v-else class="flex flex-1 flex-col items-center justify-center bg-slate-50">
+      <EmptyState :icon="MessageCircle" title="Office Shout"
+        :hint="`Pick a person${canUseGroups ? ' or group' : ''} to send a shout and see when it's delivered and seen.`" />
     </section>
 
     <AppToast :toast="toast" />

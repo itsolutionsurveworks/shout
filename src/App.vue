@@ -372,6 +372,8 @@ async function logout() {
           <ChevronDown class="h-3.5 w-3.5 opacity-70" />
         </button>
         <div v-if="menuOpen" class="fixed inset-0 z-10" @click="menuOpen = false" />
+        <Transition enter-active-class="transition duration-150" enter-from-class="-translate-y-1 opacity-0"
+          leave-active-class="transition duration-100" leave-to-class="-translate-y-1 opacity-0">
         <div v-if="menuOpen" role="menu"
           class="absolute right-0 top-full z-20 mt-1 w-64 overflow-hidden rounded-lg border border-line bg-surface py-1 text-ink shadow-lg">
           <div class="border-b border-line-soft px-3 pb-2 pt-1">
@@ -403,6 +405,7 @@ async function logout() {
           </button>
           <VersionLine class="border-t border-line-soft px-3 pb-1 pt-2" />
         </div>
+        </Transition>
       </div>
     </header>
     <!-- A strip below the tabs, like a browser's toolbar: the open tab runs into it, not into the page. -->
@@ -425,8 +428,7 @@ async function logout() {
       </Transition>
     </main>
     <WhatsNew v-model:open="showWhatsNew" />
-    <ProfileModal v-if="showProfile" :me="me" @close="showProfile = false"
-      @saved="onAvatarSaved" />
+    <ProfileModal :open="showProfile" :me="me" @close="showProfile = false" @saved="onAvatarSaved" />
   </div>
   </div>
 </template>

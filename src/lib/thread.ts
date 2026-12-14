@@ -40,6 +40,8 @@ export function useThread(meId: Ref<string> | string, showsGroups: () => boolean
   const allLoaded = cached<boolean>(`sent-all:${id()}`, false);      // true when the first load held all history
   const exhausted = ref<Record<string, boolean>>({});                // conversations with nothing older left
   const loadingEarlier = ref(false);
+  // False only while the very first history is on its way and nothing is saved yet.
+  const loaded = ref(Object.keys(rows.value).length > 0 || !!lastSeen.value);
 
   function merge(n: Notification) {
     rows.value[n.id] = { ...rows.value[n.id], ...n };
@@ -81,6 +83,7 @@ export function useThread(meId: Ref<string> | string, showsGroups: () => boolean
       q = q.or(mineFilter()).order("created_at", { ascending: false }).limit(FIRST_LOAD);
     }
     const { data, error } = await q;
+    loaded.value = true;
     // On failure keep the rows we already show (the cached copy) instead of blanking them.
     if (error) throw error;
     const list = (data ?? []) as Notification[];
@@ -181,11 +184,12 @@ export function useThread(meId: Ref<string> | string, showsGroups: () => boolean
   let offActive: (() => void) | undefined;
 
   return {
-    rows, messages, forTarget, merge, load, loadEarlier, canLoadEarlier, loadingEarlier,
+    rows, messages, forTarget, merge, load, loadEarlier, canLoadEarlier, loadingEarlier, loaded,
     // Realtime is the fast path; a light refetch (and on window focus) guarantees replies
     // still show up if an event is dropped.
     start() {
       listen(channel, (s) => { if (s === "SUBSCRIBED") quietLoad(); });
+      setTimeout(() => (loaded.value = true), 8000); // no connection: stop showing placeholders
       // Egress: no polling timer. Realtime pushes changes; this refetches when the app becomes active.
       offActive = onActive(quietLoad);
     },

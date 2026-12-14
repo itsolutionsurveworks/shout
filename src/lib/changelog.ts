@@ -15,14 +15,18 @@ export const CHANGELOG: Release[] = [
     version: "0.1.19",
     date: "2026-12-14",
     added: [
-      "With no connection, the app opens with your saved chats and tells you it cannot reach the server",
-      "Receivers now see the message shown in the header",
+      "Light and dark mode: it follows Windows, or choose your own under Appearance in your account menu",
+      "Resize or maximise the app, and drag the edge of the chat list to make it wider or narrower",
+      "With no connection, the app still opens with your saved chats and tells you it cannot reach the server",
+      "Receivers now see the message shown at the top of the app",
       "Press Esc to close pop-ups, panels and menus",
     ],
     changed: [
-      "Clearer sign-in messages, and the cursor starts in the right box",
-      "Chat previews say Photo or GIF, and ticks show only on your own shouts",
-      "Admins: ticking group members responds instantly, your own role is protected, and group names can be up to 30 characters",
+      "A new look: larger text and buttons, the same sizes on every screen, and clearer tabs",
+      "The incoming shout pop-up is larger and easier to read",
+      "Sign-in has a button to show your password, and says plainly what went wrong",
+      "Chat previews say Photo or GIF, ticks show only on your own shouts, and dates read like Dec 4",
+      "Admins: the side menu starts as icons (open it with the button at the bottom), ticking group members responds instantly, your own role is protected, and group names can be up to 30 characters",
     ],
     fixed: [
       "Names and messages with ñ, accents or emoji show correctly again",

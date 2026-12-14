@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { gifUrl, imageSize, photoBox } from "../lib/media";
-import { useEscape } from "../lib/dismiss";
+import { useDialog } from "../lib/dismiss";
 
 // zoomable: clicking a GIF opens it full size in a centered lightbox. Turned off where the
 // GIF already shows at full size (the incoming shout popup).
@@ -20,7 +20,13 @@ function onImgError() {
 const boxStyle = computed(() => size.value ? photoBox(size.value.w, size.value.h, props.maxH) : undefined);
 const capStyle = computed(() => props.maxH && !size.value ? { maxHeight: `${props.maxH}px` } : undefined);
 const open = ref(false);
-useEscape(() => open.value, () => { open.value = false; });
+const preview = ref<HTMLElement | null>(null);
+useDialog(preview, () => open.value, () => { open.value = false; });
+// What makes a photo that opens larger work for the keyboard too.
+const opener = computed(() => props.zoomable
+  ? { tabindex: 0, role: "button", "aria-label": "Open photo", onClick: () => (open.value = true),
+      onKeydown: (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open.value = true; } } }
+  : {});
 </script>
 
 <template>
@@ -33,18 +39,18 @@ useEscape(() => open.value, () => { open.value = false; });
       :style="boxStyle">
       <img :src="gif" alt="Image" loading="lazy" referrerpolicy="no-referrer"
         class="h-full w-full object-contain transition-opacity duration-300" :class="[loaded ? 'opacity-100' : 'opacity-0', zoomable ? 'cursor-zoom-in' : '']"
-        @load="loaded = true" @error="onImgError" @click="zoomable && (open = true)" />
+        v-bind="opener" @load="loaded = true" @error="onImgError" />
     </div>
     <img v-else :src="gif" alt="Image" loading="lazy" referrerpolicy="no-referrer" :style="capStyle"
       class="rounded-md object-contain" :class="[imgClass ?? 'max-h-56 max-w-full', zoomable ? 'cursor-zoom-in' : '']"
-      @click="zoomable && (open = true)" />
+      v-bind="opener" />
     <!-- Teleported to the body and fixed, so it covers the whole app including the header. -->
     <Teleport to="body">
       <Transition name="gif-zoom">
-        <div v-if="open && zoomable" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-6"
-          role="dialog" aria-label="Image preview" @click.self="open = false">
+        <div v-if="open && zoomable" ref="preview" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-6"
+          role="dialog" aria-modal="true" aria-label="Image preview" tabindex="-1" @click.self="open = false">
           <button type="button" class="absolute right-4 top-4 rounded-full bg-white/90 px-3 py-1 text-sm font-medium text-neutral-800 shadow hover:bg-white"
-            aria-label="Close" @click="open = false">Close</button>
+            aria-label="Close" data-autofocus @click="open = false">Close</button>
           <img :src="gif" alt="Image" referrerpolicy="no-referrer"
             class="max-h-full max-w-full rounded-lg object-contain shadow-2xl" @click="open = false" />
         </div>

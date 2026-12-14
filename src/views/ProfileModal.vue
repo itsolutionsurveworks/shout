@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { isAdminRole, roleLabel, supabase, type Profile } from "../lib/supabase";
 import UserAvatar from "../components/UserAvatar.vue";
-import { useDialog } from "../lib/dismiss";
+import AppDialog from "../components/ui/AppDialog.vue";
+import AppButton from "../components/ui/AppButton.vue";
 
-const props = defineProps<{ me: Profile }>();
+const props = defineProps<{ me: Profile; open: boolean }>();
 const emit = defineEmits<{ close: []; saved: [avatar_url: string | null] }>();
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -15,11 +16,10 @@ const TYPES: Record<string, string> = {
   "image/gif": "gif",
 };
 
-const panel = ref<HTMLElement | null>(null);
-useDialog(panel, () => true, () => emit("close"));
-
+const picker = ref<HTMLInputElement | null>(null);
 const busy = ref(false);
 const error = ref("");
+watch(() => props.open, () => { error.value = ""; }); // an old complaint must not greet the next visit
 
 // Path inside the bucket, taken from the public URL we stored earlier.
 function pathFromUrl(url: string | null): string | null {
@@ -113,48 +113,23 @@ async function removePhoto() {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="emit('close')">
-    <div ref="panel" role="dialog" aria-modal="true" aria-label="Your profile" tabindex="-1"
-      class="flex w-[400px] max-w-full flex-col overflow-hidden rounded-2xl bg-wallpaper shadow-xl focus:outline-none">
-      <!-- Header: same bar style as the chat header -->
-      <header class="on-dark flex shrink-0 items-center justify-between bg-brand-bar px-4 py-2.5 text-white">
-        <span class="text-base font-semibold uppercase tracking-wider">Your profile</span>
-        <button class="-mr-1 flex h-6 w-6 items-center justify-center rounded-full text-white/80 transition hover:bg-white/20 hover:text-white"
-          aria-label="Close" @click="emit('close')">
-          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-      </header>
-
-      <!-- Identity card on the chat wallpaper -->
-      <div class="px-4 py-5">
-        <div class="flex flex-col items-center rounded-lg bg-surface px-5 py-5 text-center shadow-sm">
-          <div class="relative">
-            <UserAvatar :user="me" size-class="h-28 w-28" />
-            <div v-if="busy" class="absolute inset-0 flex items-center justify-center rounded-full bg-surface/70 text-xs font-medium text-slate-600">
-              Saving…
-            </div>
-          </div>
-          <h3 class="mt-3 font-medium leading-tight">{{ me.full_name }}</h3>
-          <p class="text-xs text-slate-500">{{ me.department }} · {{ roleLabel(me.role) }}</p>
-          <p v-if="!isAdminRole(me.role)" class="mt-3 text-xs text-ink-faint">Your name is set by an administrator.</p>
+  <AppDialog :open="open" title="Your profile" size="sm" @close="emit('close')">
+    <div class="flex flex-col items-center text-center">
+      <div class="relative">
+        <UserAvatar :user="me" size-class="h-28 w-28" />
+        <div v-if="busy" class="absolute inset-0 flex items-center justify-center rounded-full bg-surface/70" role="status" aria-label="Saving">
+          <span class="h-7 w-7 animate-spin rounded-full border-[3px] border-emerald-600/20 border-t-emerald-600" />
         </div>
-        <p v-if="error" class="mt-3 text-center text-sm text-red-600 dark:text-red-400">{{ error }}</p>
       </div>
-
-      <!-- Actions -->
-      <div class="shrink-0 space-y-2 bg-slate-100 px-4 py-3">
-        <label
-          class="block w-full cursor-pointer rounded-full bg-emerald-600 py-2.5 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98]"
-          :class="busy && 'pointer-events-none opacity-50'">
-          {{ me.avatar_url ? "Change photo" : "Upload photo" }}
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" @change="upload" />
-        </label>
-        <button v-if="me.avatar_url" :disabled="busy"
-          class="w-full rounded-full border border-slate-300 bg-surface py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-          @click="removePhoto">Remove photo</button>
-      </div>
+      <h3 class="mt-3 text-base font-semibold">{{ me.full_name }}</h3>
+      <p class="text-xs text-ink-muted">{{ me.department }} · {{ roleLabel(me.role) }}</p>
+      <p v-if="!isAdminRole(me.role)" class="mt-3 text-xs text-ink-faint">Your name is set by an administrator.</p>
+      <p v-if="error" class="mt-3 text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</p>
+      <input ref="picker" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" @change="upload" />
     </div>
-  </div>
+    <template #footer>
+      <AppButton v-if="me.avatar_url" variant="secondary" :disabled="busy" @click="removePhoto">Remove photo</AppButton>
+      <AppButton data-autofocus :disabled="busy" @click="picker?.click()">{{ me.avatar_url ? "Change photo" : "Upload photo" }}</AppButton>
+    </template>
+  </AppDialog>
 </template>

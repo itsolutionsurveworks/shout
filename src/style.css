@@ -40,7 +40,8 @@
   --color-line-soft: var(--color-slate-100);
   --color-ink: var(--color-slate-800);
   --color-ink-muted: var(--color-slate-500);
-  --color-ink-faint: #7b8a9f; /* the lightest gray used for text: still readable on white */
+  --color-ink-faint: #636f83; /* the lightest gray used for text: still readable on white and soft gray */
+  --color-slate-500: #55637a; /* muted text, readable on selected rows and sent bubbles too */
   --color-wallpaper: #efeae2; /* behind chat bubbles */
   --color-brand-bar: #047857; /* the green bar of the popup and profile dialog */
 
@@ -68,13 +69,13 @@ html.dark {
   --color-surface: #172033;      /* panels, cards, bars */
   --color-wallpaper: #0d1422;
   --color-brand-bar: #064e3b;
-  --color-ink-faint: #7585a0;
+  --color-ink-faint: #8391ad;
   --color-slate-50: #101828;     /* page behind the panels */
   --color-slate-100: #222d43;    /* soft fills, hover */
   --color-slate-200: #2e3a54;    /* borders */
   --color-slate-300: #40506e;
-  --color-slate-400: #7585a0;    /* faint text */
-  --color-slate-500: #94a3b8;    /* muted text */
+  --color-slate-400: #8391ad;    /* faint text */
+  --color-slate-500: #9fadc2;    /* muted text */
   --color-slate-600: #b4c0d3;
   --color-slate-700: #ccd5e3;
   --color-slate-800: #e2e8f0;    /* text */
@@ -172,8 +173,8 @@ html[data-theme="default"] .hdr-fg:hover { background: rgba(255, 255, 255, 0.18)
   transition: color 0.18s;
 }
 .app-tab:hover { --tab-fill: rgb(148 163 184 / 0.4); }
-html[data-theme="default"] .app-tab { --tab-fill: rgb(255 255 255 / 0.12); color: #fff; }
-html[data-theme="default"] .app-tab:hover { --tab-fill: rgb(255 255 255 / 0.22); }
+html[data-theme="default"] .app-tab { --tab-fill: rgb(255 255 255 / 0.09); color: #fff; }
+html[data-theme="default"] .app-tab:hover { --tab-fill: rgb(255 255 255 / 0.18); }
 /* The label sits above the slider. */
 .app-tab > span { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.375rem; }
 .app-tab[aria-current="page"],
@@ -200,6 +201,10 @@ html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-in
 .view-back-leave-to { opacity: 0; transform: translateX(0.625rem); }
 .view-back-enter-from,
 .view-forward-leave-to { opacity: 0; transform: translateX(-0.625rem); }
+
+/* A screen that replaces another in place (the Manage sections) eases in. */
+.view-in { animation: view-in 0.16s ease; }
+@keyframes view-in { from { opacity: 0; transform: translateY(0.25rem); } }
 
 /* Theme overlays: pure CSS particles, behind the content, ignoring clicks. */
 .theme-overlay {

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
-import { ChevronDown, ChevronLeft, ChevronRight, Code, PanelLeftClose, PanelLeftOpen, Plus, ScrollText, UserRound, UsersRound } from "lucide-vue-next";
+import { ChevronDown, ChevronLeft, ChevronRight, Code, PanelLeftClose, PanelLeftOpen, Plus, ScrollText, UserRound, UsersRound, CloudOff, SearchX } from "lucide-vue-next";
+import EmptyState from "../components/ui/EmptyState.vue";
+import LoadingRows from "../components/ui/LoadingRows.vue";
 import { listen, supabase, type HeaderMessage, type Profile, type Role } from "../lib/supabase";
 import DevPanel from "../components/dev/DevPanel.vue";
 import AuditChats from "../components/audit/AuditChats.vue";
@@ -58,6 +60,9 @@ const statusOptions: { key: StatusFilter; label: string }[] = [
   { key: "offline", label: "Offline" },
 ];
 const { toast, show: showToast } = useToast();
+// Placeholders show only until the first fetch ends, and only when nothing is saved yet.
+const peopleLoading = ref(!users.value.length);
+const peopleFailed = ref(false);
 
 // Throws when a request fails (the refresh button reports it); the cached lists stay on screen.
 async function load(withLogs = true) {
@@ -65,6 +70,8 @@ async function load(withLogs = true) {
     supabase.from("profiles").select("*").order("full_name"),
     supabase.from("groups").select("id, name, avatar_url, group_members(user_id)").order("name"),
   ]);
+  peopleLoading.value = false;
+  peopleFailed.value = !!(u.error || g.error);
   if (u.error) throw u.error;
   if (g.error) throw g.error;
   markFetched("admin:people");
@@ -100,6 +107,7 @@ const ROW_PAGE = 100;
 const MAX_SEARCH_ROWS = 300; // safety cap for database-wide searches
 const searchCapped = ref(false);
 const searching = ref(false);
+const logsLoading = ref(!logs.value.length && !isFresh("admin:logs", 5 * MINUTES));
 let logReq = 0;
 const batchKey = (n: any) => n.batch_id ?? n.id;
 async function loadLogs() {
@@ -130,13 +138,14 @@ async function loadLogs() {
     if (filter) req = req.or(filter);
     const { data, error } = await req;
     if (my !== logReq) return; // a newer search has started
-    if (error) { err.value = error.message; searching.value = false; return; }
+    if (error) { err.value = error.message; searching.value = false; logsLoading.value = false; return; }
     rows.push(...(data ?? []));
     if ((data ?? []).length < ROW_PAGE) break;                     // no more rows
     if (!term && new Set(rows.map(batchKey)).size > logLimit.value) break; // enough entries; one extra so the last is complete
     if (term && rows.length >= MAX_SEARCH_ROWS) break;
   }
   searching.value = false;
+  logsLoading.value = false;
   searchCapped.value = !!term && rows.length >= MAX_SEARCH_ROWS;
   if (term) searchLogs.value = rows;
   else {
@@ -513,7 +522,7 @@ onUnmounted(() => {
 
         <!-- Users -->
         <template v-if="section === 'users'">
-          <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
+          <div class="view-in flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
           <div class="flex shrink-0 items-center gap-2 border-b border-line p-2">
             <SearchBox v-model="userQuery" placeholder="Search people" class="w-[271px]" />
             <div class="flex shrink-0 gap-1" role="group" aria-label="Status">
@@ -577,7 +586,11 @@ onUnmounted(() => {
                 </tr>
               </tbody>
             </table>
-            <p v-if="!shownUsers.length" class="p-6 text-center text-sm text-ink-faint">No people found</p>
+            <template v-if="!shownUsers.length">
+              <LoadingRows v-if="peopleLoading" />
+              <EmptyState v-else-if="peopleFailed && !users.length" :icon="CloudOff" title="Couldn't load the list" hint="Press the refresh button to try again." />
+              <EmptyState v-else :icon="SearchX" title="No people found" />
+            </template>
           </ScrollHint>
           <div v-if="shownUsers.length > PAGE_SIZE" class="flex shrink-0 items-center justify-between border-t border-line px-3 py-1.5 text-xs text-ink-muted">
             <span class="tabular-nums">{{ usersPage * PAGE_SIZE + 1 }}–{{ Math.min((usersPage + 1) * PAGE_SIZE, shownUsers.length) }} of {{ shownUsers.length }}</span>
@@ -598,7 +611,7 @@ onUnmounted(() => {
 
         <!-- Groups -->
         <template v-if="section === 'groups'">
-          <div class="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-line bg-surface">
+          <div class="view-in flex min-h-0 flex-1 overflow-hidden rounded-xl border border-line bg-surface">
             <!-- Pick a group (same rows as the chat list); create new ones at the bottom -->
             <div class="flex w-[290px] shrink-0 flex-col border-r border-line">
               <div class="shrink-0 border-b border-line p-2">
@@ -615,7 +628,11 @@ onUnmounted(() => {
                     <span class="block text-xs text-ink-muted">{{ count(g.members.length, "member", "members") }}</span>
                   </span>
                 </button>
-                <p v-if="!shownGroups.length" class="p-6 text-center text-sm text-ink-faint">{{ groups.length ? "No group matches" : "No groups yet" }}</p>
+                <template v-if="!shownGroups.length">
+                  <LoadingRows v-if="peopleLoading" :rows="3" />
+                  <EmptyState v-else :icon="groups.length ? SearchX : UsersRound" :title="groups.length ? 'No group matches' : 'No groups yet'"
+                    :hint="groups.length ? undefined : 'Type a name below to create one.'" />
+                </template>
               </div>
               <form class="flex shrink-0 gap-1.5 border-t border-line p-2" @submit.prevent="addGroup">
                 <input v-model="newGroup" placeholder="New group name" :maxlength="GROUP_NAME_MAX" aria-label="New group name"
@@ -650,24 +667,25 @@ onUnmounted(() => {
                     :checked="selectedGroup.members.includes(u.id)"
                     @change="toggleMember(selectedGroup.id, u.id, selectedGroup.members.includes(u.id))" />
                 </label>
-                <p v-if="!groupPeople.length" class="p-6 text-center text-sm text-ink-faint">No people found</p>
+                <EmptyState v-if="!groupPeople.length" :icon="SearchX" title="No people found" />
               </div>
             </div>
-            <div v-else class="flex flex-1 items-center justify-center text-sm text-ink-faint">
-              {{ groups.length ? "Select a group" : "Create a group to add people to it" }}
+            <div v-else class="flex flex-1 items-center justify-center">
+              <EmptyState :icon="UsersRound" :title="groups.length ? 'Select a group' : 'No groups yet'"
+                :hint="groups.length ? undefined : 'Create a group to add people to it.'" />
             </div>
           </div>
         </template>
 
         <!-- Dev (developers only) -->
         <template v-if="section === 'dev' && isDev">
-          <DevPanel :header-message="headerMessage" :theme-key="themeKey" :users="users" :me-id="meId"
+          <DevPanel class="view-in" :header-message="headerMessage" :theme-key="themeKey" :users="users" :me-id="meId"
             @header-saved="emit('headerSaved', $event)" @theme-saved="emit('themeSaved', $event)" />
         </template>
 
         <!-- Audit log -->
         <template v-if="section === 'audit' && isDev">
-          <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
+          <div class="view-in flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
           <form class="flex shrink-0 items-center gap-2 border-b border-line p-2" @submit.prevent="runSearch">
             <SearchBox v-model="auditQuery" placeholder="Search messages or names" action="Search" :busy="searching" class="w-[271px]" />
             <span class="ml-auto shrink-0 pr-1 text-xs tabular-nums text-ink-muted">
@@ -680,7 +698,7 @@ onUnmounted(() => {
                 @click="auditView = v; auditInfoKey = null">{{ v }}</button>
             </div>
           </form>
-          <AuditChats v-if="auditView === 'chats'" :rows="logs" :matches="searchLogs" :users="users" :groups="groups"
+          <AuditChats v-if="auditView === 'chats'" :loading="logsLoading" :rows="logs" :matches="searchLogs" :users="users" :groups="groups"
             :has-older="hasOlder" :can-load-more="canLoadMore" :loading-more="loadingMore" :searching="searching" @load-more="loadMoreLogs" />
           <ScrollHint v-if="auditView === 'table'" :card="false">
             <table class="w-full table-fixed text-sm">
@@ -707,7 +725,7 @@ onUnmounted(() => {
                     <MessageContent :text="n.message" text-class="truncate text-sm" img-class="max-h-8 max-w-full rounded" :max-h="32" />
                   </td>
                   <td class="px-2 py-1">
-                    <span class="flex items-center gap-1.5 text-xs" :class="n.receipt === 'seen' ? 'text-sky-600 dark:text-sky-400' : 'text-ink-muted'">
+                    <span class="flex items-center gap-1.5 text-xs" :class="n.receipt === 'seen' ? 'text-sky-700 dark:text-sky-400' : 'text-ink-muted'">
                       <ReceiptIcon :receipt="n.receipt" />
                       {{ receiptLabel[n.receipt] }}
                     </span>
@@ -720,9 +738,10 @@ onUnmounted(() => {
                 </tr>
               </tbody>
             </table>
-            <p v-if="!auditRows.length" class="p-6 text-center text-sm text-ink-faint">
-              {{ searching ? "Searching…" : searchLogs ? "No shouts match" : "No shouts found" }}
-            </p>
+            <template v-if="!auditRows.length">
+              <LoadingRows v-if="logsLoading || searching" />
+              <EmptyState v-else :icon="searchLogs ? SearchX : ScrollText" :title="searchLogs ? 'No shouts match' : 'No shouts found'" />
+            </template>
             <p v-else-if="searchCapped" class="border-t border-line-soft px-4 py-2 text-center text-xs text-ink-muted">
               Showing the newest matches only. Narrow the search to see older ones.
             </p>

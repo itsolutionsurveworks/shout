@@ -132,6 +132,7 @@ ws.onmessage = async (ev) => {
   if (url.host !== "mock.local") return cdp("Fetch.failRequest", { requestId, errorReason: "Failed" }).catch(() => {});
   if (url.pathname.startsWith("/rest/") || url.pathname.startsWith("/auth/")) {
     if (scenario.offline) return cdp("Fetch.failRequest", { requestId, errorReason: "ConnectionFailed" }).catch(() => {});
+    if (scenario.stall && url.pathname.startsWith(scenario.stall)) return; // never answered
     const body = request.postData ? JSON.parse(request.postData) : undefined;
     calls.push({ method: request.method, path: url.pathname, query: url.search, body });
     const r = api(request.method, url, request.headers, body);
@@ -266,7 +267,7 @@ const faint = () => js(`(() => {
     if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
     const box = el.getBoundingClientRect();
     const style = getComputedStyle(el);
-    if (!box.width || !box.height || style.visibility === "hidden" || el.closest("[role=tooltip], .sr-only, [aria-hidden=true], :disabled")) continue;
+    if (!box.width || !box.height || style.visibility === "hidden" || el.closest("[role=tooltip], .sr-only, [aria-hidden=true], :disabled, .app-tab[aria-current]")) continue;
     let opacity = 1;
     for (let e = el; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
     if (opacity < 0.9) continue;
@@ -274,9 +275,20 @@ const faint = () => js(`(() => {
     if (!bg) continue;
     const a = light(over(rgba(style.color), bg)), b = light(bg);
     const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    if (ratio < 3) found.push(ratio.toFixed(1) + " " + el.textContent.trim().slice(0, 30) + " [" + el.className + "]");
+    if (ratio < 4.5) found.push(ratio.toFixed(1) + " " + el.textContent.trim().slice(0, 30) + " [" + el.className + "]");
   }
   return found;
+})()`);
+const barriers = () => js(`(() => {
+  const shown = (el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
+  const out = [];
+  for (const el of document.querySelectorAll('button, input:not([type=hidden]):not([type=file]), select, textarea, a[href], [role=separator][tabindex]')) {
+    if (shown(el) && !(el.getAttribute("aria-label") || el.title || el.placeholder || el.textContent.trim() || (el.closest("label") && el.closest("label").textContent.trim()))) out.push("no name: " + el.outerHTML.slice(0, 120));
+  }
+  for (const el of document.querySelectorAll("body *")) {
+    if (shown(el) && getComputedStyle(el).cursor === "pointer" && !el.closest('button, a[href], label, input, select, textarea, [tabindex]')) out.push("mouse only: " + el.outerHTML.slice(0, 120));
+  }
+  return out;
 })()`);
 const atBottom = () => js(`(() => { const el = [...document.querySelectorAll("[data-thread]")].find((e) => e.offsetParent && e.innerText.includes("Message number")); return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 40 && el.scrollHeight > el.clientHeight; })()`);
 // A change pushed by the server over Realtime.
@@ -540,6 +552,51 @@ try {
   await open({ role: "receiver" }, 450, 679);
   await again();
   await joinedAs("the receiver window");
+
+  // sign-in: show the password, and a spinner while signing in
+  await open({ signedOut: true, stall: "/auth/v1/token" }, 340, 340);
+  const passwordType = () => js("document.querySelector('[aria-label=Password]').type");
+  check("the password is hidden to start with", (await passwordType()) === "password");
+  await js(`document.querySelector('[aria-label="Show password"]').click()`); await sleep(100);
+  check("and can be shown", (await passwordType()) === "text");
+  await js(`document.querySelector('[aria-label="Hide password"]').click()`); await sleep(100);
+  check("and hidden again", (await passwordType()) === "password");
+  await type('input[type="email"]', "riza@example.test");
+  await type('[aria-label="Password"]', "secret");
+  await js("document.querySelector('form').requestSubmit()"); await sleep(300);
+  check("signing in shows a spinner", await js("(() => { const b = document.querySelector('form button[aria-busy]'); return !!b && b.disabled && !!b.querySelector('.animate-spin') && b.textContent.includes('Signing in'); })()"));
+  check("and the form still fits the window", await js("document.querySelector('form').getBoundingClientRect().bottom <= 340"));
+  await shot("50-signing-in");
+
+  // first start with nothing saved: placeholders while loading, not "nothing here"
+  const loading = () => js("document.querySelectorAll('[role=status][aria-label=Loading]').length");
+  await open({ stall: "/rest/v1/profiles?" }, 900, 639);
+  await open({ stall: "/rest/v1/groups" }, 900, 639);
+  check("placeholders while the chat list is on its way", (await loading()) > 0 && !(await text()).includes("No chats"));
+  await shot("51-loading");
+
+  // one look for "nothing here"
+  await open({}, 900, 639);
+  const empty = () => js("[...document.querySelectorAll('[data-empty]')].filter((e) => e.offsetParent).map((e) => e.innerText.split('\\n')[0].trim()).join(' | ')");
+  await type('input[placeholder="Search chats"]', "zzzz");
+  check(`an empty search says so (${await empty()})`, (await empty()).includes("No chats match"));
+  await shot("52-empty-search");
+  await type('input[placeholder="Search chats"]', "");
+  await clickText("header button", "Manage");
+  await type('input[placeholder="Search people"]', "zzzz");
+  check("the people table too", (await empty()).includes("No people found"));
+
+  // the profile dialog
+  await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
+  await clickText("[role=menuitem]", "Edit profile");
+  check("the profile dialog starts on its main button", await js("document.activeElement.textContent.includes('photo')"));
+  await js(`document.querySelector('[role=dialog] [aria-label="Close"]').click()`); await sleep(400);
+  check("and has a close button", !(await js("!!document.querySelector('[role=dialog]')")));
+
+  // reduce motion (Windows setting) stops the sliding and fading
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  check("reduce motion: the tabs no longer slide", await js("parseFloat(getComputedStyle(document.querySelector('.app-tab-slider')).transitionDuration) < 0.01"));
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
 
   // dates from an earlier year are written in full
   await open({}, 1040, 639);
@@ -864,9 +921,10 @@ try {
 
   // every screen, in both modes, must stay readable
   for (const mode of ["light", "dark"]) {
-    const poor = [];
+    const poor = [], stuck = [];
     const look = async (name) => {
       for (const f of await faint()) poor.push(name + ": " + f);
+      for (const b of await barriers()) stuck.push(name + ": " + b);
       if (mode === "dark") await shot("dark-" + name);
     };
     const menu = async (label) => {
@@ -897,6 +955,8 @@ try {
     await open({ ...a, role: "receiver", header: "Fire drill at 3 PM", unanswered: true }, 450, 679); await look("receiver");
     await open({ ...a, pending: true, alert: true }, 520, 400); await sleep(800); await look("popup");
     await clickText("button", "Reply"); await look("popup-reply");
+    check(`everything can be used from the keyboard and has a name, ${mode} mode (${stuck.length} not)`, !stuck.length);
+    for (const s of [...new Set(stuck)].slice(0, 30)) console.log("  ", s.slice(0, 220));
     check(`text is readable on every screen in ${mode} mode (${poor.length} faint)`, !poor.length);
     for (const p of [...new Set(poor)].slice(0, 30)) console.log("  ", p.slice(0, 220));
   }

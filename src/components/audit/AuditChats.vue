@@ -9,6 +9,9 @@ import GroupAvatar from "../GroupAvatar.vue";
 import MessageBubble from "../MessageBubble.vue";
 import AuditInfo from "../AuditInfo.vue";
 import AppButton from "../ui/AppButton.vue";
+import EmptyState from "../ui/EmptyState.vue";
+import LoadingRows from "../ui/LoadingRows.vue";
+import { ScrollText, SearchX } from "lucide-vue-next";
 import { buildConversations, conversationKey, LOG_COLUMNS, took, type Conversation, type Entry, type LogRow } from "./conversations";
 
 // The audit log as conversations: the list on the left, the picked one as chat bubbles.
@@ -20,6 +23,7 @@ const props = defineProps<{
   hasOlder: boolean;         // the server has more than is loaded
   canLoadMore: boolean;
   loadingMore: boolean;
+  loading?: boolean; // the first fetch is still running
   searching: boolean;
 }>();
 defineEmits<{ loadMore: [] }>();
@@ -172,7 +176,10 @@ function moveFocus(e: KeyboardEvent, step: number) {
             <span class="block truncate text-xs text-ink-muted">{{ previewText(c.last.message) }}</span>
           </span>
         </button>
-        <p v-if="!shown.length" class="p-6 text-center text-ink-faint">{{ searching ? "Searching…" : matches ? "No shouts match" : "No shouts found" }}</p>
+        <template v-if="!shown.length">
+          <LoadingRows v-if="loading || searching" />
+          <EmptyState v-else :icon="matches ? SearchX : ScrollText" :title="matches ? 'No shouts match' : 'No shouts found'" />
+        </template>
       </div>
       <div class="shrink-0 border-t border-line p-2">
         <AppButton variant="secondary" size="sm" class="w-full disabled:opacity-40" :disabled="!canLoadMore || loadingMore"

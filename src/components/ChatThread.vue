@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { ArrowDown, ImagePlus, Send, Smile } from "lucide-vue-next";
+import { ArrowDown, ImagePlus, Send, Smile, Megaphone } from "lucide-vue-next";
+import EmptyState from "./ui/EmptyState.vue";
+import LoadingRows from "./ui/LoadingRows.vue";
 import GroupAvatar from "./GroupAvatar.vue";
 import EmojiGifPicker from "./EmojiGifPicker.vue";
 import { supabase, type Profile } from "../lib/supabase";
@@ -25,6 +27,7 @@ const props = defineProps<{
   // "Load earlier messages" button: shown when older history may exist; loading while it is fetched.
   canEarlier?: boolean;
   loadingEarlier?: boolean;
+  loading?: boolean; // the first history is still on its way
   // Resolves to false when the shout did not go out.
   send: (text: string) => Promise<boolean>;
 }>();
@@ -236,9 +239,9 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
             {{ loadingEarlier ? "Loading…" : "Load earlier messages" }}
           </button>
         </div>
-        <p v-if="!items.length" class="mx-auto mt-8 w-fit rounded-lg bg-amber-50 px-3 py-1.5 text-center text-sm text-slate-600 shadow-sm">
-          {{ canSend ? "No shouts yet. Type a message below or use a quick shout." : "No shouts yet." }}
-        </p>
+        <LoadingRows v-if="loading && !items.length" :rows="4" />
+        <EmptyState v-else-if="!items.length" :icon="Megaphone" title="No shouts yet"
+          :hint="canSend ? 'Type a message below or use a quick shout.' : undefined" />
         <template v-for="{ m, sep, first } in items" :key="m.key">
           <div v-if="sep" class="mt-2 flex justify-center">
             <span class="rounded-lg bg-surface/90 px-3 py-1 text-2xs font-medium uppercase text-slate-500 shadow-sm">{{ sep }}</span>

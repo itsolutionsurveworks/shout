@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
-import { CheckCheck, Clock } from "lucide-vue-next";
+import { CheckCheck, Clock, Megaphone } from "lucide-vue-next";
+import EmptyState from "../components/ui/EmptyState.vue";
+import LoadingRows from "../components/ui/LoadingRows.vue";
 import { listen, supabase, type Notification, type Profile } from "../lib/supabase";
 import { onRefresh } from "../lib/refresh";
 import { onActive } from "../lib/active";
@@ -25,6 +27,8 @@ const lastSeen = cached<string | null>(`shouts-seen:${props.me.id}`, null);
 const allLoaded = cached<boolean>(`shouts-all:${props.me.id}`, false);
 const exhausted = ref(false);
 const loadingEarlier = ref(false);
+// False only while the very first history is on its way and nothing is saved yet.
+const loaded = ref(shouts.value.length > 0 || !!lastSeen.value);
 const visible = ref(PAGE);
 const stamp = (n: Notification) =>
   Math.max(Date.parse(n.created_at), Date.parse(n.delivered_at ?? "") || 0, Date.parse(n.acknowledged_at ?? "") || 0);
@@ -69,6 +73,7 @@ async function load(refreshNames = false) {
     q = q.order("created_at", { ascending: false }).limit(FIRST_LOAD);
   }
   const { data, error } = await q;
+  loaded.value = true;
   // On failure keep the cached history on screen and report the error.
   if (error) throw error;
   const list = (data ?? []) as Notification[];
@@ -186,6 +191,7 @@ onMounted(() => {
   toBottom(); // the cached history opens at the newest shout
   listen(channel, (s) => { if (s === "SUBSCRIBED") loadQuietly(); });
   offActive = onActive(loadQuietly); // egress: no polling timer
+  setTimeout(() => (loaded.value = true), 8000); // no connection: stop showing placeholders
 });
 onUnmounted(() => {
   offRefresh?.();
@@ -206,9 +212,9 @@ onUnmounted(() => {
           {{ loadingEarlier ? "Loading…" : "Load earlier messages" }}
         </button>
       </div>
-      <p v-if="!items.length" class="mx-auto mt-8 w-fit rounded-lg bg-amber-50 px-3 py-1.5 text-center text-sm text-slate-600 shadow-sm">
-        No shouts yet. You'll see them here when someone reaches you.
-      </p>
+      <LoadingRows v-if="!loaded && !items.length" />
+      <EmptyState v-else-if="!items.length" :icon="Megaphone" title="No shouts yet"
+        hint="You'll see them here when someone reaches you." />
       <template v-for="g in groups" :key="g.id">
         <div v-if="g.sep" class="flex justify-center py-1">
           <span class="rounded-lg bg-surface/90 px-3 py-1 text-2xs font-medium uppercase text-ink-muted shadow-sm">{{ g.sep }}</span>

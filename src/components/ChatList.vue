@@ -4,6 +4,9 @@ import { MessagesSquare, Radio, UsersRound } from "lucide-vue-next";
 import GroupAvatar from "./GroupAvatar.vue";
 import SearchBox from "./ui/SearchBox.vue";
 import type { Profile } from "../lib/supabase";
+import EmptyState from "./ui/EmptyState.vue";
+import LoadingRows from "./ui/LoadingRows.vue";
+import { CloudOff, MessageCircle, SearchX } from "lucide-vue-next";
 import { chatTime, type ChatGroup, type ChatMessage, type ChatTarget } from "../lib/thread";
 import UserAvatar from "./UserAvatar.vue";
 import ReceiptIcon from "./ReceiptIcon.vue";
@@ -16,6 +19,8 @@ const props = defineProps<{
   online: Set<string>;
   selected: ChatTarget | null;
   forTarget: (t: ChatTarget) => ChatMessage[];
+  loading?: boolean; // the first fetch is still running
+  failed?: boolean; // and it did not work
 }>();
 const emit = defineEmits<{ select: [t: ChatTarget] }>();
 
@@ -94,7 +99,13 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
           </span>
         </span>
       </button>
-      <p v-if="!rows.length" class="p-6 text-center text-sm text-ink-faint">No chats found</p>
+      <template v-if="!rows.length">
+        <LoadingRows v-if="loading" />
+        <EmptyState v-else-if="failed" :icon="CloudOff" title="Couldn't load the list" hint="Press the refresh button to try again." />
+        <EmptyState v-else-if="query.trim()" :icon="SearchX" title="No chats match" />
+        <EmptyState v-else :icon="MessageCircle"
+          :title="filter === 'online' ? 'No one is online' : filter === 'groups' ? 'No groups yet' : 'No chats yet'" />
+      </template>
     </div>
   </div>
 </template>
