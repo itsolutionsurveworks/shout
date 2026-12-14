@@ -23,7 +23,7 @@ export const THEMES: Record<ThemeKey, ThemeDef> = {
     accent: "#047857",
     overlay: "none",
     preview: "The standard look",
-    dark: { header: "#047857", background: "#101828" },
+    dark: { header: "#064e3b", background: "#101828" },
   },
   christmas: {
     label: "Christmas",

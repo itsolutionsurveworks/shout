@@ -117,7 +117,7 @@ async function removePhoto() {
     <div ref="panel" role="dialog" aria-modal="true" aria-label="Your profile" tabindex="-1"
       class="flex w-[360px] max-w-full flex-col overflow-hidden rounded-2xl bg-wallpaper shadow-xl focus:outline-none">
       <!-- Header: same bar style as the chat header -->
-      <header class="on-dark flex shrink-0 items-center justify-between bg-emerald-600 px-4 py-2.5 text-white">
+      <header class="on-dark flex shrink-0 items-center justify-between bg-brand-bar px-4 py-2.5 text-white">
         <span class="text-xs font-semibold uppercase tracking-wider">Your profile</span>
         <button class="-mr-1 flex h-6 w-6 items-center justify-center rounded-full text-white/80 transition hover:bg-white/20 hover:text-white"
           aria-label="Close" @click="emit('close')">

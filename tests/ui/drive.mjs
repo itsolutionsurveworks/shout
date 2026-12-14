@@ -465,6 +465,12 @@ try {
   };
   const menuWidth = () => js("Math.round(document.querySelector('aside').getBoundingClientRect().width)");
   await clickText("header button", "Manage");
+  await js("localStorage.removeItem('oas-menu')");
+  await restart();
+  await clickText("header button", "Manage");
+  check("the menu starts as icons", (await menuWidth()) === 56);
+  await js(`document.querySelector('[aria-label="Expand menu"]').click()`); await sleep(400);
+  check("it opens to show the names", (await menuWidth()) === 200);
   await js(`document.querySelector('[aria-label="Collapse menu"]').click()`); await sleep(400);
   check("the menu collapses to icons", (await menuWidth()) === 56);
   await mouse("mouseMoved", ...(await centre("aside nav button:nth-child(2)")), { button: "none" });
@@ -508,6 +514,21 @@ try {
   check("the arrow keys move it", (await listWidth()) === 273);
   await restart();
   check("and the width is remembered", (await listWidth()) === 273);
+
+  // dates from an earlier year are written in full
+  await open({}, 920, 604);
+  world.notes.push({ id: "n-old", sender_id: CARA, recipient_id: BEN, message: "From long ago", status: "acknowledged", batch_id: "b-old", group_id: null, created_at: "2024-01-05T09:00:00Z", delivered_at: "2024-01-05T09:00:00Z", acknowledged_at: "2024-01-05T09:01:00Z" });
+  await clickText("header button", "Manage");
+  await clickText("aside button", "Audit log");
+  await sleep(800);
+  const dated = () => js("document.querySelector('#app-main').innerText");
+  await clickText('[aria-label="View"] button', "chats");
+  check("an earlier year is written in full in the chats view", (await dated()).includes("Jan 5, 2024"));
+  await clickText('[aria-label="View"] button', "table");
+  await type('input[placeholder^="Search messages"]', "long ago"); // the oldest entry is not on the first page
+  await clickText('button[type="submit"]', "Search");
+  await sleep(700);
+  check("and in the table", (await dated()).includes("Jan 5, 2024"));
 
   // the frame: one slim bar, no footer, What's new in the account menu
   await open({}, 800, 604);
@@ -666,8 +687,14 @@ try {
     return height;
   };
   await fitShot("10-popup");
+  // the corner, enlarged over a colored backdrop
+  await js("document.documentElement.style.background = '#2563eb'");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 60, height: 60, deviceScaleFactor: 8, mobile: false });
+  await sleep(200);
+  await shot("10b-popup-corner");
+  await js("document.documentElement.style.background = ''");
   const popupHeight = () => js("Math.round(document.querySelector('header').parentElement.getBoundingClientRect().height)");
-  check("the popup has a 2px outline", await js("(() => { const s = getComputedStyle(document.querySelector('header').parentElement); return s.borderTopWidth === '2px' && s.borderTopStyle === 'solid'; })()"));
+  check("the popup has a thin outline, with no color of its own behind it", await js("(() => { const box = document.querySelector('header').parentElement; const line = getComputedStyle(box, '::after'); return line.borderTopWidth === '1px' && line.borderTopStyle === 'solid' && getComputedStyle(box).backgroundColor === 'rgba(0, 0, 0, 0)'; })()"));
   const size = (selector) => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).fontSize`);
   check("the shout is 18px and the sender 14px in the popup", (await size("h2")) === "14px"
     && (await js(`getComputedStyle([...document.querySelectorAll('p')].find((p) => p.textContent.startsWith('First:'))).fontSize`)) === "18px");

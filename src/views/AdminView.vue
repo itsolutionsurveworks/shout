@@ -5,6 +5,7 @@ import { supabase, type HeaderMessage, type Profile, type Role } from "../lib/su
 import DevPanel from "../components/dev/DevPanel.vue";
 import AuditChats from "../components/audit/AuditChats.vue";
 import { LOG_COLUMNS } from "../components/audit/conversations";
+import { shortDate } from "../lib/thread";
 import type { ThemeKey } from "../lib/themes";
 import { onlineIds } from "../lib/presence";
 import { onRefresh } from "../lib/refresh";
@@ -299,7 +300,7 @@ function auditTime(iso: string): { top: string; bottom: string | null } {
   if (d.toDateString() === today) return { top: time, bottom: null };
   const yesterday = new Date(Date.now() - 864e5).toDateString();
   if (d.toDateString() === yesterday) return { top: "Yesterday", bottom: time };
-  return { top: d.toLocaleDateString([], { day: "numeric", month: "short", year: "2-digit" }), bottom: time };
+  return { top: shortDate(d), bottom: time };
 }
 function latencyOf(rs: any[]): string {
   const acked = rs.filter((n) => n.acknowledged_at);
@@ -380,9 +381,9 @@ const nav = computed(() => [
   ] : []),
 ]);
 
-// The side menu can be collapsed to its icons. Kept on this computer, outside the data cache.
+// The side menu shows only its icons until it is opened. Kept on this computer, outside the data cache.
 const MENU_KEY = "oas-menu";
-const collapsed = ref(localStorage.getItem(MENU_KEY) === "collapsed");
+const collapsed = ref(localStorage.getItem(MENU_KEY) !== "open");
 watch(collapsed, (value) => localStorage.setItem(MENU_KEY, value ? "collapsed" : "open"));
 
 // Runs on first show and on every return to the tab (KeepAlive). Existing rows stay until new data arrives.

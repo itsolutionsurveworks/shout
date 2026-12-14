@@ -39,6 +39,7 @@
   --color-ink-muted: var(--color-slate-500);
   --color-ink-faint: #7b8a9f; /* the lightest gray used for text: still readable on white */
   --color-wallpaper: #efeae2; /* behind chat bubbles */
+  --color-brand-bar: #047857; /* the green bar of the popup and profile dialog */
 
   /* The only text above 12px: the incoming shout popup, which is read from across a desk.
      (text-shout, text-shout-name) Nothing else should use these. */
@@ -63,6 +64,7 @@ html.dark {
   color-scheme: dark;
   --color-surface: #172033;      /* panels, cards, bars */
   --color-wallpaper: #0d1422;
+  --color-brand-bar: #064e3b;
   --color-ink-faint: #7585a0;
   --color-slate-50: #101828;     /* page behind the panels */
   --color-slate-100: #222d43;    /* soft fills, hover */

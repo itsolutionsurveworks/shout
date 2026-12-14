@@ -199,13 +199,19 @@ export function useThread(meId: Ref<string> | string, showsGroups: () => boolean
 export interface ChatGroup { id: string; name: string; members: string[]; avatar_url?: string | null; can_edit_photo?: boolean }
 
 // "14:05" today, "Yesterday", weekday this week, otherwise a short date.
+/** "Dec 4" for this year, "Dec 4, 2025" for earlier ones. */
+export function shortDate(d: Date): string {
+  const year = d.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+  return d.toLocaleDateString([], { day: "numeric", month: "short", year });
+}
+
 export function chatTime(iso: string): string {
   const d = new Date(iso), now = new Date();
   const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5);
   if (days <= 0) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   if (days === 1) return "Yesterday";
   if (days < 7) return d.toLocaleDateString([], { weekday: "long" });
-  return d.toLocaleDateString([], { day: "numeric", month: "short", year: "2-digit" });
+  return shortDate(d);
 }
 
 export function dayLabel(iso: string): string {

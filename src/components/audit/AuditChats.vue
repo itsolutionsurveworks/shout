@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import { supabase, type Profile } from "../../lib/supabase";
-import { chatTime, type ChatMessage } from "../../lib/thread";
+import { chatTime, shortDate, type ChatMessage } from "../../lib/thread";
 import { previewText } from "../../lib/media";
 import { useEscape } from "../../lib/dismiss";
 import UserAvatar from "../UserAvatar.vue";
@@ -58,7 +58,7 @@ function dayLabel(iso: string) {
   const d = new Date(iso);
   if (d.toDateString() === new Date().toDateString()) return "Today";
   if (d.toDateString() === new Date(Date.now() - 864e5).toDateString()) return "Yesterday";
-  return d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+  return shortDate(d);
 }
 const RUN_MS = 10 * 60_000;
 const items = computed(() => {
