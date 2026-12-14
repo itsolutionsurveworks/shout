@@ -69,7 +69,7 @@ async function applyDraft() {
     <div class="grid grid-cols-2 items-start gap-3 p-3">
       <form class="min-w-0 rounded-lg border border-line-soft bg-surface" @submit.prevent="saveHeader">
         <h2 class="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-2 font-semibold">
-          Header message <span class="font-mono text-2xs font-normal text-amber-700 dark:text-amber-300">everyone sees this</span>
+          Header message <span class="font-mono text-xs font-normal text-amber-700 dark:text-amber-300">everyone sees this</span>
         </h2>
         <div class="space-y-3 p-3">
           <div class="flex h-control items-center justify-end rounded-md bg-[var(--theme-header)] px-3" aria-label="Preview">
@@ -91,7 +91,7 @@ async function applyDraft() {
             </span>
           </label>
           <div class="flex items-center justify-end gap-3">
-            <span role="status" class="mr-auto min-w-0 font-mono text-2xs" :class="headerResult?.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">{{ headerResult?.text }}</span>
+            <span role="status" class="mr-auto min-w-0 font-mono text-xs" :class="headerResult?.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">{{ headerResult?.text }}</span>
             <AppButton type="submit" size="sm" :loading="saving">Save</AppButton>
           </div>
         </div>
@@ -99,7 +99,7 @@ async function applyDraft() {
 
       <form class="min-w-0 rounded-lg border border-line-soft bg-surface" @submit.prevent="applyDraft">
         <h2 class="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-2 font-semibold">
-          Theme <span class="font-mono text-2xs font-normal text-amber-700 dark:text-amber-300">everyone sees this</span>
+          Theme <span class="font-mono text-xs font-normal text-amber-700 dark:text-amber-300">everyone sees this</span>
         </h2>
         <div class="space-y-3 p-3">
           <fieldset class="grid grid-cols-2 gap-2">
@@ -120,7 +120,7 @@ async function applyDraft() {
           </fieldset>
           <p class="text-ink-muted">{{ THEMES[draft].preview }}</p>
           <div class="flex items-center justify-end gap-3">
-            <span role="status" class="mr-auto min-w-0 font-mono text-2xs" :class="themeResult?.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">{{ themeResult?.text }}</span>
+            <span role="status" class="mr-auto min-w-0 font-mono text-xs" :class="themeResult?.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">{{ themeResult?.text }}</span>
             <AppButton type="submit" size="sm" :loading="applying" :disabled="draft === themeKey">Apply</AppButton>
           </div>
         </div>

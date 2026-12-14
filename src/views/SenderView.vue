@@ -16,7 +16,7 @@ import { useToast } from "../lib/toast";
 const props = defineProps<{ me: Profile }>();
 
 // The width of the chat list, chosen by dragging its edge. Kept on this computer, outside the data cache.
-const LIST = { min: 200, max: 360, start: 257 };
+const LIST = { min: 230, max: 400, start: 290 };
 const LIST_KEY = "oas-list-width";
 const listWidth = ref(Math.min(LIST.max, Math.max(LIST.min, Number(localStorage.getItem(LIST_KEY)) || LIST.start)));
 watch(listWidth, (width) => localStorage.setItem(LIST_KEY, String(width)));
@@ -145,7 +145,7 @@ onUnmounted(() => {
       @group-rename="(id, name) => { const g = groups.find((x) => x.id === id); if (g) g.name = name; }" />
     <section v-else class="flex flex-1 flex-col items-center justify-center bg-slate-50 text-center text-slate-500">
       <MessageCircle class="mb-3 h-14 w-14 text-slate-300" />
-      <p class="text-lg font-light text-slate-600">Office Shout</p>
+      <p class="text-base font-light text-slate-600">Office Shout</p>
       <p class="mt-1 max-w-xs text-sm">Pick a person{{ canUseGroups ? " or group" : "" }} to send a shout and see when it's delivered and seen.</p>
     </section>
 

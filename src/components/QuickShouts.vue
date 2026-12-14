@@ -205,12 +205,12 @@ onUnmounted(() => {
         <div ref="row" class="flex min-h-8 items-center gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="group" aria-label="Quick shouts" @wheel="onWheel" @scroll="measure">
           <button v-for="q in items" :key="q.id" type="button" :title="q.text" :disabled="disabled || cooling" @click="sendQuick(q)"
-            class="max-w-[220px] shrink-0 truncate rounded-full border px-3 py-1 text-xs font-medium transition-colors active:scale-95 disabled:cursor-not-allowed"
+            class="max-w-[250px] shrink-0 truncate rounded-full border px-3 py-1 text-sm font-medium transition-colors active:scale-95 disabled:cursor-not-allowed"
             :class="sentId === q.id && !disabled ? 'border-emerald-600 bg-emerald-100 text-emerald-800 dark:text-emerald-400'
               : 'border-line bg-surface text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 dark:hover:text-emerald-400 disabled:opacity-50'">
             {{ q.text }}
           </button>
-          <button v-if="loaded && !items.length" type="button" class="shrink-0 rounded-full border border-dashed border-slate-300 px-3 py-1 text-xs text-ink-muted hover:bg-surface"
+          <button v-if="loaded && !items.length" type="button" class="shrink-0 rounded-full border border-dashed border-slate-300 px-3 py-1 text-sm text-ink-muted hover:bg-surface"
             @click="manage = true">Add a quick shout</button>
         </div>
         <span v-if="moreLeft" class="pointer-events-none absolute inset-y-0 left-0 w-8 bg-linear-to-r from-slate-100" />

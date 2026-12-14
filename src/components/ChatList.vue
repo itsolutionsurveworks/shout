@@ -61,7 +61,7 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
   <div class="flex min-h-0 flex-1 flex-col">
     <div class="space-y-2 p-2">
       <SearchBox v-model="query" placeholder="Search chats" class="w-full" />
-      <div class="flex gap-1.5 text-xs">
+      <div class="flex gap-1.5 text-sm">
         <button v-for="f in (showGroups === false ? ['all', 'online'] : ['all', 'online', 'groups']) as ('all' | 'online' | 'groups')[]" :key="f"
           class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium capitalize"
           :class="filter === f ? 'bg-emerald-100 text-emerald-800 dark:text-emerald-400' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
@@ -81,10 +81,10 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
         <GroupAvatar v-else :group="{ id: r.target.id, name: r.name, avatar_url: r.avatar_url }" size-class="h-8 w-8" />
         <span class="min-w-0 flex-1">
           <span class="flex items-baseline justify-between gap-2">
-            <span class="truncate text-xs font-medium" :class="r.user && !r.online ? 'text-ink-muted' : 'text-slate-900'">{{ r.name }}</span>
+            <span class="truncate text-sm font-medium" :class="r.user && !r.online ? 'text-ink-muted' : 'text-slate-900'">{{ r.name }}</span>
             <span v-if="r.last" class="shrink-0 text-2xs text-slate-500">{{ chatTime(r.last.created_at) }}</span>
           </span>
-          <span class="flex items-center gap-1 text-2xs text-slate-500">
+          <span class="flex items-center gap-1 text-xs text-slate-500">
             <template v-if="r.last">
               <!-- Ticks describe shouts I sent; a shout I received has none. -->
               <ReceiptIcon v-if="r.last.mine" :receipt="r.last.receipt" />

@@ -45,7 +45,7 @@ async function login() {
 <template>
   <div class="relative flex min-h-0 flex-1 items-center justify-center bg-surface">
     <!-- shrink-0: the form keeps its 300px width, so App.vue's fitWindow() measures the real size, not a squeezed one -->
-    <form class="w-[300px] shrink-0 space-y-3 px-5 pb-6 pt-3" @submit.prevent="login">
+    <form class="w-[340px] shrink-0 space-y-3 px-5 pb-6 pt-3" @submit.prevent="login">
       <div class="flex flex-col items-center text-center">
         <img :src="appIcon" alt="Office Shout" class="mb-2 h-16 w-16" />
         <h1 class="text-2xl font-semibold leading-tight">Sign In to Shout</h1>

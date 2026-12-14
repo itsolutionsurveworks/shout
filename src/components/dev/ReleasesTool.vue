@@ -71,7 +71,7 @@ async function push() {
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
     <div class="flex shrink-0 items-center gap-2 p-2">
-      <SearchBox v-model="query" placeholder="Search people" class="w-60" />
+      <SearchBox v-model="query" placeholder="Search people" class="w-[271px]" />
       <div role="group" aria-label="Filter by version" class="flex gap-1">
         <button v-for="f in filters" :key="f.key" type="button" :aria-pressed="filter === f.key"
           class="rounded-full px-2.5 py-1 tabular-nums"
@@ -82,12 +82,12 @@ async function push() {
         <Send v-if="!pushing" class="h-3.5 w-3.5" /> Push update
       </AppButton>
     </div>
-    <p v-if="result" role="status" class="shrink-0 px-3 pb-2 font-mono text-2xs"
+    <p v-if="result" role="status" class="shrink-0 px-3 pb-2 font-mono text-xs"
       :class="result.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">{{ result.text }}</p>
 
     <div class="min-h-0 flex-1 overflow-auto border-t border-line-soft">
       <table class="w-full text-left">
-        <thead class="sticky top-0 bg-surface text-2xs uppercase tracking-wide text-ink-muted">
+        <thead class="sticky top-0 bg-surface text-xs uppercase tracking-wide text-ink-muted">
           <tr>
             <th v-for="c in columns" :key="c.key" scope="col" class="whitespace-nowrap px-3 py-1.5 font-medium"
               :aria-sort="sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined">

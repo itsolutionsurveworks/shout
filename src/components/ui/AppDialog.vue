@@ -7,7 +7,7 @@ const props = withDefaults(defineProps<{ open: boolean; title: string; size?: "s
 const emit = defineEmits<{ close: [] }>();
 
 const panel = ref<HTMLElement | null>(null);
-const widths = { sm: "w-[300px]", md: "w-[380px]", lg: "w-[520px]" };
+const widths = { sm: "w-[340px]", md: "w-[430px]", lg: "w-[590px]" };
 useDialog(panel, () => props.open, () => emit("close"));
 </script>
 
@@ -19,7 +19,7 @@ useDialog(panel, () => props.open, () => emit("close"));
         <div ref="panel" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1"
           class="flex max-h-[85vh] max-w-full flex-col rounded-2xl bg-surface p-6 text-slate-800 shadow-xl focus:outline-none"
           :class="widths[size]">
-          <h2 class="mb-4 text-lg font-semibold">{{ title }}</h2>
+          <h2 class="mb-4 text-base font-semibold">{{ title }}</h2>
           <div class="min-h-0 flex-1 overflow-y-auto"><slot /></div>
           <div v-if="$slots.footer" class="mt-5 flex justify-end gap-2"><slot name="footer" /></div>
         </div>

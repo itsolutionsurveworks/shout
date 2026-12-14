@@ -151,7 +151,7 @@ function moveFocus(e: KeyboardEvent, step: number) {
 
 <template>
   <div class="flex min-h-0 flex-1">
-    <div class="flex w-[257px] shrink-0 flex-col border-r border-line">
+    <div class="flex w-[290px] shrink-0 flex-col border-r border-line">
       <div data-conversations class="min-h-0 flex-1 overflow-auto">
         <button v-for="c in shown" :key="c.key" type="button" :aria-current="c.key === selected || undefined"
           class="flex w-full items-center gap-2 border-b border-line-soft px-2.5 py-2 text-left hover:bg-slate-50"
@@ -168,8 +168,8 @@ function moveFocus(e: KeyboardEvent, step: number) {
               <span class="truncate font-medium">{{ c.names[0] }}</span>
               <span class="shrink-0 text-2xs text-ink-muted">{{ chatTime(c.last.created_at) }}</span>
             </span>
-            <span class="block truncate text-2xs text-ink-muted">{{ subtitle(c) }}</span>
-            <span class="block truncate text-2xs text-ink-muted">{{ previewText(c.last.message) }}</span>
+            <span class="block truncate text-xs text-ink-muted">{{ subtitle(c) }}</span>
+            <span class="block truncate text-xs text-ink-muted">{{ previewText(c.last.message) }}</span>
           </span>
         </button>
         <p v-if="!shown.length" class="p-6 text-center text-ink-faint">{{ searching ? "Searching…" : matches ? "No shouts match" : "No shouts found" }}</p>
@@ -183,16 +183,16 @@ function moveFocus(e: KeyboardEvent, step: number) {
     </div>
 
     <div v-if="current" class="flex min-w-0 flex-1 flex-col">
-      <h3 class="flex h-row shrink-0 items-center justify-between gap-3 border-b border-line px-3 text-xs">
+      <h3 class="flex h-row shrink-0 items-center justify-between gap-3 border-b border-line px-3 text-base">
         <span class="min-w-0 truncate whitespace-pre font-semibold" :title="heading(current)">{{ heading(current) }}</span>
         <span class="shrink-0 text-2xs text-ink-muted">{{ current.entries.length }} {{ current.entries.length === 1 ? "message" : "messages" }}</span>
       </h3>
       <div ref="scroller" data-audit-thread class="min-h-0 flex-1 overflow-auto bg-wallpaper px-3 py-2">
         <div v-if="canLoadOlder || failed" class="flex flex-col items-center gap-1 pb-1">
           <button v-if="canLoadOlder" type="button" :disabled="fetching"
-            class="rounded-full bg-surface px-3 py-1 text-2xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50"
+            class="rounded-full bg-surface px-3 py-1 text-xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50"
             @click="loadOlder">{{ fetching ? "Loading…" : "Load older for this conversation" }}</button>
-          <p v-if="failed" role="alert" class="text-2xs text-red-600 dark:text-red-400">{{ failed }}</p>
+          <p v-if="failed" role="alert" class="text-xs text-red-600 dark:text-red-400">{{ failed }}</p>
         </div>
         <template v-for="it in items" :key="it.entry.key">
           <div v-if="it.sep" class="my-2 flex justify-center">

@@ -7,11 +7,12 @@ export type ViewKey = "login" | "main" | "admin" | "receiver";
 
 // Width, and height below the top bar.
 const DEFAULT_CONTENT: Record<ViewKey, [number, number]> = {
-  login: [300, 300],
-  main: [800, 560],
-  admin: [920, 560],
-  receiver: [400, 560],
+  login: [340, 340],
+  main: [900, 580],
+  admin: [1040, 580],
+  receiver: [450, 620],
 };
+const TITLE_BAR = 40; // the window's own title bar is not part of the size set here
 
 interface Saved { width: number; height: number; maximized: boolean }
 // Not under the data cache prefix: it belongs to the computer, so signing out keeps it.
@@ -40,8 +41,11 @@ async function apply(view: ViewKey, barHeight: number) {
   fitting = true;
   try {
     const win = getCurrentWindow();
-    const minWidth = DEFAULT_CONTENT[view][0];
-    const minHeight = DEFAULT_CONTENT[view][1] + barHeight;
+    // Never ask for more than the screen holds (a small laptop, or Windows scaling at 150%).
+    const monitor = await currentMonitor();
+    const screen = monitor?.workArea.size.toLogical(monitor.scaleFactor); // without the taskbar
+    const minWidth = Math.min(DEFAULT_CONTENT[view][0], screen?.width ?? Infinity);
+    const minHeight = Math.min(DEFAULT_CONTENT[view][1] + barHeight, (screen?.height ?? Infinity) - TITLE_BAR);
     const last = view === "login" ? null : saved(view);
     if (await win.isMaximized()) await win.unmaximize();
     await win.setResizable(view !== "login");
@@ -51,9 +55,7 @@ async function apply(view: ViewKey, barHeight: number) {
     let width = Math.max(minWidth, last?.width ?? 0);
     let height = Math.max(minHeight, last?.height ?? 0);
     // A size remembered from a bigger monitor must still fit this one.
-    const monitor = await currentMonitor();
-    if (monitor) {
-      const screen = monitor.workArea.size.toLogical(monitor.scaleFactor); // without the taskbar
+    if (screen) {
       width = Math.max(minWidth, Math.min(width, screen.width));
       height = Math.max(minHeight, Math.min(height, screen.height));
     }

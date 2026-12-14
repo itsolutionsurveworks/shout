@@ -64,7 +64,7 @@ function startDrag(e: PointerEvent) {
         @click="filter = f; devPrefs.logOpen = true">
         {{ f }}<span v-if="f === 'errors' && errorCount" class="ml-1 font-mono text-red-600 dark:text-red-400">{{ errorCount }}</span>
       </button>
-      <span role="status" class="ml-auto font-mono text-2xs text-emerald-700 dark:text-emerald-400">{{ copied }}</span>
+      <span role="status" class="ml-auto font-mono text-xs text-emerald-700 dark:text-emerald-400">{{ copied }}</span>
       <button type="button" class="rounded px-2 py-0.5 text-ink-muted hover:text-ink" @click="copy">Copy</button>
       <button type="button" class="rounded px-2 py-0.5 text-ink-muted hover:text-ink" @click="clearDevLog">Clear</button>
       <button type="button" class="flex items-center gap-1 rounded px-2 py-0.5 text-ink-muted hover:text-ink"
@@ -74,7 +74,7 @@ function startDrag(e: PointerEvent) {
       </button>
     </div>
 
-    <ul v-if="devPrefs.logOpen" data-log class="max-h-[45vh] overflow-auto border-t border-line-soft bg-surface-muted py-1 font-mono text-2xs"
+    <ul v-if="devPrefs.logOpen" data-log class="max-h-[45vh] overflow-auto border-t border-line-soft bg-surface-muted py-1 font-mono text-xs"
       :style="{ height: `${devPrefs.logHeight}px` }">
       <li v-for="l in lines" :key="l.id" class="flex gap-3 px-3 hover:bg-surface" :class="tone(l)">
         <span class="shrink-0 tabular-nums text-ink-faint">{{ clock(l.at) }}</span>

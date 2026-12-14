@@ -76,7 +76,7 @@ function clearSaved() {
       <AppButton size="sm" variant="secondary" @click="resetSizes">Reset window sizes</AppButton>
       <AppButton size="sm" variant="secondary" @click="confirming = true">Clear saved data…</AppButton>
     </div>
-    <p v-if="note" role="status" class="mb-3 font-mono text-2xs" :class="note.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">
+    <p v-if="note" role="status" class="mb-3 font-mono text-xs" :class="note.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">
       {{ updateActivity ?? note.text }}
     </p>
 
@@ -94,7 +94,7 @@ function clearSaved() {
         <h2 class="flex justify-between border-b border-line-soft px-3 py-2 font-semibold">
           Saved data <span class="font-mono text-2xs font-normal text-ink-muted">{{ kb(savedTotal) }}</span>
         </h2>
-        <table v-if="saved.length" class="w-full text-left font-mono text-2xs">
+        <table v-if="saved.length" class="w-full text-left font-mono text-xs">
           <tbody>
             <tr v-for="e in saved" :key="e.name" class="border-b border-line-soft last:border-0">
               <td class="w-full max-w-0 truncate px-3 py-1" :title="e.name">{{ e.name }}</td>

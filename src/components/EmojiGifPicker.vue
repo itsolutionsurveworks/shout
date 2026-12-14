@@ -26,7 +26,7 @@ watch(q, () => { clearTimeout(timer); timer = setTimeout(load, 350); });
   <!-- Fixed height so the Emoji and GIF tabs are the same size. -->
   <div class="flex h-80 flex-col">
     <!-- Chrome-style flap tabs; the active flap is white and joins the card below. -->
-    <nav class="relative z-10 -mb-px flex shrink-0 items-end gap-1 text-xs">
+    <nav class="relative z-10 -mb-px flex shrink-0 items-end gap-1 text-sm">
       <button type="button" class="w-24 rounded-t-lg border border-b-0 py-1.5 font-medium uppercase transition-colors"
         :class="tab === 'emoji' ? 'border-slate-200 bg-surface text-slate-900' : 'border-transparent bg-slate-200 text-slate-600 hover:bg-slate-300'" @click="tab = 'emoji'">Emoji</button>
       <button type="button" class="w-24 rounded-t-lg border border-b-0 py-1.5 font-medium uppercase transition-colors"

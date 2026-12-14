@@ -24,8 +24,8 @@ const current = computed(() => queue.value[0] ?? null);
 
 // The popup has a fixed width but its height follows the content (text length, GIF size),
 // so the alert window is resized to fit whatever is showing.
-const BASE_WIDTH = 460;
-// Photos get a wider window so they show at (up to) their real, sharp size instead of shrunk to fit 460px.
+const BASE_WIDTH = 520;
+// Photos get a wider window so they show at (up to) their real, sharp size instead of shrunk to fit 520px.
 const alertWidth = computed(() => {
   const size = current.value ? imageSize(current.value.n.message) : null;
   if (!size) return BASE_WIDTH;
@@ -35,7 +35,7 @@ const alertWidth = computed(() => {
 const root = ref<HTMLElement | null>(null);
 let ro: ResizeObserver | null = null;
 // Room left for the image once the header, sender row, buttons and padding are accounted for.
-const imgMaxH = Math.max(200, window.screen.availHeight - 80 - 330);
+const imgMaxH = Math.max(200, window.screen.availHeight - 80 - 370);
 async function fitWindow() {
   if (!win || !root.value) return;
   // Round up so sub-pixel layout never leaves the window a pixel short (which shows a scrollbar).
@@ -286,7 +286,7 @@ onUnmounted(() => {
   <div v-if="current" ref="root" :style="{ width: `${alertWidth}px` }" class="relative flex flex-col overflow-hidden rounded-2xl font-sans text-slate-900 after:pointer-events-none after:absolute after:inset-0 after:rounded-2xl after:border after:border-slate-300">
     <!-- Header: same bar style as the chat header, emerald for an incoming alert -->
     <header class="on-dark flex shrink-0 items-center justify-between bg-brand-bar px-4 py-2.5 text-white">
-      <span class="text-xs font-semibold uppercase tracking-wider">Incoming shout</span>
+      <span class="text-sm font-semibold uppercase tracking-wider">Incoming shout</span>
       <span class="flex items-center gap-2 text-2xs text-white/80">
         {{ ago(current.n.created_at) }}
         <span v-if="queue.length > 1" class="rounded-full bg-white/20 px-2 py-0.5 font-semibold text-white">
@@ -319,7 +319,7 @@ onUnmounted(() => {
       <p v-if="waiting" class="mx-auto flex w-fit items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
         <span class="h-1.5 w-1.5 rounded-full bg-amber-500" />{{ waiting }} more {{ waiting === 1 ? "shout" : "shouts" }} waiting
       </p>
-      <p v-if="replyError" class="text-center text-xs text-red-600 dark:text-red-400" role="alert">{{ replyError }}</p>
+      <p v-if="replyError" class="text-center text-sm text-red-600 dark:text-red-400" role="alert">{{ replyError }}</p>
       <!-- Same height as the buttons below, so the window keeps its size when switching between them. -->
       <form v-if="replying" class="flex h-11 items-center gap-2" @submit.prevent="replyText.trim() && acknowledge(replyText.trim())">
         <div class="relative h-full flex-1">
@@ -336,7 +336,7 @@ onUnmounted(() => {
         </button>
       </form>
       <!-- Acknowledged takes the room; capped so that it stays button-sized under a wide photo. -->
-      <div v-else class="mx-auto flex w-full max-w-[480px] gap-2">
+      <div v-else class="mx-auto flex w-full max-w-[540px] gap-2">
         <button class="h-11 shrink-0 rounded-full px-6 text-sm font-semibold text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-600 transition hover:bg-emerald-50 active:scale-[0.98]"
           @click="startReply">Reply</button>
         <button :disabled="busy" class="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"

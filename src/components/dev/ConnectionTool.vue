@@ -59,7 +59,7 @@ const online = computed(() => props.users
         Traffic since launch
         <button type="button" class="rounded px-2 py-0.5 font-normal text-ink-muted hover:text-ink" @click="resetNetStats">Reset</button>
       </h2>
-      <table v-if="traffic.length" class="w-full text-left font-mono text-2xs">
+      <table v-if="traffic.length" class="w-full text-left font-mono text-xs">
         <tbody>
           <tr v-for="r in traffic" :key="r.key" class="border-b border-line-soft last:border-0">
             <td class="max-w-0 truncate px-3 py-1" :title="r.key">{{ r.key }}</td>

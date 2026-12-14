@@ -333,7 +333,7 @@ async function logout() {
     </div>
   </div>
   <div v-else-if="!me && unreachable" class="flex flex-1 flex-col items-center justify-center gap-3 bg-surface px-6 text-center">
-    <p class="text-sm font-semibold">Can't reach the server</p>
+    <p class="text-base font-semibold">Can't reach the server</p>
     <p class="text-xs text-slate-500">You are still signed in. Check the connection, then try again.</p>
     <AppButton @click="reload">Try again</AppButton>
     <AppButton variant="ghost" size="sm" @click="logout">Sign out</AppButton>
@@ -347,7 +347,7 @@ async function logout() {
       </p>
       <!-- Browser-style tabs: the open one runs into the band below the bar. -->
       <nav v-else class="app-tabs shrink-0 self-end" :data-open="tab" :data-single="isAdminRole(me.role) ? undefined : ''"
-        :class="isAdminRole(me.role) ? 'w-[13rem]' : 'w-[9%] min-w-[120px] max-w-[145px]'">
+        :class="isAdminRole(me.role) ? 'w-[14rem]' : 'w-[7.5rem]'">
         <span class="app-tab-slider" aria-hidden="true" />
         <button type="button" class="app-tab" :aria-current="tab === 'people' ? 'page' : undefined"
           @click="tab = 'people'">
@@ -356,7 +356,7 @@ async function logout() {
           @click="tab = 'admin'">
           <span><ShieldCheck class="h-3.5 w-3.5 shrink-0" />Manage</span></button>
       </nav>
-      <p role="status" class="min-w-0 flex-1 truncate text-right text-xs">
+      <p role="status" class="min-w-0 flex-1 truncate text-right text-sm">
         <span v-if="notice && me.role !== 'receiver'" :title="notice.text"
           :class="notice.error ? 'rounded-md bg-red-50 px-2 py-1 text-red-700 dark:text-red-400' : 'hdr-fg-text text-slate-700'">{{ notice.text }}</span>
       </p>
@@ -368,36 +368,36 @@ async function logout() {
         <button ref="menuButton" type="button" class="hdr-fg flex h-9 items-center gap-2 rounded-md px-1.5 text-slate-800 hover:bg-slate-100"
           title="Account menu" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
           <UserAvatar :user="me" size-class="h-7 w-7" />
-          <span class="max-w-[170px] truncate text-xs font-medium">{{ me.full_name }}</span>
+          <span class="max-w-[190px] truncate text-sm font-medium">{{ me.full_name }}</span>
           <ChevronDown class="h-3.5 w-3.5 opacity-70" />
         </button>
         <div v-if="menuOpen" class="fixed inset-0 z-10" @click="menuOpen = false" />
         <div v-if="menuOpen" role="menu"
           class="absolute right-0 top-full z-20 mt-1 w-64 overflow-hidden rounded-lg border border-line bg-surface py-1 text-ink shadow-lg">
           <div class="border-b border-line-soft px-3 pb-2 pt-1">
-            <p class="truncate text-xs font-semibold">{{ me.full_name }}</p>
-            <p class="truncate text-2xs text-ink-muted">{{ me.department }}</p>
+            <p class="truncate text-sm font-semibold">{{ me.full_name }}</p>
+            <p class="truncate text-xs text-ink-muted">{{ me.department }}</p>
           </div>
-          <button role="menuitem" class="mt-1 flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-slate-100"
+          <button role="menuitem" class="mt-1 flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-100"
             @click="fromMenu(() => (showProfile = true))">
             <UserRoundPen class="h-4 w-4 text-ink-muted" /> Edit profile
           </button>
-          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-slate-100"
+          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-100"
             @click="fromMenu(() => (showWhatsNew = true))">
             <Sparkles class="h-4 w-4 text-ink-muted" /> What's new
           </button>
           <div class="my-1 border-t border-line-soft" />
           <div role="group" aria-label="Appearance" class="px-3 pb-1 pt-1">
-            <p class="mb-1 text-2xs text-ink-muted">Appearance</p>
+            <p class="mb-1 text-xs text-ink-muted">Appearance</p>
             <div class="flex gap-1 rounded-lg bg-slate-100 p-0.5">
               <button v-for="a in APPEARANCES" :key="a.key" type="button" role="menuitemradio" :aria-checked="appearance === a.key"
-                class="flex flex-1 items-center justify-center gap-1 rounded-md py-1 text-2xs font-medium"
+                class="flex flex-1 items-center justify-center gap-1 rounded-md py-1 text-sm font-medium"
                 :class="appearance === a.key ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'"
                 @click="setAppearance(a.key)"><component :is="a.icon" class="h-3.5 w-3.5" />{{ a.label }}</button>
             </div>
           </div>
           <div class="my-1 border-t border-line-soft" />
-          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 dark:text-red-400 hover:bg-red-50"
+          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-red-50"
             @click="menuOpen = false; logout()">
             <LogOut class="h-4 w-4" /> Sign out
           </button>
@@ -409,7 +409,7 @@ async function logout() {
     <div v-if="me.role !== 'receiver'" ref="band" class="app-band relative z-20 h-2 shrink-0 border-b border-line bg-surface" aria-hidden="true" />
     <!-- The receiver window is too narrow to fit a message in the bar, so it gets its own line. -->
     <p v-if="notice && me.role === 'receiver'" role="status" :title="notice.text"
-      class="relative z-10 shrink-0 truncate border-b px-4 py-1.5 text-center text-xs"
+      class="relative z-10 shrink-0 truncate border-b px-4 py-1.5 text-center text-sm"
       :class="notice.error ? 'border-red-100 bg-red-50 text-red-600 dark:text-red-400' : 'border-line bg-surface-muted text-slate-700'">{{ notice.text }}</p>
 
     <main id="app-main" class="relative z-10 flex min-h-0 flex-1">

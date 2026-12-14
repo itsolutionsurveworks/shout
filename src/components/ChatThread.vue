@@ -218,12 +218,12 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         <button v-if="group && !user" type="button" title="Group info"
           class="flex h-bar w-full items-center gap-2.5 px-3 text-left hover:bg-slate-100" @click="showMembers = true">
           <GroupAvatar :group="group" size-class="h-8 w-8" />
-          <span class="truncate text-xs font-semibold">{{ group.name }}</span>
+          <span class="truncate text-base font-semibold">{{ group.name }}</span>
           <span class="shrink-0 text-xs" :class="isOnline ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-muted'">{{ subtitle }}</span>
         </button>
         <div v-else class="flex h-bar items-center gap-2.5 px-3">
           <UserAvatar v-if="user" :user="user" size-class="h-8 w-8" />
-          <h2 class="truncate text-xs font-semibold">{{ user?.full_name }}</h2>
+          <h2 class="truncate text-base font-semibold">{{ user?.full_name }}</h2>
           <span class="shrink-0 text-xs" :class="isOnline ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-muted'">{{ subtitle }}</span>
         </div>
       </header>
@@ -232,11 +232,11 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         @scroll="updateAtBottom" @load.capture="onMediaLoad">
         <div v-if="canEarlier" class="flex justify-center pt-2">
           <button type="button" :disabled="loadingEarlier" @click="loadEarlier"
-            class="rounded-full bg-surface px-3 py-1 text-2xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50">
+            class="rounded-full bg-surface px-3 py-1 text-xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50">
             {{ loadingEarlier ? "Loading…" : "Load earlier messages" }}
           </button>
         </div>
-        <p v-if="!items.length" class="mx-auto mt-8 w-fit rounded-lg bg-amber-50 px-3 py-1.5 text-center text-xs text-slate-600 shadow-sm">
+        <p v-if="!items.length" class="mx-auto mt-8 w-fit rounded-lg bg-amber-50 px-3 py-1.5 text-center text-sm text-slate-600 shadow-sm">
           {{ canSend ? "No shouts yet. Type a message below or use a quick shout." : "No shouts yet." }}
         </p>
         <template v-for="{ m, sep, first } in items" :key="m.key">
@@ -254,7 +254,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
                 <span class="h-8 w-8 animate-spin rounded-full border-[3px] border-white border-t-emerald-600 shadow"></span>
               </div>
             </div>
-            <p class="mt-0.5 text-right text-2xs text-slate-500">Uploading…</p>
+            <p class="mt-0.5 text-right text-xs text-slate-500">Uploading…</p>
           </div>
         </div>
       </div>

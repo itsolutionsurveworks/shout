@@ -199,14 +199,14 @@ onUnmounted(() => {
     <!-- Chat wallpaper -->
     <div ref="scroller" data-thread class="min-h-0 flex-1 space-y-1.5 overflow-auto bg-wallpaper px-4 py-3"
       @scroll="onScroll" @load.capture="onMediaLoad">
-      <p v-if="earlierError" class="text-center text-2xs text-red-600 dark:text-red-400" role="alert">{{ earlierError }}</p>
+      <p v-if="earlierError" class="text-center text-xs text-red-600 dark:text-red-400" role="alert">{{ earlierError }}</p>
       <div v-if="canEarlier && items.length" class="flex justify-center pb-1">
         <button type="button" :disabled="loadingEarlier" @click="pressEarlier"
-          class="rounded-full bg-surface px-3 py-1 text-2xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50">
+          class="rounded-full bg-surface px-3 py-1 text-xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50">
           {{ loadingEarlier ? "Loading…" : "Load earlier messages" }}
         </button>
       </div>
-      <p v-if="!items.length" class="mx-auto mt-8 w-fit rounded-lg bg-amber-50 px-3 py-1.5 text-center text-xs text-slate-600 shadow-sm">
+      <p v-if="!items.length" class="mx-auto mt-8 w-fit rounded-lg bg-amber-50 px-3 py-1.5 text-center text-sm text-slate-600 shadow-sm">
         No shouts yet. You'll see them here when someone reaches you.
       </p>
       <template v-for="g in groups" :key="g.id">

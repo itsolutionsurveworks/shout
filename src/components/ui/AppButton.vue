@@ -19,7 +19,7 @@ const variants = {
   danger: "bg-red-600 text-white hover:bg-red-700",
 };
 const sizes = {
-  sm: "px-2.5 py-1 text-xs",
+  sm: "px-2.5 py-1 text-sm",
   md: "px-3.5 py-2 text-sm font-medium",
 };
 const classes = computed(() => [

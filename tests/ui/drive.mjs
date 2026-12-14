@@ -198,7 +198,7 @@ const boot = (o) => `(() => {
           case "plugin:window|is_minimized": return false;
           case "plugin:window|scale_factor": return 1;
           case "plugin:window|inner_size": return { width: win.width, height: win.height };
-          case "plugin:window|current_monitor": return { name: "m", scaleFactor: 1, position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 }, workArea: { position: { x: 0, y: 0 }, size: { width: 1920, height: 1040 } } };
+          case "plugin:window|current_monitor": return { name: "m", scaleFactor: 1, position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 }, workArea: { position: { x: 0, y: 0 }, size: JSON.parse(localStorage.getItem("test-area") || "null") || { width: 1920, height: 1040 } } };
           case "plugin:event|listen": win.listeners[args.event] = args.handler; return args.handler;
           default: return null;
         }
@@ -289,14 +289,14 @@ const composer = 'input[aria-label="Message"]';
 
 try {
   // sign-in
-  await open({ signedOut: true, whatsNew: true }, 300, 300);
+  await open({ signedOut: true, whatsNew: true }, 340, 340);
   await shot("01-signin");
   check("sign-in window shows the form", (await text()).includes("Sign In to Shout"));
   check("What's new stays out of the sign-in window", !(await js("!!document.querySelector('[role=dialog]')")));
-  check("sign-in form fits 300x300", await js("document.querySelector('form').getBoundingClientRect().bottom <= 300"));
+  check("sign-in form fits 340x340", await js("document.querySelector('form').getBoundingClientRect().bottom <= 340"));
 
   // sender chat (developer account)
-  await open({}, 800, 604);
+  await open({}, 900, 639);
   await clickText("button", "Ana Cruz");
   await shot("02-chat");
   check("a photo that cannot load falls back to initials", await js(`![...document.images].some((i) => i.src.endsWith("gone.png")) && !!document.querySelector('[aria-label="Ben Reyes"] svg')`));
@@ -320,7 +320,7 @@ try {
   check("Load earlier shows older messages", /Message number 2\b/.test(await text()));
 
   // admin screens
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 920, height: 604, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1040, height: 639, deviceScaleFactor: 1, mobile: false });
   await clickText("header button", "Manage");
   await shot("04-users");
   check("own role cannot be changed", await js(`[...document.querySelectorAll('tbody tr')].find((r) => r.innerText.includes('riza@')).querySelector('select').disabled`));
@@ -350,12 +350,12 @@ try {
   await clickText("aside button", "Dev");
   await shot("07-dev");
   await clickText("header button", "People");
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 800, height: 604, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 900, height: 639, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
   check("chat is still at the newest message after switching tabs", await atBottom());
 
   // one search box design everywhere
-  await open({}, 920, 604);
+  await open({}, 1040, 639);
   const boxes = () => js(`[...document.querySelectorAll('input[placeholder^="Search"]')].filter((i) => i.offsetParent).map((i) => { const r = i.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.left - i.parentElement.parentElement.getBoundingClientRect().left)].join("x"); })`);
   const found = [...await boxes()];
   await clickText("header button", "Manage");
@@ -373,7 +373,7 @@ try {
   check(`search boxes match on every screen (${[...new Set(found)].join(", ")})`, found.length === 5 && new Set(found).size === 1);
 
   // the developer console
-  await open({}, 920, 604);
+  await open({}, 1040, 639);
   world.users.find((u) => u.id === CARA).full_name = "Cara Lim Delos Santos Villanueva";
   await clickText("header button", "Manage");
   const writes = (table, method = "PATCH") => calls.filter((c) => c.method === method && c.path === `/rest/v1/${table}`).length;
@@ -454,7 +454,7 @@ try {
   await shot("41-dev-large");
 
   // the side menu collapses, and the chat list can be resized
-  await open({}, 920, 604);
+  await open({}, 1040, 639);
   const mouse = (type, x, y, more = {}) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", ...more });
   const centre = (selector) => js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
   const restart = async () => {
@@ -468,20 +468,20 @@ try {
   await js("localStorage.removeItem('oas-menu')");
   await restart();
   await clickText("header button", "Manage");
-  check("the menu starts as icons", (await menuWidth()) === 56);
+  check("the menu starts as icons", (await menuWidth()) === 63);
   await js(`document.querySelector('[aria-label="Expand menu"]').click()`); await sleep(400);
-  check("it opens to show the names", (await menuWidth()) === 200);
+  check("it opens to show the names", (await menuWidth()) === 225);
   await js(`document.querySelector('[aria-label="Collapse menu"]').click()`); await sleep(400);
-  check("the menu collapses to icons", (await menuWidth()) === 56);
+  check("the menu collapses to icons", (await menuWidth()) === 63);
   await mouse("mouseMoved", ...(await centre("aside nav button:nth-child(2)")), { button: "none" });
   await sleep(400);
   check("hovering an icon names it", await js(`(() => { const t = document.querySelector('aside nav button:nth-child(2) [role=tooltip]'); return getComputedStyle(t).opacity === "1" && t.textContent.trim() === "Groups · 1"; })()`));
   await shot("42-menu-collapsed");
   await restart();
   await clickText("header button", "Manage");
-  check("and stays collapsed after a restart", (await menuWidth()) === 56);
+  check("and stays collapsed after a restart", (await menuWidth()) === 63);
   await js(`document.querySelector('[aria-label="Expand menu"]').click()`); await sleep(300);
-  check("and expands again", (await menuWidth()) === 200);
+  check("and expands again", (await menuWidth()) === 225);
 
   await clickText("header button", "People");
   const EDGE_HANDLE = '[aria-label="Resize the list"]';
@@ -494,29 +494,29 @@ try {
     await mouse("mouseReleased", x + by, y, { clickCount: 1 });
     await sleep(700); // longer than a double-click, so two drags do not count as one
   };
-  check("the chat list starts at its usual width", (await listWidth()) === 257);
+  check("the chat list starts at its usual width", (await listWidth()) === 290);
   await drag(60);
-  check("dragging its edge widens it", (await listWidth()) === 317);
+  check("dragging its edge widens it", (await listWidth()) === 350);
   await shot("43-list-wide");
   await drag(400);
-  check("no wider than 360", (await listWidth()) === 360);
+  check("no wider than 400", (await listWidth()) === 400);
   await drag(-400);
-  check("and no narrower than 200", (await listWidth()) === 200);
+  check("and no narrower than 230", (await listWidth()) === 230);
   const [hx, hy] = await centre(EDGE_HANDLE);
   for (const clickCount of [1, 2]) {
     await mouse("mousePressed", hx, hy, { clickCount, buttons: 1 });
     await mouse("mouseReleased", hx, hy, { clickCount });
   }
   await sleep(300);
-  check("a double-click goes back to the usual width", (await listWidth()) === 257);
+  check("a double-click goes back to the usual width", (await listWidth()) === 290);
   await js(`document.querySelector('${EDGE_HANDLE}').focus()`);
   await key("ArrowRight");
-  check("the arrow keys move it", (await listWidth()) === 273);
+  check("the arrow keys move it", (await listWidth()) === 306);
   await restart();
-  check("and the width is remembered", (await listWidth()) === 273);
+  check("and the width is remembered", (await listWidth()) === 306);
 
   // dates from an earlier year are written in full
-  await open({}, 920, 604);
+  await open({}, 1040, 639);
   world.notes.push({ id: "n-old", sender_id: CARA, recipient_id: BEN, message: "From long ago", status: "acknowledged", batch_id: "b-old", group_id: null, created_at: "2024-01-05T09:00:00Z", delivered_at: "2024-01-05T09:00:00Z", acknowledged_at: "2024-01-05T09:01:00Z" });
   await clickText("header button", "Manage");
   await clickText("aside button", "Audit log");
@@ -531,8 +531,8 @@ try {
   check("and in the table", (await dated()).includes("Jan 5, 2024"));
 
   // the frame: one slim bar, no footer, What's new in the account menu
-  await open({}, 800, 604);
-  check("the top bar is slim and there is no footer", await js("document.querySelector('header').offsetHeight === 44 && !document.querySelector('footer')"));
+  await open({}, 900, 639);
+  check("the top bar is slim and there is no footer", await js("Math.abs(document.querySelector('header').getBoundingClientRect().height - 49.5) < 1 && !document.querySelector('footer')"));
   const tabs = () => js(`(() => {
     const [a, b] = [...document.querySelectorAll('.app-tab')];
     const shape = (el) => { const s = getComputedStyle(el), f = getComputedStyle(el, '::before'), g = getComputedStyle(el, '::after'); return [s.borderTopLeftRadius, s.height, f.width, g.width].join(); };
@@ -565,8 +565,20 @@ try {
   check("What's new opens from the menu", await js("!!document.querySelector('[role=dialog]')"));
   await key("Escape");
   check("and focus returns to the account button", (await js("document.activeElement.title")) === "Account menu");
-  await open({ role: "sender", header: "Fire drill at 3 PM" }, 800, 604);
+  await open({ role: "sender", header: "Fire drill at 3 PM" }, 900, 639);
   check("the header message is shown in the bar", (await js("document.querySelector('header').textContent")).includes("Fire drill at 3 PM"));
+
+  // one size for each job
+  await open({}, 900, 639);
+  const fontOf = (find) => js(`(() => { const el = ${find}; return el ? getComputedStyle(el).fontSize : "missing"; })()`);
+  const leaf = (text) => `[...document.querySelectorAll('#app-main *')].find((e) => !e.children.length && e.textContent.trim() === ${JSON.stringify(text)})`;
+  const rows = [await fontOf(leaf("Ana Cruz")), await fontOf(leaf("Message number 44")), await fontOf(`document.querySelector('input[placeholder^="Search"]')`), await fontOf("document.querySelector('.app-tab')")];
+  check(`names, inputs and tabs are 14px, previews 13px (${rows.join(", ")})`, rows.join() === "14px,13px,14px,14px");
+  await clickText("button", "Ana Cruz");
+  await sleep(500);
+  const head = [await fontOf("document.querySelector('#app-main h2')"), await fontOf("document.querySelector('html')"), await fontOf("document.body")];
+  check(`the chat header name is a 16px title; the rest scales from 18px (${head.join(", ")})`, head.join() === "16px,18px,14px");
+  await shot("49-chat-sizes");
 
   // window size, against the stand-in desktop shell (the real window still needs trying by hand)
   const win = (expr) => js(`(() => { const w = window.__win; return ${expr}; })()`);
@@ -576,10 +588,17 @@ try {
       w.callbacks[w.listeners["tauri://resize"]]({ event: "tauri://resize", id: 1, payload: { width: ${width}, height: ${height} } }); })()`);
     await sleep(900);
   };
-  await open({ signedOut: true, desktop: true }, 300, 300);
-  check("the sign-in window is fixed at 300x300", await win("!w.resizable && w.width === 300 && w.height === 300"));
-  await open({ desktop: true }, 800, 604);
-  check("signed in: resizable, never below 920x604 for a developer", (await sized(920, 612)) && (await win("w.resizable && w.min.width === 920 && w.min.height === 612")));
+  await open({ signedOut: true, desktop: true }, 340, 340);
+  check("the sign-in window is fixed at 340x340", await win("!w.resizable && w.width === 340 && w.height === 340"));
+  await open({ desktop: true }, 900, 639);
+  check("signed in: resizable, never below its normal size for a developer", (await sized(1040, 639)) && (await win("w.resizable && w.min.width === 1040 && w.min.height === 639")));
+  await js("localStorage.setItem('test-area', JSON.stringify({ width: 1280, height: 640 }))");
+  await js("window.__old = 1");
+  await cdp("Page.reload");
+  for (let i = 0; i < 100 && !(await js("!window.__old && !!document.querySelector('header')").catch(() => false)); i++) await sleep(100);
+  await sleep(900);
+  check("on a small screen the window never asks for more than fits", await win("w.min.height === 600 && w.height <= 640 && w.width <= 1280"));
+  await open({ desktop: true }, 900, 639);
   await resize(1200, 800);
   check("a new size is remembered", (await js("JSON.parse(localStorage.getItem('oas-window:admin')).width")) === 1200);
   await resize(1920, 1040, true);
@@ -587,7 +606,7 @@ try {
   await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
   await clickText("[role=menuitem]", "Sign out");
   await sleep(700);
-  check("signing out restores and locks the small window", await win("!w.maximized && !w.resizable && w.width === 300 && w.height === 300"));
+  check("signing out restores and locks the small window", await win("!w.maximized && !w.resizable && w.width === 340 && w.height === 340"));
   check("and keeps the remembered size for next time", await js("!!localStorage.getItem('oas-window:admin')"));
   await open({ desktop: true, role: "receiver", savedSize: { view: "receiver", width: 520, height: 700 } }, 520, 700);
   check("the remembered size comes back on the next start", await sized(520, 700));
@@ -602,7 +621,7 @@ try {
   await shot("22-receiver-large");
 
   // panels, popovers and the profile dialog
-  await open({}, 800, 604);
+  await open({}, 900, 639);
   const has = (s) => js(`!!document.querySelector(${JSON.stringify(s)})`);
   const shown = (label) => js(`[...document.querySelectorAll('h3')].some((h) => h.textContent.includes(${JSON.stringify(label)}))`);
   await clickText("button", "Ana Cruz");
@@ -664,24 +683,24 @@ try {
   check("Escape closes the profile dialog", !(await has('[role=dialog]')));
 
   // several quick shouts, and a group conversation
-  await open({ manyQuick: true }, 800, 604);
+  await open({ manyQuick: true }, 900, 639);
   await clickText("button", "Front Desk");
   await sleep(400);
   await shot("26-group-chat");
   check("a group message names its sender", await js(`[...document.querySelectorAll('[data-thread] p')].some((p) => p.textContent === "Ana Cruz")`));
   const strip = (expr) => js(`(() => { const el = document.querySelector('[aria-label="Quick shouts"]'); return ${expr}; })()`);
-  check("extra quick shouts stay on one line, to be scrolled", await strip("el.scrollWidth > el.clientWidth && el.offsetHeight < 45"));
+  check("extra quick shouts stay on one line, to be scrolled", await strip("el.scrollWidth > el.clientWidth && el.offsetHeight < 52"));
   await strip(`el.dispatchEvent(new WheelEvent("wheel", { deltaY: 200, bubbles: true, cancelable: true }))`);
   await sleep(200);
   check("and the mouse wheel moves them", await strip("el.scrollLeft > 0"));
 
   // a plain sender has no group list but must see group shouts sent to them
-  await open({ role: "sender" }, 800, 604);
+  await open({ role: "sender" }, 900, 639);
   await clickText("button", "Ana Cruz");
   check("sender sees a group shout under the person who sent it", (await text()).includes("Group notice for everyone"));
 
   // receiver
-  await open({ role: "receiver", header: "Fire drill at 3 PM", unanswered: true }, 400, 604);
+  await open({ role: "receiver", header: "Fire drill at 3 PM", unanswered: true }, 450, 679);
   await shot("08-receiver");
   const names = await js(`[...document.querySelectorAll('main p')].filter((p) => p.textContent === 'Ana Cruz').length`);
   const fromAna = await js(`[...document.querySelectorAll('main p')].filter((p) => /^(Message number|Group notice)/.test(p.textContent)).length`);
@@ -692,7 +711,7 @@ try {
   check("receiver sees the header message", (await text()).includes("Fire drill at 3 PM"));
 
   // What's new, after sign-in only
-  await open({ role: "receiver", whatsNew: true }, 400, 604);
+  await open({ role: "receiver", whatsNew: true }, 450, 679);
   await shot("09-whatsnew");
   check("What's new opens after sign-in", await js("!!document.querySelector('[role=dialog]')"));
   check("focus lands on Got it", (await js("document.activeElement.textContent.trim()")) === "Got it");
@@ -700,12 +719,12 @@ try {
   check("Escape closes it", !(await js("!!document.querySelector('[role=dialog]')")));
 
   // incoming shout popup
-  await open({ pending: true, alert: true }, 460, 360);
+  await open({ pending: true, alert: true }, 520, 400);
   await sleep(800);
   // the real window is resized to the popup's height; do the same before the picture
   const fitShot = async (name) => {
     const height = await js(`Math.ceil(document.querySelector('header').parentElement.getBoundingClientRect().height)`);
-    await cdp("Emulation.setDeviceMetricsOverride", { width: 460, height, deviceScaleFactor: 1, mobile: false });
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 520, height, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
     await shot(name);
     return height;
@@ -720,8 +739,8 @@ try {
   const popupHeight = () => js("Math.round(document.querySelector('header').parentElement.getBoundingClientRect().height)");
   check("the popup has a thin outline, with no color of its own behind it", await js("(() => { const box = document.querySelector('header').parentElement; const line = getComputedStyle(box, '::after'); return line.borderTopWidth === '1px' && line.borderTopStyle === 'solid' && getComputedStyle(box).backgroundColor === 'rgba(0, 0, 0, 0)'; })()"));
   const size = (selector) => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).fontSize`);
-  check("the shout is 18px and the sender 14px in the popup", (await size("h2")) === "14px"
-    && (await js(`getComputedStyle([...document.querySelectorAll('p')].find((p) => p.textContent.startsWith('First:'))).fontSize`)) === "18px");
+  check("the shout is 20px and the sender 16px in the popup", (await size("h2")) === "16px"
+    && (await js(`getComputedStyle([...document.querySelectorAll('p')].find((p) => p.textContent.startsWith('First:'))).fontSize`)) === "20px");
   check("and says how many more are waiting", (await text()).includes("1 more shout waiting"));
   check("popup shows the first shout and the count", (await text()).includes("First:") && (await text()).includes("1 of 2"));
   await js(`(() => { const b = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === 'Acknowledged'); b.click(); b.click(); })()`);
@@ -759,7 +778,7 @@ try {
   await fitShot("11-popup-reply");
 
   // the audit log as conversations
-  await open({ manyNotes: true }, 920, 604);
+  await open({ manyNotes: true }, 1040, 639);
   await clickText("header button", "Manage");
   await clickText("aside button", "Audit log");
   await sleep(900);
@@ -800,7 +819,7 @@ try {
 
   // light and dark
   await windowsMode("dark");
-  await open({}, 800, 604);
+  await open({}, 900, 639);
   check("the app follows Windows into dark", await isDarkNow());
   await windowsMode("light");
   await sleep(300);
@@ -813,7 +832,7 @@ try {
   await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
   await clickText("[role=menuitemradio]", "System");
   check("System goes back to following Windows", !(await isDarkNow()));
-  await open({ pending: true, alert: true, appearance: "dark" }, 460, 360);
+  await open({ pending: true, alert: true, appearance: "dark" }, 520, 400);
   await sleep(800);
   check("the popup follows the chosen mode", await isDarkNow());
 
@@ -829,8 +848,8 @@ try {
       if (label) await clickText("[role=menuitem]", label);
     };
     const a = { appearance: mode };
-    await open({ ...a, signedOut: true }, 300, 300); await look("signin");
-    await open({ ...a, manyQuick: true }, 800, 604);
+    await open({ ...a, signedOut: true }, 340, 340); await look("signin");
+    await open({ ...a, manyQuick: true }, 900, 639);
     await clickText("button", "Ana Cruz"); await look("chat");
     await js(`document.querySelector('[aria-label="Emoji and GIFs"]').click()`); await sleep(500); await look("emoji"); await key("Escape");
     await js(`document.querySelector('[aria-label="Edit quick shouts"]').click()`); await sleep(500); await look("quick-edit"); await key("Escape");
@@ -840,7 +859,7 @@ try {
     await menu(); await look("menu"); await key("Escape");
     await menu("Edit profile"); await look("profile"); await key("Escape");
     await menu("What's new"); await look("whatsnew"); await key("Escape");
-    await cdp("Emulation.setDeviceMetricsOverride", { width: 920, height: 604, deviceScaleFactor: 1, mobile: false });
+    await cdp("Emulation.setDeviceMetricsOverride", { width: 1040, height: 639, deviceScaleFactor: 1, mobile: false });
     await clickText("header button", "Manage"); await look("users");
     await clickText("aside button", "Groups"); await look("groups");
     await clickText("aside button", "Audit log"); await sleep(600); await look("audit");
@@ -849,8 +868,8 @@ try {
     for (const tool of ["Releases", "Broadcast", "Test", "Connection", "Device"]) {
       await clickText("[role=tab]", tool); await look("dev-" + tool.toLowerCase());
     }
-    await open({ ...a, role: "receiver", header: "Fire drill at 3 PM", unanswered: true }, 400, 604); await look("receiver");
-    await open({ ...a, pending: true, alert: true }, 460, 360); await sleep(800); await look("popup");
+    await open({ ...a, role: "receiver", header: "Fire drill at 3 PM", unanswered: true }, 450, 679); await look("receiver");
+    await open({ ...a, pending: true, alert: true }, 520, 400); await sleep(800); await look("popup");
     await clickText("button", "Reply"); await look("popup-reply");
     check(`text is readable on every screen in ${mode} mode (${poor.length} faint)`, !poor.length);
     for (const p of [...new Set(poor)].slice(0, 30)) console.log("  ", p.slice(0, 220));
@@ -866,13 +885,13 @@ try {
   for (const f of fixed.slice(0, 8)) console.log("  ", f);
 
   // server unreachable with an expired session: not a sign-out
-  await open({ offline: true, expired: true }, 800, 604);
+  await open({ offline: true, expired: true }, 900, 639);
   await sleep(33000); // the auth library retries for about 30 s before giving up
   await shot("12-offline-no-cache");
   check("offline first start says the server is unreachable", (await text()).includes("Can't reach the server"));
   check("and keeps the session", await js("!!localStorage.getItem('sb-mock-auth-token')"));
 
-  await open({}, 800, 604);
+  await open({}, 900, 639);
   scenario.offline = true;
   await js(`(() => { const s = JSON.parse(localStorage.getItem("sb-mock-auth-token")); s.expires_at = Math.floor(Date.now() / 1000) - 600; localStorage.setItem("sb-mock-auth-token", JSON.stringify(s)); })()`);
   await js("window.__old = 1");

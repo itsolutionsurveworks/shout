@@ -95,7 +95,7 @@ const offlineMembers = computed(() =>
           <button type="button" class="rounded p-1 text-slate-500 hover:bg-slate-200" title="Cancel" @click="editingName = false"><X class="h-4 w-4" /></button>
         </form>
         <template v-else>
-          <h3 class="min-w-0 truncate text-sm font-medium">{{ group.name }}</h3>
+          <h3 class="min-w-0 truncate text-base font-medium">{{ group.name }}</h3>
           <button v-if="canEdit" type="button" class="rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900" title="Edit name" @click="startRename"><Pencil class="h-3.5 w-3.5" /></button>
           <span class="flex-1" />
         </template>
@@ -117,7 +117,7 @@ const offlineMembers = computed(() =>
           <p v-if="error" class="px-3 text-center text-xs text-red-600 dark:text-red-400">{{ error }}</p>
         </section>
         <section class="border-b border-slate-100 py-2">
-          <h4 class="px-3 py-1 text-2xs font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Online · {{ onlineMembers.length }}</h4>
+          <h4 class="px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Online · {{ onlineMembers.length }}</h4>
           <p v-if="!onlineMembers.length" class="px-3 py-1.5 text-xs text-slate-500">No one is online.</p>
           <div v-for="p in onlineMembers" :key="p.id" class="flex items-center gap-2.5 px-3 py-1.5">
             <div class="relative shrink-0">
@@ -126,12 +126,12 @@ const offlineMembers = computed(() =>
             </div>
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-medium">{{ p.full_name }}<span v-if="p.id === me.id" class="text-slate-500"> (you)</span></p>
-              <p v-if="p.department" class="truncate text-2xs text-slate-500">{{ p.department }}</p>
+              <p v-if="p.department" class="truncate text-xs text-slate-500">{{ p.department }}</p>
             </div>
           </div>
         </section>
         <section class="py-2">
-          <h4 class="px-3 py-1 text-2xs font-semibold uppercase tracking-wide text-slate-500">Offline · {{ offlineMembers.length }}</h4>
+          <h4 class="px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Offline · {{ offlineMembers.length }}</h4>
           <div v-for="p in offlineMembers" :key="p.id" class="flex items-center gap-2.5 px-3 py-1.5 opacity-70">
             <div class="relative shrink-0">
               <UserAvatar :user="p" size-class="h-8 w-8" />
@@ -139,7 +139,7 @@ const offlineMembers = computed(() =>
             </div>
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm">{{ p.full_name }}<span v-if="p.id === me.id" class="text-slate-500"> (you)</span></p>
-              <p v-if="p.department" class="truncate text-2xs text-slate-500">{{ p.department }}</p>
+              <p v-if="p.department" class="truncate text-xs text-slate-500">{{ p.department }}</p>
             </div>
           </div>
         </section>

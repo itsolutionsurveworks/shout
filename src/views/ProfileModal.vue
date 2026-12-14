@@ -115,10 +115,10 @@ async function removePhoto() {
 <template>
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="emit('close')">
     <div ref="panel" role="dialog" aria-modal="true" aria-label="Your profile" tabindex="-1"
-      class="flex w-[360px] max-w-full flex-col overflow-hidden rounded-2xl bg-wallpaper shadow-xl focus:outline-none">
+      class="flex w-[400px] max-w-full flex-col overflow-hidden rounded-2xl bg-wallpaper shadow-xl focus:outline-none">
       <!-- Header: same bar style as the chat header -->
       <header class="on-dark flex shrink-0 items-center justify-between bg-brand-bar px-4 py-2.5 text-white">
-        <span class="text-xs font-semibold uppercase tracking-wider">Your profile</span>
+        <span class="text-base font-semibold uppercase tracking-wider">Your profile</span>
         <button class="-mr-1 flex h-6 w-6 items-center justify-center rounded-full text-white/80 transition hover:bg-white/20 hover:text-white"
           aria-label="Close" @click="emit('close')">
           <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
@@ -138,9 +138,9 @@ async function removePhoto() {
           </div>
           <h3 class="mt-3 font-medium leading-tight">{{ me.full_name }}</h3>
           <p class="text-xs text-slate-500">{{ me.department }} · {{ roleLabel(me.role) }}</p>
-          <p v-if="!isAdminRole(me.role)" class="mt-3 text-2xs text-ink-faint">Your name is set by an administrator.</p>
+          <p v-if="!isAdminRole(me.role)" class="mt-3 text-xs text-ink-faint">Your name is set by an administrator.</p>
         </div>
-        <p v-if="error" class="mt-3 text-center text-xs text-red-600 dark:text-red-400">{{ error }}</p>
+        <p v-if="error" class="mt-3 text-center text-sm text-red-600 dark:text-red-400">{{ error }}</p>
       </div>
 
       <!-- Actions -->
