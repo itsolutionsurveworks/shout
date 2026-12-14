@@ -86,7 +86,7 @@ const offlineMembers = computed(() =>
   <!-- Full-size overlay: clicking anywhere outside the panel closes it. -->
   <div class="absolute inset-0 z-20 flex justify-end bg-transparent" @click.self="$emit('close')">
     <aside class="flex w-80 flex-col border-l border-slate-200 bg-surface shadow-xl">
-      <header class="flex items-center gap-2 bg-slate-100 px-3 py-2.5">
+      <header class="box-content flex h-bar shrink-0 items-center gap-2 border-b border-line bg-slate-100 px-3">
         <!-- The header name doubles as the rename field. -->
         <form v-if="canEdit && editingName" class="flex min-w-0 flex-1 items-center gap-1" @submit.prevent="saveName">
           <input v-model="nameDraft" :maxlength="GROUP_NAME_MAX" autofocus @keydown.esc.stop="editingName = false"

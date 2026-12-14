@@ -12,6 +12,7 @@ import MessageBubble from "./MessageBubble.vue";
 import MessageInfo from "./MessageInfo.vue";
 import QuickShouts from "./QuickShouts.vue";
 import GroupMembersPanel from "./GroupMembersPanel.vue";
+import UserInfoPanel from "./UserInfoPanel.vue";
 import { clampShout, maxFor } from "../lib/limits";
 import { photoBox } from "../lib/media";
 import { useEscape } from "../lib/dismiss";
@@ -43,7 +44,7 @@ const draft = computed({
 const sending = ref(false);
 const showPicker = ref(false);
 const infoKey = ref<string | null>(null);
-const showMembers = ref(false);
+const showInfo = ref(false);
 const scroller = ref<HTMLElement | null>(null);
 const infoMsg = computed(() => props.messages.find((m) => m.key === infoKey.value) ?? null);
 
@@ -196,7 +197,7 @@ watch(() => [chatKey.value, items.value.length, items.value[0]?.m.key, items.val
   });
 // Switching header tabs re-attaches this view with its scroll position reset.
 onActivated(toBottom);
-watch(() => [props.user?.id, props.group?.id], () => { infoKey.value = null; showMembers.value = false; toBottom(); }, { immediate: true });
+watch(() => [props.user?.id, props.group?.id], () => { infoKey.value = null; showInfo.value = false; toBottom(); }, { immediate: true });
 
 // Pressing anywhere outside the emoji/GIF panel (and its button) closes it. The button is excluded so
 // its own click handler still works.
@@ -217,18 +218,14 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
          header but stops above the quick shouts. -->
     <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <header class="shrink-0 border-b border-line bg-surface">
-        <!-- For a group the whole avatar + name + counter block is one button that opens the group panel. -->
-        <button v-if="group && !user" type="button" title="Group info"
-          class="flex h-bar w-full items-center gap-2.5 px-3 text-left hover:bg-slate-100" @click="showMembers = true">
-          <GroupAvatar :group="group" size-class="h-8 w-8" />
-          <span class="truncate text-base font-semibold">{{ group.name }}</span>
+        <!-- The whole avatar + name + status block is one button that opens the group or person panel. -->
+        <button type="button" :title="user ? 'Contact info' : 'Group info'"
+          class="flex h-bar w-full items-center gap-2.5 px-3 text-left hover:bg-slate-100" @click="showInfo = true">
+          <UserAvatar v-if="user" :user="user" size-class="h-8 w-8" />
+          <GroupAvatar v-else-if="group" :group="group" size-class="h-8 w-8" />
+          <h2 class="truncate text-base font-semibold">{{ user?.full_name ?? group?.name }}</h2>
           <span class="shrink-0 text-xs" :class="isOnline ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-muted'">{{ subtitle }}</span>
         </button>
-        <div v-else class="flex h-bar items-center gap-2.5 px-3">
-          <UserAvatar v-if="user" :user="user" size-class="h-8 w-8" />
-          <h2 class="truncate text-base font-semibold">{{ user?.full_name }}</h2>
-          <span class="shrink-0 text-xs" :class="isOnline ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-muted'">{{ subtitle }}</span>
-        </div>
       </header>
 
       <div ref="scroller" data-thread class="min-h-0 flex-1 overflow-auto bg-surface-muted px-4 pb-3 pt-1"
@@ -305,10 +302,11 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
       </form>
     </div>
 
-    <!-- Group members, split into online and offline. -->
+    <!-- Who this chat is with: one person's profile, or the group's members split into online and offline. -->
     <Transition name="side-panel">
-      <GroupMembersPanel v-if="showMembers && group" :group="group" :me="me" :people="people" :online="online"
-        @close="showMembers = false" @photo="(url) => emit('groupPhoto', group!.id, url)" @rename="(name) => emit('groupRename', group!.id, name)" />
+      <UserInfoPanel v-if="showInfo && user" :user="user" :online="online.has(user.id)" @close="showInfo = false" />
+      <GroupMembersPanel v-else-if="showInfo && group" :group="group" :me="me" :people="people" :online="online"
+        @close="showInfo = false" @photo="(url) => emit('groupPhoto', group!.id, url)" @rename="(name) => emit('groupRename', group!.id, name)" />
     </Transition>
 
     <!-- Overlays the whole chat (header, messages, quick shouts, custom message). -->

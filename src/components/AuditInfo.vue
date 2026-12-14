@@ -50,7 +50,7 @@ const acked = computed(() => lines.value.filter((l) => l.status === "acked").len
 </script>
 
 <template>
-  <SidePanel
+  <SidePanel tall
     :title="`${acked} of ${lines.length} acknowledged`"
     :message="message" :sent-at="sentAt" @close="$emit('close')">
     <section class="py-2">
