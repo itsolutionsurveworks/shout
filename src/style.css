@@ -75,6 +75,17 @@
   font-size: var(--text-xs);
 }
 .dev-field:focus { outline: none; border-color: var(--color-emerald-400); }
+/* Name and value rows. */
+.dev-pairs {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+.dev-pairs dt { color: var(--color-ink-muted); }
+.dev-pairs dd { min-width: 0; text-align: right; }
+/* The other way round: long names with a short state. */
+.dev-pairs.dev-states { grid-template-columns: minmax(0, 1fr) auto; }
 
 html, body {
   font-family: var(--font-sans);

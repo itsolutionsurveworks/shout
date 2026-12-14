@@ -328,12 +328,14 @@ try {
 
   // the developer console
   await open({}, 920, 604);
+  world.users.find((u) => u.id === CARA).full_name = "Cara Lim Delos Santos Villanueva";
   await clickText("header button", "Manage");
   const writes = (table, method = "PATCH") => calls.filter((c) => c.method === method && c.path === `/rest/v1/${table}`).length;
   const opened = calls.length;
   await clickText("aside button", "Dev");
   check("opening the Dev panel asks the server for nothing", calls.length === opened);
   await shot("35-dev-releases");
+  check("long names are shown in full", await js(`[...document.querySelectorAll('.console tbody td:first-child')].every((td) => td.scrollWidth <= td.clientWidth)`));
   check("outdated builds are listed first", await js(`document.querySelector('.console tbody tr').textContent.includes("Cara Lim")`));
   await clickText(".console button", "Outdated 1");
   check("the Outdated filter narrows the table", await js(`document.querySelectorAll('.console tbody tr').length === 1`));
@@ -361,7 +363,49 @@ try {
   check("the panel reopens on the tool last used", (await js("document.querySelector('[role=tab][aria-selected=true]').textContent")) === "Test");
   await js("document.querySelector('#dev-tab-test').focus()");
   await key("ArrowRight");
-  check("arrow keys move between tools", (await js("document.activeElement.textContent")) === "Releases");
+  check("arrow keys move between tools", (await js("document.activeElement.textContent")) === "Connection");
+
+  // the log under the tools
+  const log = () => js("document.querySelector('[data-log]').innerText");
+  check("the log lists requests with their status", /PATCH\s+rest\/v1\/header_message[\s\S]*?204|PATCH\s+rest\/v1\/header_message[\s\S]*?200/.test(await log()));
+  check("without any query text", !/[?=]/.test(await log()));
+  await js(`console.warn("Sample warning", { message: "with a reason", secret: "row data" }, { secret: "row data" })`);
+  await sleep(300);
+  check("warnings are listed, without object contents", (await log()).includes("Sample warning with a reason") && !(await log()).includes("row data"));
+  await clickText("[role=tab]", "Test");
+  scenario.failSend = true;
+  await clickText(".console button", "Send test shout");
+  scenario.failSend = false;
+  await clickText('[aria-label="Activity log"] button', "errors");
+  check("a failed request shows under Errors", /POST\s+rest\/v1\/notifications[\s\S]*?400/.test(await log()) && !(await log()).includes("header_message"));
+  await shot("40-dev-log-errors");
+  await clickText('[aria-label="Activity log"] button', "all");
+  await clickText('[aria-label="Activity log"] button', "Hide");
+  check("the log can be put away", !(await js("!!document.querySelector('[data-log]')")));
+  await clickText('[aria-label="Activity log"] button', "Show");
+  await clickText('[aria-label="Activity log"] button', "Clear");
+  check("and cleared", (await log()).includes("Nothing to show"));
+
+  await clickText("[role=tab]", "Connection");
+  await shot("38-dev-connection");
+  const panel = () => js("document.querySelector('[role=tabpanel]').innerText");
+  check("Connection shows the live channels", (await panel()).includes("app-theme") && (await panel()).includes("joined") && (await panel()).includes("Ana Cruz"));
+  await clickText("[role=tab]", "Device");
+  await shot("39-dev-device");
+  check("Device shows the version and what is saved", (await panel()).includes(VERSION) && (await panel()).includes("admin:"));
+  await clickText(".console button", "Check for update");
+  check("update check explains itself in a browser", (await panel()).includes("only checked in the desktop app"));
+  await clickText(".console button", "Clear saved data");
+  check("clearing asks first", await js("!!document.querySelector('[role=dialog]')"));
+  await js("window.__old = 1");
+  await clickText("[role=dialog] button", "Clear and restart");
+  for (let i = 0; i < 100 && !(await js("!window.__old && !!document.querySelector('header')").catch(() => false)); i++) await sleep(100);
+  check("it restarts the app, still signed in", await js("!window.__old && !!localStorage.getItem('sb-mock-auth-token') && !!document.querySelector('header [title=\"Account menu\"]')"));
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await clickText("header button", "Manage");
+  await clickText("aside button", "Dev");
+  await clickText("[role=tab]", "Releases");
+  await shot("41-dev-large");
 
   // the frame: one slim bar, no footer, What's new in the account menu
   await open({}, 800, 604);

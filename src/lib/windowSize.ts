@@ -65,6 +65,11 @@ async function apply(view: ViewKey, barHeight: number) {
   }
 }
 
+/** Forgets the chosen sizes, so every screen opens at its normal size again. */
+export function forgetWindowSizes() {
+  for (const view of Object.keys(DEFAULT_CONTENT)) localStorage.removeItem(key(view as ViewKey));
+}
+
 /** Remembers the size the user chooses. Returns a function that stops watching. */
 export async function rememberWindowSize() {
   const win = getCurrentWindow();

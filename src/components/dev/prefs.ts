@@ -2,16 +2,17 @@
 // signing out does not reset it.
 import { reactive, watch } from "vue";
 
-export type Tool = "releases" | "broadcast" | "test";
+export type Tool = "releases" | "broadcast" | "test" | "connection" | "device";
+interface Prefs { tool: Tool; logOpen: boolean; logHeight: number }
 
 const KEY = "oas-dev";
-function stored() {
+function stored(): Partial<Prefs> {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as { tool?: Tool };
+    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
   } catch {
     return {};
   }
 }
 
-export const devPrefs = reactive<{ tool: Tool }>({ tool: "releases", ...stored() });
+export const devPrefs = reactive<Prefs>({ tool: "releases", logOpen: true, logHeight: 160, ...stored() });
 watch(devPrefs, (value) => localStorage.setItem(KEY, JSON.stringify(value)));

@@ -89,7 +89,7 @@ async function push() {
       <table class="w-full text-left">
         <thead class="sticky top-0 bg-surface text-2xs uppercase tracking-wide text-ink-muted">
           <tr>
-            <th v-for="c in columns" :key="c.key" scope="col" class="px-3 py-1.5 font-medium"
+            <th v-for="c in columns" :key="c.key" scope="col" class="whitespace-nowrap px-3 py-1.5 font-medium"
               :aria-sort="sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined">
               <button type="button" class="flex items-center gap-1 uppercase tracking-wide hover:text-ink" @click="sortBy(c.key)">
                 {{ c.label }}
@@ -100,7 +100,7 @@ async function push() {
         </thead>
         <tbody>
           <tr v-for="u in rows" :key="u.id" class="border-b border-line-soft hover:bg-surface">
-            <td class="max-w-0 truncate px-3 py-1.5" :title="`${u.full_name} · ${u.department}`">{{ u.full_name }}</td>
+            <td class="w-full max-w-0 truncate px-3 py-1.5" :title="`${u.full_name} · ${u.department}`">{{ u.full_name }}</td>
             <td class="whitespace-nowrap px-3 py-1.5 font-mono" :class="u.app_version === CURRENT ? 'text-emerald-400' : 'text-amber-400'">
               {{ u.app_version ?? "never" }}
             </td>

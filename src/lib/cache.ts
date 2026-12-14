@@ -51,6 +51,21 @@ export function readCache<T>(name: string, fallback: T): T {
   return read<T>(PREFIX + name, fallback);
 }
 
+// What is saved, for the developer panel: one entry per item, with when it was last fetched.
+export function cacheEntries(): { name: string; bytes: number; fetchedAt: number | null }[] {
+  return Object.keys(localStorage)
+    .filter((k) => k.startsWith(PREFIX) && !k.startsWith(FETCHED_PREFIX))
+    .map((k) => {
+      const name = k.slice(PREFIX.length);
+      return {
+        name,
+        bytes: new Blob([localStorage.getItem(k) ?? ""]).size,
+        fetchedAt: Number(localStorage.getItem(FETCHED_PREFIX + name)) || null,
+      };
+    })
+    .sort((a, b) => b.bytes - a.bytes);
+}
+
 // Drop everything this app has cached. Called on sign-out so the next person on this machine
 // never sees the previous account's data, and pending saves can't write it back.
 export function clearCache() {
