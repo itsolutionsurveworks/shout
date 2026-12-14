@@ -31,11 +31,11 @@ useEscape(() => open.value, () => { open.value = false; });
     </div>
     <div v-else-if="size" class="overflow-hidden rounded-md bg-slate-200/70" :class="[loaded ? '' : 'animate-pulse', imgClass?.includes('mx-auto') ? 'mx-auto' : '']"
       :style="boxStyle">
-      <img :src="gif" alt="Image" referrerpolicy="no-referrer"
+      <img :src="gif" alt="Image" loading="lazy" referrerpolicy="no-referrer"
         class="h-full w-full object-contain transition-opacity duration-300" :class="[loaded ? 'opacity-100' : 'opacity-0', zoomable ? 'cursor-zoom-in' : '']"
         @load="loaded = true" @error="onImgError" @click="zoomable && (open = true)" />
     </div>
-    <img v-else :src="gif" alt="Image" referrerpolicy="no-referrer" :style="capStyle"
+    <img v-else :src="gif" alt="Image" loading="lazy" referrerpolicy="no-referrer" :style="capStyle"
       class="rounded-md object-contain" :class="[imgClass ?? 'max-h-56 max-w-full', zoomable ? 'cursor-zoom-in' : '']"
       @click="zoomable && (open = true)" />
     <!-- Teleported to the body and fixed, so it covers the whole app including the header. -->

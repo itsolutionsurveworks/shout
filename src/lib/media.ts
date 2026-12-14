@@ -14,6 +14,9 @@ export function photoBox(w: number, h: number, maxH = 224): Record<string, strin
   return { aspectRatio: `${w} / ${h}`, width: `${Math.round(Math.min(w, (maxH * w) / h))}px`, maxWidth: "100%", minWidth: "96px" };
 }
 
+// One-line preview of a message. Photos carry their size in the link, GIFs do not.
+export const previewText = (text: string) => (!gifUrl(text) ? text : imageSize(text) ? "Photo" : "GIF");
+
 export function gifUrl(text: string): string | null {
   const t = text.trim();
   if (!GIF_RE.test(t)) return null;

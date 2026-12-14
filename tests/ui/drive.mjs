@@ -52,6 +52,10 @@ function makeWorld(o) {
       note(2, BEN, ME, "Second: call Ext. 102", 1, { status: "sent", acknowledged_at: null, delivered_at: null }),
     ] : notes,
   };
+  if (o.manyNotes) {
+    for (let i = 1; i <= 260; i++) world.notes.push(note(1000 + i, i % 2 ? ME : ANA, i % 2 ? ANA : ME, `Older message ${i}`, 700 + i * 10));
+    world.notes.push(note(92, BEN, ME, "The form is ready", 30));
+  }
   if (o.unanswered) world.notes.push(note(91, BEN, ME, "Please sign the form at the counter", 5, { status: "delivered", acknowledged_at: null }));
   world.users.find((u) => u.id === BEN).avatar_url = "https://mock.local/gone.png"; // a photo that no longer exists
   return world;
@@ -68,6 +72,7 @@ function api(method, url, headers, body) {
     if (op === "in") return val.slice(1, -1).split(",").map((s) => s.replace(/"/g, "")).includes(String(r[k]));
     if (op === "is") return r[k] === null;
     if (op === "lt") return Date.parse(r[k]) < Date.parse(val);
+    if (op === "lte") return Date.parse(r[k]) <= Date.parse(val);
     return true;
   }));
   const reply = (data, status = 200) => ({ status, data: single && Array.isArray(data) ? data[0] ?? null : data });
@@ -96,9 +101,13 @@ function api(method, url, headers, body) {
       return reply(null, 204);
     }
     let rows = eq(world.notes);
+    // the audit search: only the message part of its or() filter is imitated
+    const term = /message\.ilike\."\*(.*?)\*"/.exec(q.get("or") || "")?.[1];
+    if (term) rows = rows.filter((r) => r.message.toLowerCase().includes(term.toLowerCase()));
     rows = rows.slice().sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     if ((q.get("order") || "").includes("desc")) rows.reverse();
-    return reply(rows.slice(0, Number(q.get("limit") || 1000)).map((n) => ((q.get("select") || "").includes("sender:") ? named(n) : n)));
+    const from = Number(q.get("offset") || 0);
+    return reply(rows.slice(from, from + Number(q.get("limit") || 1000)).map((n) => ((q.get("select") || "").includes("sender:") ? named(n) : n)));
   }
   return reply({ message: "unknown " + p }, 404);
 }
@@ -698,6 +707,46 @@ try {
   await clickText("button", "Reply");
   await fitShot("11-popup-reply");
 
+  // the audit log as conversations
+  await open({ manyNotes: true }, 920, 604);
+  await clickText("header button", "Manage");
+  await clickText("aside button", "Audit log");
+  await sleep(900);
+  const reads = () => calls.filter((c) => c.method === "GET" && c.path === "/rest/v1/notifications").length;
+  const list = () => js("[...document.querySelectorAll('[data-conversations] button')].map((b) => b.title.replace(/\\s+/g, ' '))");
+  const bubbles = () => js("document.querySelectorAll('[data-audit-thread] .group').length");
+  const thread = () => js("document.querySelector('[data-audit-thread]').innerText");
+  const titles = await list();
+  check(`chats is the default view, one row per conversation (${titles.join(" | ")})`,
+    titles.length === 3 && titles.includes("Ana Cruz ↔ Riza Santos") && titles.includes("Ben Reyes ↔ Riza Santos") && titles.includes("Front Desk"));
+  await shot("44-audit-chats-group");
+  const readsAtOpen = reads();
+  await clickText("[data-conversations] button", "Ana Cruz");
+  check("a pair shows one person on each side", await js(`(() => { const all = [...document.querySelectorAll('[data-audit-thread] .group')]; return all.some((b) => b.className.includes("items-end")) && all.some((b) => b.className.includes("items-start")); })()`));
+  check("with how long until seen", (await thread()).includes("seen in 1.0m"));
+  check("opening and switching conversations asks the server for nothing", reads() === readsAtOpen);
+  await shot("45-audit-chats-pair");
+  const before2 = await bubbles();
+  await clickText("[data-audit-thread] button", "Load older for this conversation");
+  await sleep(500);
+  check(`Load older costs one request and adds that conversation's messages (${before2} to ${await bubbles()})`, reads() === readsAtOpen + 1 && (await bubbles()) > before2 && !(await thread()).includes("The form is ready"));
+  await clickText("[data-conversations] button", "Front Desk");
+  await clickText("[data-audit-thread] button", "seen 1 of 1");
+  check("a group shout says who has seen it", await js(`[...document.querySelectorAll('h3')].some((h) => h.textContent.includes("acknowledged"))`));
+  await key("Escape");
+  await type('input[placeholder^="Search messages"]', "form is ready");
+  await clickText('button[type="submit"]', "Search");
+  await sleep(700);
+  check("search keeps only matching conversations and marks the message", (await list()).length === 1 && await js("!!document.querySelector('[data-audit-thread] .ring-amber-500')"));
+  await shot("46-audit-chats-search");
+  await clickText('[aria-label="View"] button', "table");
+  check("the table is still there", await js("!!document.querySelector('table') && !document.querySelector('[data-conversations]')"));
+  await restart();
+  await clickText("header button", "Manage");
+  await clickText("aside button", "Audit log");
+  await sleep(600);
+  check("and the chosen view is remembered", await js("!!document.querySelector('table')"));
+
   // light and dark
   await windowsMode("dark");
   await open({}, 800, 604);
@@ -744,6 +793,7 @@ try {
     await clickText("header button", "Manage"); await look("users");
     await clickText("aside button", "Groups"); await look("groups");
     await clickText("aside button", "Audit log"); await sleep(600); await look("audit");
+    await clickText('[aria-label="View"] button', "table"); await look("audit-table");
     await clickText("aside button", "Dev");
     for (const tool of ["Releases", "Broadcast", "Test", "Connection", "Device"]) {
       await clickText("[role=tab]", tool); await look("dev-" + tool.toLowerCase());

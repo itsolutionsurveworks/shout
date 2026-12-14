@@ -3,6 +3,8 @@ import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watc
 import { ChevronDown, ChevronLeft, ChevronRight, Code, PanelLeftClose, PanelLeftOpen, Plus, ScrollText, UserRound, UsersRound } from "lucide-vue-next";
 import { supabase, type HeaderMessage, type Profile, type Role } from "../lib/supabase";
 import DevPanel from "../components/dev/DevPanel.vue";
+import AuditChats from "../components/audit/AuditChats.vue";
+import { LOG_COLUMNS } from "../components/audit/conversations";
 import type { ThemeKey } from "../lib/themes";
 import { onlineIds } from "../lib/presence";
 import { onRefresh } from "../lib/refresh";
@@ -120,7 +122,7 @@ async function loadLogs() {
   for (let from = 0; ; from += ROW_PAGE) {
     let req = supabase
       .from("notifications")
-      .select("id, batch_id, group_id, sender_id, recipient_id, message, status, created_at, acknowledged_at, sender:sender_id(full_name), recipient:recipient_id(full_name)")
+      .select(LOG_COLUMNS)
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, from + ROW_PAGE - 1);
@@ -311,6 +313,12 @@ function latencyOf(rs: any[]): string {
 // True when the default view is full, i.e. older entries probably exist beyond the limit.
 const canLoadMore = computed(() => !searchLogs.value && new Set(shownLogs.value.map(batchKey)).size > logLimit.value);
 const loadingMore = ref(false);
+// The server has entries older than the ones loaded.
+const hasOlder = computed(() => new Set(logs.value.map(batchKey)).size > logLimit.value);
+// Conversations (default) or the table. Kept on this computer.
+const VIEW_KEY = "oas-audit-view";
+const auditView = ref<"chats" | "table">(localStorage.getItem(VIEW_KEY) === "table" ? "table" : "chats");
+watch(auditView, (value) => localStorage.setItem(VIEW_KEY, value));
 async function loadMoreLogs() {
   loadingMore.value = true;
   logLimit.value += LOG_STEP;
@@ -665,8 +673,16 @@ onUnmounted(() => {
             <span class="ml-auto shrink-0 pr-1 text-2xs tabular-nums text-ink-muted">
               {{ searchedTerm ? count(auditRows.length, "match", "matches") : `Newest ${auditRows.length}` }}
             </span>
+            <div role="group" aria-label="View" class="flex shrink-0 gap-1 rounded-lg bg-slate-100 p-0.5">
+              <button v-for="v in (['chats', 'table'] as const)" :key="v" type="button" :aria-pressed="auditView === v"
+                class="rounded-md px-2.5 py-1 text-2xs font-medium capitalize"
+                :class="auditView === v ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'"
+                @click="auditView = v; auditInfoKey = null">{{ v }}</button>
+            </div>
           </form>
-          <ScrollHint :card="false">
+          <AuditChats v-if="auditView === 'chats'" :rows="logs" :matches="searchLogs" :users="users" :groups="groups"
+            :has-older="hasOlder" :can-load-more="canLoadMore" :loading-more="loadingMore" :searching="searching" @load-more="loadMoreLogs" />
+          <ScrollHint v-if="auditView === 'table'" :card="false">
             <table class="w-full table-fixed text-xs">
               <thead class="sticky top-0 z-10 bg-surface">
                 <tr class="border-b border-line text-left text-2xs uppercase tracking-wide text-ink-muted">
@@ -720,7 +736,7 @@ onUnmounted(() => {
             </Transition>
           </Teleport>
           <!-- Always there while there are entries, so "Load more" doesn't have to be hunted for. -->
-          <div v-if="auditRows.length" class="flex shrink-0 items-center gap-2 border-t border-line px-3 py-1.5 text-xs text-ink-muted">
+          <div v-if="auditView === 'table' && auditRows.length" class="flex shrink-0 items-center gap-2 border-t border-line px-3 py-1.5 text-xs text-ink-muted">
             <span class="tabular-nums">{{ page * PAGE_SIZE + 1 }}–{{ Math.min((page + 1) * PAGE_SIZE, auditRows.length) }} of {{ auditRows.length }}</span>
             <div class="mx-auto flex items-center gap-1">
               <button :disabled="page === 0" title="Previous page" aria-label="Previous page" @click="page--"

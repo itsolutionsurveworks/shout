@@ -7,7 +7,7 @@ import type { Profile } from "../lib/supabase";
 import { chatTime, type ChatGroup, type ChatMessage, type ChatTarget } from "../lib/thread";
 import UserAvatar from "./UserAvatar.vue";
 import ReceiptIcon from "./ReceiptIcon.vue";
-import { gifUrl, imageSize } from "../lib/media";
+import { previewText as preview } from "../lib/media";
 
 const props = defineProps<{
   people: Profile[];
@@ -46,9 +46,6 @@ const rows = computed<Row[]>(() => {
       (b.last ? Date.parse(b.last.created_at) : 0) - (a.last ? Date.parse(a.last.created_at) : 0) ||
       Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
 });
-
-// One-line preview of the newest message. Photos carry their size in the link, GIFs do not.
-const preview = (text: string) => (!gifUrl(text) ? text : imageSize(text) ? "Photo" : "GIF");
 
 // Up and Down move between chats once one of them has focus.
 function moveFocus(e: KeyboardEvent, step: number) {
