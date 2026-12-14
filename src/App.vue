@@ -21,7 +21,7 @@ import UserAvatar from "./components/UserAvatar.vue";
 import WhatsNew from "./components/WhatsNew.vue";
 import VersionLine from "./components/VersionLine.vue";
 import AppButton from "./components/ui/AppButton.vue";
-import { ChevronDown, LogOut, RotateCw, Settings, Sparkles, UserRoundPen, Users } from "lucide-vue-next";
+import { ChevronDown, LogOut, RotateCw, ShieldCheck, Sparkles, UserRoundPen, Users } from "lucide-vue-next";
 
 // The "alert" window is a small frameless popup that shows only the shout modal.
 // It runs this same app, so it renders just NotificationModal instead of the dashboard.
@@ -338,15 +338,16 @@ async function logout() {
       <p v-if="me.role === 'receiver'" class="hdr-fg-text flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-700">
         <span class="h-2 w-2 rounded-full bg-emerald-300 ring-1 ring-emerald-700" />{{ onlineIds.size }} online
       </p>
-      <nav v-else class="flex shrink-0 items-center gap-1">
-        <button type="button" :aria-current="tab === 'people' ? 'page' : undefined"
-          class="flex h-control items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors"
-          :class="tab === 'people' ? 'bg-white text-slate-900' : 'hdr-fg text-slate-600 hover:bg-slate-300/60'"
-          @click="tab = 'people'"><Users class="h-3.5 w-3.5" />People</button>
-        <button v-if="isAdminRole(me.role)" type="button" :aria-current="tab === 'admin' ? 'page' : undefined"
-          class="flex h-control items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors"
-          :class="tab === 'admin' ? 'bg-white text-slate-900' : 'hdr-fg text-slate-600 hover:bg-slate-300/60'"
-          @click="tab = 'admin'"><Settings class="h-3.5 w-3.5" />Manage</button>
+      <!-- Browser-style tabs: the open one runs into the white panel below. They span the same width as the
+           Manage side menu, so the Manage tab's right edge lines up with it. -->
+      <nav v-else class="flex shrink-0 items-end gap-1 self-end"
+        :class="isAdminRole(me.role) ? 'w-[22%] min-w-[190px] max-w-[250px]' : 'w-[9%] min-w-[120px] max-w-[145px]'">
+        <button type="button" class="app-tab" :aria-current="tab === 'people' ? 'page' : undefined"
+          :class="tab === 'people' ? 'app-tab-open' : 'app-tab-idle hdr-fg'" @click="tab = 'people'">
+          <Users class="h-3.5 w-3.5 shrink-0" />People</button>
+        <button v-if="isAdminRole(me.role)" type="button" class="app-tab" :aria-current="tab === 'admin' ? 'page' : undefined"
+          :class="tab === 'admin' ? 'app-tab-open' : 'app-tab-idle hdr-fg'" @click="tab = 'admin'">
+          <ShieldCheck class="h-3.5 w-3.5 shrink-0" />Manage</button>
       </nav>
       <p role="status" class="min-w-0 flex-1 truncate text-right text-xs">
         <span v-if="notice && me.role !== 'receiver'" :title="notice.text"

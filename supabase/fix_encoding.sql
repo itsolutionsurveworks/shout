@@ -2,6 +2,7 @@
 -- (for example an N with a tilde showing as two odd characters). Run once in the Supabase SQL editor.
 -- Only garbled text changes: plain text and correctly written accents are left alone, so running it
 -- again does nothing. The result lists how many values were repaired in each column.
+-- It all happens in one step: if anything fails, nothing is changed.
 
 create or replace function pg_temp.ungarble(input text) returns text language plpgsql as $$
 declare
@@ -30,18 +31,17 @@ begin
   end loop;
 end $$;
 
-create temp table if not exists oas_repaired (column_name text, values_repaired bigint);
-
-do $$
+create or replace function pg_temp.repair() returns table (column_name text, values_repaired bigint)
+language plpgsql as $$
 declare
   c record;
   n bigint;
 begin
-  -- skip the guard triggers, which would reject edits to other people's rows
-  perform set_config('session_replication_role', 'replica', true);
+  -- this guard forbids changing a shout's text; it is switched back on below
+  alter table public.notifications disable trigger notifications_guard;
 
   for c in
-    select col.table_schema as s, col.table_name as t, col.column_name as col, col.data_type as type
+    select col.table_schema::text as s, col.table_name::text as t, col.column_name::text as col, col.data_type::text as type
     from information_schema.columns col
     join information_schema.tables tab using (table_schema, table_name)
     where tab.table_type = 'BASE TABLE' and col.is_generated = 'NEVER'
@@ -49,12 +49,23 @@ begin
         or (col.table_schema = 'auth' and col.table_name = 'users' and col.column_name = 'raw_user_meta_data')
         or (col.table_schema = 'auth' and col.table_name = 'identities' and col.column_name = 'identity_data'))
   loop
-    execute format(
-      'update %I.%I set %I = pg_temp.ungarble(%I::text)::%s where %I::text is distinct from pg_temp.ungarble(%I::text)',
-      c.s, c.t, c.col, c.col, case when c.type = 'jsonb' then 'jsonb' else 'text' end, c.col, c.col);
-    get diagnostics n = row_count;
-    if n > 0 then insert into oas_repaired values (c.s || '.' || c.t || '.' || c.col, n); end if;
+    begin
+      execute format(
+        'update %I.%I set %I = pg_temp.ungarble(%I::text)::%s where %I::text is distinct from pg_temp.ungarble(%I::text)',
+        c.s, c.t, c.col, c.col, case when c.type = 'jsonb' then 'jsonb' else 'text' end, c.col, c.col);
+      get diagnostics n = row_count;
+    exception when insufficient_privilege then
+      if c.s <> 'auth' then raise; end if;
+      n := 0; -- the login records are Supabase's own; the app does not show names from them
+    end;
+    if n > 0 then
+      column_name := c.s || '.' || c.t || '.' || c.col;
+      values_repaired := n;
+      return next;
+    end if;
   end loop;
+
+  alter table public.notifications enable trigger notifications_guard;
 end $$;
 
-select * from oas_repaired order by column_name;
+select * from pg_temp.repair();
