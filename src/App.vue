@@ -22,7 +22,7 @@ import WhatsNew from "./components/WhatsNew.vue";
 import VersionLine from "./components/VersionLine.vue";
 import HeaderNotice from "./components/HeaderNotice.vue";
 import AppButton from "./components/ui/AppButton.vue";
-import { Check, ChevronDown, LogOut, RotateCw, LayoutDashboard, Sparkles, UserRoundPen, Users, Monitor, Moon, Sun } from "lucide-vue-next";
+import { Check, ChevronDown, LogOut, RotateCw, Settings, Sparkles, UserRoundPen, Users, Monitor, Moon, Sun } from "lucide-vue-next";
 import { appearance, setAppearance } from "./lib/appearance";
 
 // The "alert" window is a small frameless popup that shows only the shout modal.
@@ -364,7 +364,7 @@ async function logout() {
           <span><Users class="h-3.5 w-3.5 shrink-0" />People</span></button>
         <button v-if="isAdminRole(me.role)" type="button" class="app-tab" :aria-current="tab === 'admin' ? 'page' : undefined"
           @click="tab = 'admin'">
-          <span><LayoutDashboard class="h-3.5 w-3.5 shrink-0" />Manage</span></button>
+          <span><Settings class="h-3.5 w-3.5 shrink-0" />Manage</span></button>
       </nav>
       <HeaderNotice v-if="me.role !== 'receiver'" :notice="notice" />
       <div v-else class="flex-1" />
