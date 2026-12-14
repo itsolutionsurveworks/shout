@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { CHANGELOG, SIGNATURE, hasUnseenRelease, markReleaseSeen } from "../lib/changelog";
+import AppDialog from "./ui/AppDialog.vue";
+import AppButton from "./ui/AppButton.vue";
 
 // Version and build time are injected by Vite at build time (see vite.config.ts).
 const version = __APP_VERSION__;
+// autoOpen: show "What's new" once after an update. Only signed-in windows pass it, so the
+// small sign-in window never opens the dialog. plain: version and date only, no changelog link.
+const props = withDefaults(defineProps<{ autoOpen?: boolean; plain?: boolean }>(), { autoOpen: false, plain: false });
 const built = new Date(__BUILD_TIME__).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 const open = ref(false);
@@ -20,7 +25,7 @@ function close() {
 
 // Opens by itself once after each update; the version link reopens it any time.
 onMounted(() => {
-  if (hasUnseenRelease(version)) open.value = true;
+  if (props.autoOpen && !props.plain && hasUnseenRelease(version)) open.value = true;
 });
 </script>
 
@@ -28,31 +33,31 @@ onMounted(() => {
   <!-- Single root element: the parent's class (e.g. absolute positioning) only applies when there is one root -->
   <div>
     <p class="text-center text-2xs text-slate-400">
-      <button type="button" class="hover:text-slate-600 hover:underline" title="What's new" @click="open = true">v{{ version }}</button>
-      · Last updated {{ built }}
+      <span v-if="plain">v{{ version }} · Last updated {{ built }}</span>
+      <template v-else>
+        <button type="button" class="hover:text-slate-600 hover:underline" title="What's new" @click="open = true">v{{ version }}</button>
+        · Last updated {{ built }}
+      </template>
     </p>
 
-  <Teleport to="body">
-    <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="close">
-      <div class="flex max-h-[85vh] w-[380px] flex-col rounded-2xl bg-white p-6 text-slate-800 shadow-xl">
-        <h2 class="mb-4 text-lg font-semibold">What's new</h2>
-        <div class="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1">
-          <section v-for="r in CHANGELOG" :key="r.version">
-            <h3 class="text-sm font-semibold">v{{ r.version }} <span class="font-normal text-slate-400">· {{ r.date }}</span></h3>
-            <template v-for="s in sections" :key="s.key">
-              <div v-if="r[s.key]?.length" class="mt-2">
-                <p class="text-xs font-medium uppercase tracking-wide text-slate-400">{{ s.label }}</p>
-                <ul class="ml-4 list-disc text-sm text-slate-600">
-                  <li v-for="item in r[s.key]" :key="item">{{ item }}</li>
-                </ul>
-              </div>
-            </template>
-          </section>
-        </div>
-        <p class="mt-5 text-sm italic text-slate-500">{{ SIGNATURE }}</p>
-        <button type="button" class="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:opacity-90" @click="close">Got it</button>
-      </div>
+  <AppDialog v-if="!plain" :open="open" title="What's new" @close="close">
+    <div class="space-y-5 pr-1">
+      <section v-for="r in CHANGELOG" :key="r.version">
+        <h3 class="text-sm font-semibold">v{{ r.version }} <span class="font-normal text-slate-400">· {{ r.date }}</span></h3>
+        <template v-for="s in sections" :key="s.key">
+          <div v-if="r[s.key]?.length" class="mt-2">
+            <p class="text-xs font-medium uppercase tracking-wide text-slate-400">{{ s.label }}</p>
+            <ul class="ml-4 list-disc text-sm text-slate-600">
+              <li v-for="item in r[s.key]" :key="item">{{ item }}</li>
+            </ul>
+          </div>
+        </template>
+      </section>
+      <p class="text-sm italic text-slate-500">{{ SIGNATURE }}</p>
     </div>
-  </Teleport>
+    <template #footer>
+      <AppButton data-autofocus @click="close">Got it</AppButton>
+    </template>
+  </AppDialog>
   </div>
 </template>

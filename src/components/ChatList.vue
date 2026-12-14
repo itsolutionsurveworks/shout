@@ -6,7 +6,7 @@ import type { Profile } from "../lib/supabase";
 import { chatTime, type ChatGroup, type ChatMessage, type ChatTarget } from "../lib/thread";
 import UserAvatar from "./UserAvatar.vue";
 import ReceiptIcon from "./ReceiptIcon.vue";
-import { gifUrl } from "../lib/media";
+import { gifUrl, imageSize } from "../lib/media";
 
 const props = defineProps<{
   people: Profile[];
@@ -46,6 +46,16 @@ const rows = computed<Row[]>(() => {
       Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
 });
 
+// One-line preview of the newest message. Photos carry their size in the link, GIFs do not.
+const preview = (text: string) => (!gifUrl(text) ? text : imageSize(text) ? "Photo" : "GIF");
+
+// Up and Down move between chats once one of them has focus.
+function moveFocus(e: KeyboardEvent, step: number) {
+  const row = e.target as HTMLElement;
+  const next = step > 0 ? row.nextElementSibling : row.previousElementSibling;
+  if (next instanceof HTMLButtonElement) next.focus();
+}
+
 const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.selected.id === r.target.id;
 </script>
 
@@ -68,7 +78,8 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
     <div class="min-h-0 flex-1 overflow-auto">
       <button v-for="r in rows" :key="r.target.kind + r.target.id"
         class="flex w-full items-center gap-2 border-b border-slate-100 px-2.5 py-2 text-left hover:bg-slate-50"
-        :class="isSel(r) ? 'bg-slate-100 hover:bg-slate-100' : ''" @click="emit('select', r.target)">
+        :class="isSel(r) ? 'bg-slate-100 hover:bg-slate-100' : ''" :aria-current="isSel(r) || undefined"
+        @click="emit('select', r.target)" @keydown.down.prevent="moveFocus($event, 1)" @keydown.up.prevent="moveFocus($event, -1)">
         <UserAvatar v-if="r.user" :user="r.user" size-class="h-8 w-8">
           <span class="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white"
             :class="r.online ? 'bg-emerald-500' : 'bg-slate-300'" />
@@ -81,8 +92,9 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
           </span>
           <span class="flex items-center gap-1 text-2xs text-slate-500">
             <template v-if="r.last">
-              <ReceiptIcon :receipt="r.last.receipt" />
-              <span class="truncate">{{ gifUrl(r.last.message) ? "GIF" : r.last.message }}</span>
+              <!-- Ticks describe shouts I sent; a shout I received has none. -->
+              <ReceiptIcon v-if="r.last.mine" :receipt="r.last.receipt" />
+              <span class="truncate">{{ preview(r.last.message) }}</span>
             </template>
             <span v-else class="truncate">{{ r.sub }}</span>
           </span>

@@ -3,6 +3,9 @@ import { computed, onMounted, ref, watch } from "vue";
 import { Bell, Check, CircleAlert, Eye, MessageSquareText, Palette, Send, Users } from "lucide-vue-next";
 import { supabase, type HeaderMessage, type Profile } from "../lib/supabase";
 import { THEMES, THEME_KEYS, isThemeKey, type ThemeKey } from "../lib/themes";
+import { SHOUT_MAX } from "../lib/limits";
+import AppButton from "./ui/AppButton.vue";
+import AppCard from "./ui/AppCard.vue";
 import { budgetBlocked, GET_BUDGET_PER_HOUR, netStats, resetNetStats } from "../lib/netstats";
 
 // ---- Request meter (this device, since the app started) -----------------
@@ -166,36 +169,29 @@ async function save() {
     <div class="grid gap-4 md:grid-cols-2">
       <!-- Left column: releases and version status -->
       <div class="flex min-w-0 flex-col gap-4">
-        <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <header class="flex items-center gap-3 px-5 py-4">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center text-emerald-700">
-              <Send class="h-4 w-4" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <h2 class="text-sm font-semibold text-slate-900">Push update</h2>
-              <p class="text-xs text-slate-500">Open apps check for the latest release right away. Publish it first.</p>
-            </div>
-            <button :disabled="pushing" @click="pushUpdate"
-              class="shrink-0 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">
+        <AppCard title="Push update" :bordered="false">
+          <template #icon><Send class="h-4 w-4" /></template>
+          <template #description>
+            <p class="text-xs text-slate-500">Open apps check for the latest release right away. Publish it first.</p>
+          </template>
+          <template #actions>
+            <AppButton :disabled="pushing" @click="pushUpdate" class="shrink-0">
               {{ pushing ? "Pushing…" : "Push" }}
-            </button>
-          </header>
+            </AppButton>
+          </template>
+
           <p v-if="pushError || pushed" class="flex items-center gap-1.5 border-t border-slate-100 px-5 py-2.5 text-xs">
             <span v-if="pushError" class="flex items-center gap-1.5 text-red-600"><CircleAlert class="h-3.5 w-3.5 shrink-0" /> {{ pushError }}</span>
             <span v-else class="flex items-center gap-1.5 text-emerald-700"><Check class="h-3.5 w-3.5 shrink-0" /> Pushed to online users</span>
           </p>
-        </section>
+        </AppCard>
 
-        <section class="flex min-h-0 flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
-          <header class="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center text-emerald-700">
-              <Users class="h-4 w-4" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <h2 class="text-sm font-semibold text-slate-900">App versions</h2>
-              <p class="text-xs text-slate-500">Current build {{ CURRENT_VERSION }}. Click a count to filter.</p>
-            </div>
-          </header>
+        <AppCard title="App versions" class="flex min-h-0 flex-col">
+          <template #icon><Users class="h-4 w-4" /></template>
+          <template #description>
+            <p class="text-xs text-slate-500">Current build {{ CURRENT_VERSION }}. Click a count to filter.</p>
+          </template>
+
 
           <!-- Counts double as filters -->
           <div class="grid grid-cols-2 gap-3 px-5 py-4">
@@ -227,21 +223,17 @@ async function save() {
             </li>
           </ul>
           <p v-else class="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">No accounts here.</p>
-        </section>
+        </AppCard>
       </div>
 
       <!-- Right column: shout test, appearance and header message -->
       <div class="flex min-w-0 flex-col gap-4">
-        <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <header class="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center text-emerald-700">
-              <Bell class="h-4 w-4" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <h2 class="text-sm font-semibold text-slate-900">Shout test</h2>
-              <p class="text-xs text-slate-500">Sends a real shout so the incoming popup opens. Defaults to you.</p>
-            </div>
-          </header>
+        <AppCard title="Shout test">
+          <template #icon><Bell class="h-4 w-4" /></template>
+          <template #description>
+            <p class="text-xs text-slate-500">Sends a real shout so the incoming popup opens. Defaults to you.</p>
+          </template>
+
           <div class="space-y-3 px-5 py-4">
             <div>
               <label for="test-recipient" class="mb-1.5 block text-2xs font-medium uppercase tracking-wide text-slate-500">Recipient</label>
@@ -252,7 +244,7 @@ async function save() {
             </div>
             <div>
               <label for="test-text" class="mb-1.5 block text-2xs font-medium uppercase tracking-wide text-slate-500">Message</label>
-              <input id="test-text" v-model="testText" :maxlength="MESSAGE_MAX" placeholder="Type a message…"
+              <input id="test-text" v-model="testText" :maxlength="SHOUT_MAX" placeholder="Type a message…"
                 class="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
             </div>
           </div>
@@ -261,23 +253,18 @@ async function save() {
               <span v-if="testError" class="flex items-center gap-1.5 text-red-600"><CircleAlert class="h-3.5 w-3.5 shrink-0" /> {{ testError }}</span>
               <span v-else-if="testSent" class="flex items-center gap-1.5 text-emerald-700"><Check class="h-3.5 w-3.5 shrink-0" /> Shout sent</span>
             </p>
-            <button :disabled="testing || !myId" @click="sendTestShout"
-              class="shrink-0 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">
+            <AppButton :disabled="testing || !myId" @click="sendTestShout" class="shrink-0">
               {{ testing ? "Sending…" : "Send test shout" }}
-            </button>
+            </AppButton>
           </div>
-        </section>
+        </AppCard>
 
-        <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <header class="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center text-emerald-700">
-              <Palette class="h-4 w-4" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <h2 class="text-sm font-semibold text-slate-900">App theme</h2>
-              <p class="text-xs text-slate-500">Applies to every signed-in user, right away.</p>
-            </div>
-          </header>
+        <AppCard title="App theme">
+          <template #icon><Palette class="h-4 w-4" /></template>
+          <template #description>
+            <p class="text-xs text-slate-500">Applies to every signed-in user, right away.</p>
+          </template>
+
           <div class="space-y-3 px-5 py-4">
             <!-- Mini preview of the header and background for the picked theme -->
             <div class="overflow-hidden rounded-lg border border-slate-200" :style="{ background: THEMES[themeDraft].background }">
@@ -293,28 +280,23 @@ async function save() {
                 class="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
                 <option v-for="k in THEME_KEYS" :key="k" :value="k">{{ THEMES[k].badge ? THEMES[k].badge + ' ' : '' }}{{ THEMES[k].label }}</option>
               </select>
-              <button :disabled="themeSaving || themeDraft === themeKey" @click="saveTheme"
-                class="shrink-0 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">
+              <AppButton :disabled="themeSaving || themeDraft === themeKey" @click="saveTheme" class="shrink-0">
                 {{ themeSaving ? "Saving…" : "Apply" }}
-              </button>
+              </AppButton>
             </div>
           </div>
           <p v-if="themeError || themeSaved" class="flex items-center gap-1.5 border-t border-slate-100 px-5 py-2.5 text-xs">
             <span v-if="themeError" class="flex items-center gap-1.5 text-red-600"><CircleAlert class="h-3.5 w-3.5 shrink-0" /> {{ themeError }}</span>
             <span v-else class="flex items-center gap-1.5 text-emerald-700"><Check class="h-3.5 w-3.5 shrink-0" /> Theme applied</span>
           </p>
-        </section>
+        </AppCard>
 
-        <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <header class="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center text-emerald-700">
-              <MessageSquareText class="h-4 w-4" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <h2 class="text-sm font-semibold text-slate-900">Header message</h2>
-              <p class="text-xs text-slate-500">Shown left of the refresh button for every user.</p>
-            </div>
-          </header>
+        <AppCard title="Header message">
+          <template #icon><MessageSquareText class="h-4 w-4" /></template>
+          <template #description>
+            <p class="text-xs text-slate-500">Shown left of the refresh button for every user.</p>
+          </template>
+
 
           <div class="space-y-4 px-5 py-4">
             <div>
@@ -362,22 +344,21 @@ async function save() {
               <span v-if="error" class="flex items-center gap-1.5 text-red-600"><CircleAlert class="h-3.5 w-3.5 shrink-0" /> {{ error }}</span>
               <span v-else-if="saved" class="flex items-center gap-1.5 text-emerald-700"><Check class="h-3.5 w-3.5 shrink-0" /> Saved</span>
             </p>
-            <button :disabled="saving" @click="save"
-              class="shrink-0 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">
+            <AppButton :disabled="saving" @click="save" class="shrink-0">
               {{ saving ? "Saving…" : "Save" }}
-            </button>
+            </AppButton>
           </div>
-        </section>
+        </AppCard>
 
-        <section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <header class="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
-            <div class="min-w-0 flex-1">
-              <h2 class="text-sm font-semibold text-slate-900">Request meter</h2>
-              <p class="text-xs text-slate-500">This device since launch: {{ meterTotal.requests }} requests, {{ kb(meterTotal.bytes) }}.
-                Reads are capped at {{ GET_BUDGET_PER_HOUR }}/hour<span v-if="budgetBlocked" class="font-semibold text-red-600"> ({{ budgetBlocked }} blocked)</span>.</p>
-            </div>
+        <AppCard title="Request meter">
+          <template #description>
+            <p class="text-xs text-slate-500">This device since launch: {{ meterTotal.requests }} requests, {{ kb(meterTotal.bytes) }}.
+              Reads are capped at {{ GET_BUDGET_PER_HOUR }}/hour<span v-if="budgetBlocked" class="font-semibold text-red-600"> ({{ budgetBlocked }} blocked)</span>.</p>
+          </template>
+          <template #actions>
             <button class="shrink-0 rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50" @click="resetNetStats">Reset</button>
-          </header>
+          </template>
+
           <ul v-if="meterRows.length" class="divide-y divide-slate-100 text-xs">
             <li v-for="r in meterRows" :key="r.key" class="flex items-center justify-between gap-3 px-5 py-2">
               <span class="min-w-0 flex-1 truncate font-mono text-slate-700" :title="r.key">{{ r.key }}</span>
@@ -385,7 +366,7 @@ async function save() {
             </li>
           </ul>
           <p v-else class="px-5 py-3 text-xs text-slate-500">No requests yet.</p>
-        </section>
+        </AppCard>
       </div>
     </div>
   </div>

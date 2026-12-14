@@ -13,9 +13,13 @@ import UserAvatar from "../components/UserAvatar.vue";
 import ScrollHint from "../components/ScrollHint.vue";
 import AuditInfo from "../components/AuditInfo.vue";
 import MessageContent from "../components/MessageContent.vue";
+import AppToast from "../components/ui/AppToast.vue";
+import { useToast } from "../lib/toast";
+import { useEscape } from "../lib/dismiss";
+import { GROUP_NAME_MAX } from "../lib/limits";
 
 // isDev: the signed-in user has the developer role, so the Dev section is listed.
-const props = defineProps<{ isDev: boolean; headerMessage: HeaderMessage | null }>();
+const props = defineProps<{ isDev: boolean; headerMessage: HeaderMessage | null; meId: string }>();
 const emit = defineEmits<{ headerSaved: [value: HeaderMessage] }>();
 
 // Cached so the admin lists show instantly; a failed reload leaves the cached copy on screen.
@@ -43,6 +47,8 @@ const statusOptions: { key: StatusFilter; label: string }[] = [
   { key: "offline", label: "Offline" },
 ];
 const statusMenuOpen = ref(false);
+useEscape(() => statusMenuOpen.value, () => { statusMenuOpen.value = false; });
+const { toast, show: showToast } = useToast();
 const statusMenu = ref<HTMLElement | null>(null);
 function pickStatus(key: StatusFilter) {
   statusFilter.value = key;
@@ -72,7 +78,11 @@ async function load(withLogs = true) {
 }
 // The audit log is fetched only for developers, and only while its tab is open.
 const auditShown = () => props.isDev && section.value === "audit";
-watch(section, (v) => { if (v === "audit" && props.isDev) quietLoad(); });
+// New shouts arrive live, so reopening the tab refetches only when the log has aged.
+watch(section, (v) => {
+  err.value = "";
+  if (v === "audit" && props.isDev && !isFresh("admin:logs", ADMIN_TTL)) void loadLogs();
+});
 // For background triggers (timers, realtime, focus): failures are logged, not thrown.
 function quietLoad() {
   return load().catch((e) => console.error("Load failed", e));
@@ -87,11 +97,15 @@ const LOG_STEP = 100;
 const logLimit = ref(LOG_STEP); // developers can raise this with "Load more"
 const ROW_PAGE = 100;
 const MAX_SEARCH_ROWS = 300; // safety cap for database-wide searches
+const searchCapped = ref(false);
+const searching = ref(false);
 let logReq = 0;
 const batchKey = (n: any) => n.batch_id ?? n.id;
 async function loadLogs() {
   const my = ++logReq;
   const term = query.value.trim();
+  err.value = "";
+  searching.value = !!term;
   let filter: string | null = null;
   if (term) {
     const lower = term.toLowerCase();
@@ -115,27 +129,49 @@ async function loadLogs() {
     if (filter) req = req.or(filter);
     const { data, error } = await req;
     if (my !== logReq) return; // a newer search has started
-    if (error) { err.value = error.message; return; }
+    if (error) { err.value = error.message; searching.value = false; return; }
     rows.push(...(data ?? []));
     if ((data ?? []).length < ROW_PAGE) break;                     // no more rows
     if (!term && new Set(rows.map(batchKey)).size > logLimit.value) break; // enough entries; one extra so the last is complete
     if (term && rows.length >= MAX_SEARCH_ROWS) break;
   }
+  searching.value = false;
+  searchCapped.value = !!term && rows.length >= MAX_SEARCH_ROWS;
   if (term) searchLogs.value = rows;
   else {
     searchLogs.value = null;
     logs.value = rows;
+    markFetched("admin:logs");
   }
 }
-// Egress: an audit search runs on Enter, not on every keystroke. Clearing the box reloads the
-// newest entries (one small request).
-function runSearch() { if (auditShown()) loadLogs(); }
-watch(query, (v) => { if (!v.trim() && auditShown()) loadLogs(); });
+// Egress: an audit search runs on Enter, not on every keystroke. Clearing the box goes back to the
+// newest entries, which stayed up to date underneath, so nothing is fetched.
+function runSearch() { if (auditShown() && query.value.trim()) void loadLogs(); }
+watch(query, (v) => {
+  if (v.trim()) return;
+  logReq++; // drop a search still in flight
+  searchLogs.value = null;
+  searchCapped.value = searching.value = false;
+});
 
 async function updateUser(u: Profile, patch: Partial<{ full_name: string; role: Role; department: string }>) {
   const { error } = await supabase.from("profiles").update(patch).eq("id", u.id);
   err.value = error?.message ?? "";
-  quietLoad();
+  if (!error) {
+    Object.assign(u, patch);
+    showToast(`Saved ${u.full_name}`, { ms: 2000 });
+  }
+  quietLoad(); // on failure this also puts the stored value back in the field
+}
+
+function changeDepartment(u: Profile, e: Event) {
+  const input = e.target as HTMLInputElement;
+  const department = input.value.trim();
+  if (!department || department === u.department) {
+    input.value = u.department;
+    return;
+  }
+  updateUser(u, { department });
 }
 
 // Admin renames a user; empty names are ignored and the field snaps back to the stored value.
@@ -157,26 +193,23 @@ async function addGroup() {
   quietLoad();
 }
 
-// Bulk add/remove in one request, used by "Select all" for the currently filtered people.
+// Ticks change at once; the server is told afterwards, and a failure reloads the true state.
+// One request for any number of people ("All" uses the same path as a single tick).
 async function setMembers(groupId: string, userIds: string[], add: boolean) {
   if (!userIds.length) return;
-  const q = supabase.from("group_members");
+  const group = groups.value.find((g) => g.id === groupId);
+  if (group) {
+    const others = group.members.filter((id) => !userIds.includes(id));
+    group.members = add ? [...others, ...userIds] : others;
+  }
+  const req = supabase.from("group_members");
   const { error } = add
-    ? await q.insert(userIds.map((user_id) => ({ group_id: groupId, user_id })))
-    : await q.delete().eq("group_id", groupId).in("user_id", userIds);
+    ? await req.insert(userIds.map((user_id) => ({ group_id: groupId, user_id })))
+    : await req.delete().eq("group_id", groupId).in("user_id", userIds);
   err.value = error?.message ?? "";
-  quietLoad();
+  if (error) quietLoad();
 }
-
-async function toggleMember(groupId: string, userId: string, isMember: boolean) {
-  const q = supabase.from("group_members");
-  const { error } = isMember
-    ? await q.delete().match({ group_id: groupId, user_id: userId })
-    : await q.insert({ group_id: groupId, user_id: userId });
-  err.value = error?.message ?? "";
-  quietLoad();
-}
-
+const toggleMember = (groupId: string, userId: string, isMember: boolean) => setMembers(groupId, [userId], !isMember);
 
 const q = computed(() => query.value.trim().toLowerCase());
 const shownUsers = computed(() =>
@@ -240,11 +273,12 @@ interface AuditRow {
   rows: any[];
 }
 const auditInfoKey = ref<string | null>(null);
+useEscape(() => !!auditInfoKey.value, () => { auditInfoKey.value = null; });
 const auditInfoRow = computed(() => auditRows.value.find((r) => r.key === auditInfoKey.value) ?? null);
 // Time cell: today = time; yesterday = "Yesterday" over the time; anything older = date over the time.
 function auditTime(iso: string): { top: string; bottom: string | null } {
   const d = new Date(iso);
-  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const today = new Date().toDateString();
   if (d.toDateString() === today) return { top: time, bottom: null };
   const yesterday = new Date(Date.now() - 864e5).toDateString();
@@ -261,7 +295,7 @@ function latencyOf(rs: any[]): string {
   return s < 60 ? `${s.toFixed(0)}s` : `${(s / 60).toFixed(1)}m`;
 }
 // True when the default view is full, i.e. older entries probably exist beyond the limit.
-const canLoadMore = computed(() => !query.value.trim() && new Set(shownLogs.value.map(batchKey)).size > logLimit.value);
+const canLoadMore = computed(() => !searchLogs.value && new Set(shownLogs.value.map(batchKey)).size > logLimit.value);
 const loadingMore = ref(false);
 async function loadMoreLogs() {
   loadingMore.value = true;
@@ -276,7 +310,7 @@ const auditRows = computed<AuditRow[]>(() => {
   }
   const entries = [...by.entries()];
   // Default view: the newest logLimit entries. Searches show every match.
-  const shown = query.value.trim() ? entries : entries.slice(0, logLimit.value);
+  const shown = searchLogs.value ? entries : entries.slice(0, logLimit.value);
   return shown.map(([key, rs]) => {
     const head = rs[0];
     const group = head.group_id ? groups.value.find((g) => g.id === head.group_id) : undefined;
@@ -333,42 +367,56 @@ let offRefresh: (() => void) | null = null;
 onActivated(async () => {
   active = true;
   offRefresh = onRefresh(load);
-  // Switching tabs no longer refetches: the list stays live through Realtime, and the Refresh button forces a load.
-  if (!(users.value.length && isFresh("admin:people", ADMIN_TTL))) await quietLoad();
+  // Switching tabs refetches only if something changed while away, or the cached lists have aged.
+  if (missed || !(users.value.length && isFresh("admin:people", ADMIN_TTL))) {
+    missed = false;
+    await quietLoad();
+  }
   snapshotMemberOrder();
 });
 onDeactivated(() => {
   active = false;
   offRefresh?.();
+  // The member panel is teleported outside this view, so it has to be closed by hand.
+  auditInfoKey.value = null;
+  statusMenuOpen.value = false;
 });
 watch(selectedGroupId, snapshotMemberOrder);
 
-// Live updates: any change to people, groups, memberships or shouts refetches the data
-// while this tab is visible. Refetch only; the frozen member order is left alone.
+// Live updates: any change to people, groups or memberships refetches the lists while this tab is
+// visible (changes seen while away are picked up on return). The frozen member order is left alone.
 let active = false;
-let pending: ReturnType<typeof setTimeout> | undefined;
+let missed = false;
 const ADMIN_TTL = 10 * MINUTES;
+// Egress: a burst of changes becomes one fetch. The timer is not restarted by later events, so a
+// steady stream of them cannot postpone the refresh forever.
+const BATCH_MS = 5_000;
+let pending: ReturnType<typeof setTimeout> | undefined;
 function refresh() {
-  if (!active) return;
-  clearTimeout(pending);
-  pending = setTimeout(quietLoad, 60_000); // egress: a burst of edits becomes one fetch, at most once a minute
+  if (!active) { missed = true; return; }
+  pending ??= setTimeout(() => { pending = undefined; quietLoad(); }, BATCH_MS);
 }
 // Egress: a shout used to make every admin refetch the whole audit log. The pushed row is merged
-// into the list instead (names come from the people already loaded). Searches stay as they were.
+// into the list instead (names come from the people already loaded).
 function mergeLog(n: any) {
-  if (!active || !auditShown() || !n || !("id" in n) || query.value.trim()) return;
+  if (!n || !("id" in n) || !logs.value.length) return;
   const name = (id: string) => ({ full_name: users.value.find((u) => u.id === id)?.full_name ?? "Someone" });
   const row = { ...n, sender: name(n.sender_id), recipient: name(n.recipient_id) };
   const i = logs.value.findIndex((x) => x.id === n.id);
   if (i >= 0) logs.value[i] = { ...logs.value[i], ...row };
-  else logs.value = [row, ...logs.value];
+  // Only shouts newer than the list: an old one changing status must not jump to the top.
+  else if (Date.parse(n.created_at) >= Date.parse(logs.value[0].created_at)) {
+    logs.value = [row, ...logs.value].slice(0, logLimit.value * 3); // keeps the cache bounded
+  }
 }
 // Profile changes (e.g. an app reporting its version on launch) only need the people list, not the log.
 let pendingPeople: ReturnType<typeof setTimeout> | undefined;
 function refreshPeople() {
-  if (!active) return;
-  clearTimeout(pendingPeople);
-  pendingPeople = setTimeout(() => load(false).catch((e) => console.error("Load failed", e)), 60_000);
+  if (!active) { missed = true; return; }
+  pendingPeople ??= setTimeout(() => {
+    pendingPeople = undefined;
+    load(false).catch((e) => console.error("Load failed", e));
+  }, BATCH_MS);
 }
 const channel = supabase
   .channel("admin-live")
@@ -401,10 +449,11 @@ onUnmounted(() => {
   <div class="flex min-h-0 min-w-0 flex-1">
     <!-- Left list, narrower than the chat list -->
     <aside class="flex w-[22%] min-w-[160px] max-w-[220px] shrink-0 flex-col border-r border-slate-200 bg-white">
-      <div class="px-3 pb-3 pt-4">
+      <div class="px-3 pb-3 pt-4" :class="section === 'dev' ? 'invisible' : ''">
         <div class="relative">
           <Search class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          <input v-model="query" :placeholder="`Search ${title.toLowerCase()}`" @keydown.enter="runSearch"
+          <input v-model="query" :placeholder="section === 'audit' ? 'Search, then Enter' : `Search ${title.toLowerCase()}`"
+            :aria-label="`Search ${title.toLowerCase()}`" @keydown.enter="runSearch"
             class="w-full rounded-md border border-slate-200 bg-white py-1.5 pl-8 pr-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
         </div>
       </div>
@@ -428,7 +477,10 @@ onUnmounted(() => {
     <!-- Right content: header bar and body mirror the chat thread -->
     <section class="flex min-w-0 flex-1 flex-col bg-slate-50">
       <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-5">
-        <p v-if="err" class="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{{ err }}</p>
+        <p v-if="err" role="alert" class="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">
+          <span class="min-w-0 flex-1">{{ err }}</span>
+          <button type="button" class="shrink-0 font-medium hover:underline" @click="err = ''">Dismiss</button>
+        </p>
 
         <!-- Users -->
         <template v-if="section === 'users'">
@@ -479,15 +531,16 @@ onUnmounted(() => {
                   </td>
                   <td class="px-2 py-2.5">
                     <input :value="u.department" class="w-full rounded-lg bg-slate-100 px-2.5 py-1.5 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                      @change="updateUser(u, { department: ($event.target as HTMLInputElement).value })" />
+                      @change="changeDepartment(u, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" aria-label="Department" />
                   </td>
                   <td class="px-2 py-2.5">
                     <div class="relative">
-                      <!-- Developer role is managed only in the Supabase dashboard: shown read-only here -->
-                      <select :value="u.role" :disabled="u.role === 'developer'"
+                      <!-- Developer role is managed only in the Supabase dashboard: shown read-only here.
+                           Your own role is read-only too, so an admin cannot lock themselves out. -->
+                      <select :value="u.role" :disabled="u.role === 'developer' || u.id === meId" aria-label="Role"
                         class="w-full appearance-none rounded-lg bg-slate-100 py-1.5 pl-2.5 pr-9 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
                         @change="updateUser(u, { role: ($event.target as HTMLSelectElement).value as Role })">
-                        <option v-if="u.role === 'developer'" value="developer">developer</option>
+                        <option v-if="u.role === 'developer'" value="developer">dev</option>
                         <option value="admin">admin</option><option value="sender">sender</option><option value="receiver">receiver</option>
                       </select>
                       <ChevronDown class="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
@@ -527,7 +580,7 @@ onUnmounted(() => {
             <!-- Pick a group, create new ones at the top -->
             <div class="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-white">
               <form class="flex shrink-0 gap-2 px-3 pb-3 pt-4" @submit.prevent="addGroup">
-                <input v-model="newGroup" placeholder="New group name" maxlength="12"
+                <input v-model="newGroup" placeholder="New group name" :maxlength="GROUP_NAME_MAX" aria-label="New group name"
                   class="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
                 <button :disabled="!newGroup.trim()" title="Create group" aria-label="Create group"
                   class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40">
@@ -596,9 +649,9 @@ onUnmounted(() => {
               <thead class="sticky top-0 z-10 bg-white">
                 <tr class="border-b border-slate-200 text-left text-2xs uppercase tracking-wide text-slate-500">
                   <th class="w-[5%] px-2 py-2.5 text-center font-medium">#</th>
-                  <th class="w-[10%] px-2 py-2.5 font-medium">Time</th>
+                  <th class="w-[12%] px-2 py-2.5 font-medium">Time</th>
                   <th class="w-[20%] px-2 py-2.5 font-medium">From / To</th>
-                  <th class="w-[37%] px-2 py-2.5 font-medium">Message</th>
+                  <th class="w-[35%] px-2 py-2.5 font-medium">Message</th>
                   <th class="w-[14%] px-2 py-2.5 font-medium">Status</th>
                   <th class="w-[14%] px-2 py-2.5 font-medium">Latency</th>
                 </tr>
@@ -632,7 +685,12 @@ onUnmounted(() => {
                 </tr>
               </tbody>
             </table>
-            <p v-if="!auditRows.length" class="p-6 text-center text-sm text-slate-400">{{ query.trim() ? "No shouts match" : "No shouts found" }}</p>
+            <p v-if="!auditRows.length" class="p-6 text-center text-sm text-slate-400">
+              {{ searching ? "Searching…" : searchLogs ? "No shouts match" : "No shouts found" }}
+            </p>
+            <p v-else-if="searchCapped" class="border-t border-slate-100 px-4 py-2 text-center text-2xs text-slate-500">
+              Showing the newest matches only. Narrow the search to see older ones.
+            </p>
           </ScrollHint>
           <!-- Teleported to the app's main area so the panel spans the full height between the app header and footer, not just this card. -->
           <Teleport to="#app-main">
@@ -663,5 +721,6 @@ onUnmounted(() => {
         </template>
       </div>
     </section>
+    <AppToast :toast="toast" />
   </div>
 </template>

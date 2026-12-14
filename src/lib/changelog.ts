@@ -12,6 +12,31 @@ export const SIGNATURE = "Regards, [SE/DEV] Vince";
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.1.19",
+    date: "2026-12-14",
+    added: [
+      "With no connection, the app opens with your saved chats and tells you it cannot reach the server",
+      "Receivers now see the message shown in the header",
+      "Press Esc to close pop-ups, panels and menus",
+    ],
+    changed: [
+      "Clearer sign-in messages, and the cursor starts in the right box",
+      "Chat previews say Photo or GIF, and ticks show only on your own shouts",
+      "Admins: ticking group members responds instantly, your own role is protected, and group names can be up to 30 characters",
+    ],
+    fixed: [
+      "Incoming shouts open straight away, and double-clicking Acknowledged no longer skips the next one",
+      "A shout acknowledged on one computer stops popping up on your others",
+      "A server or connection hiccup no longer locks the app for minutes or signs you out",
+      "Chats stay on the newest message, also after more than 30 messages or switching tabs",
+      "Typed text stays in its own chat, and comes back if sending fails",
+      "Senders now see group shouts that were sent to them",
+      "Load earlier messages keeps working in busy accounts",
+      "Deleted quick shouts stay deleted",
+      "What's new no longer opens inside the small sign-in window",
+    ],
+  },
+  {
     version: "0.1.17",
     date: "2026-11-27",
     added: [

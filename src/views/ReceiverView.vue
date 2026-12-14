@@ -5,7 +5,7 @@ import { supabase, type Notification, type Profile } from "../lib/supabase";
 import { onlineIds } from "../lib/presence";
 import { onRefresh } from "../lib/refresh";
 import { onActive } from "../lib/active";
-import { cached } from "../lib/cache";
+import { cached, isFresh, markFetched, MINUTES } from "../lib/cache";
 import { dayLabel } from "../lib/thread";
 import BuildFooter from "../components/BuildFooter.vue";
 import MessageContent from "../components/MessageContent.vue";
@@ -30,26 +30,37 @@ const visible = ref(PAGE);
 const stamp = (n: Notification) =>
   Math.max(Date.parse(n.created_at), Date.parse(n.delivered_at ?? "") || 0, Date.parse(n.acknowledged_at ?? "") || 0);
 
+// Grows when older history is asked for, so freshly loaded rows are not trimmed straight away.
+let keep = KEEP_ROWS;
 function mergeShouts(list: Notification[]) {
   const byId = new Map(shouts.value.map((n) => [n.id, n]));
   for (const n of list) byId.set(n.id, { ...byId.get(n.id), ...n });
   const all = [...byId.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-  if (all.length > KEEP_ROWS) allLoaded.value = false;
-  shouts.value = all.slice(0, KEEP_ROWS);
+  if (all.length > keep) allLoaded.value = false;
+  shouts.value = all.slice(0, keep);
   const newest = Math.max(0, ...shouts.value.map(stamp));
   if (newest) lastSeen.value = new Date(newest).toISOString();
 }
 
-async function loadSenders(list: Notification[]) {
-  const missing = [...new Set(list.map((n) => n.sender_id))].filter((id) => !senders.value[id]);
-  if (missing.length) {
-    const { data: people, error: peopleErr } = await supabase.from("profiles").select("*").in("id", missing);
-    if (peopleErr) throw peopleErr;
-    for (const p of (people ?? []) as Profile[]) senders.value[p.id] = p;
-  }
+// Changes to shouts older than what is loaded are skipped, so "Load earlier messages" leaves no gap.
+function mergeChanges(list: Notification[]) {
+  const oldest = shouts.value.length ? Date.parse(shouts.value[shouts.value.length - 1].created_at) : 0;
+  const known = new Set(shouts.value.map((n) => n.id));
+  mergeShouts(list.filter((n) => allLoaded.value || known.has(n.id) || !(Date.parse(n.created_at) < oldest)));
 }
 
-async function load() {
+// Names are cached. Unknown senders are looked up at once; known ones are re-read a few times a day
+// (and on Refresh) so a renamed account does not keep its old name here.
+async function loadSenders(list: Notification[], refetch = false) {
+  const ids = [...new Set(list.map((n) => n.sender_id))].filter((id) => refetch || !senders.value[id]);
+  if (!ids.length) return;
+  const { data: people, error: peopleErr } = await supabase.from("profiles").select("*").in("id", ids);
+  if (peopleErr) throw peopleErr;
+  for (const p of (people ?? []) as Profile[]) senders.value[p.id] = p;
+  if (refetch) markFetched(`senders:${props.me.id}`);
+}
+
+async function load(refreshNames = false) {
   const delta = !!lastSeen.value && shouts.value.length > 0;
   let q = supabase.from("notifications").select("*").eq("recipient_id", props.me.id);
   if (delta) {
@@ -62,32 +73,37 @@ async function load() {
   // On failure keep the cached history on screen and report the error.
   if (error) throw error;
   const list = (data ?? []) as Notification[];
-  if (delta) mergeShouts(list);
+  if (delta) mergeChanges(list);
   else {
     shouts.value = [];
     mergeShouts(list);
     allLoaded.value = list.length < FIRST_LOAD;
     exhausted.value = false;
   }
-  await loadSenders(list);
+  const stale = refreshNames || !isFresh(`senders:${props.me.id}`, 360 * MINUTES);
+  await loadSenders(stale ? shouts.value : list, stale);
 }
 
+const earlierError = ref("");
 async function loadEarlier() {
   if (loadingEarlier.value) return;
   visible.value += PAGE;
   if (shouts.value.length >= visible.value || allLoaded.value || exhausted.value) return; // enough is already local
   loadingEarlier.value = true;
+  earlierError.value = "";
   try {
     const oldest = shouts.value.length ? Math.min(...shouts.value.map((n) => Date.parse(n.created_at))) : Date.now();
     const { data, error } = await supabase.from("notifications").select("*").eq("recipient_id", props.me.id)
       .lt("created_at", new Date(oldest).toISOString()).order("created_at", { ascending: false }).limit(PAGE);
     if (error) throw error;
     const list = (data ?? []) as Notification[];
+    keep = Math.max(keep, shouts.value.length + list.length);
     mergeShouts(list);
     if (list.length < PAGE) exhausted.value = true;
     await loadSenders(list);
   } catch (e) {
     console.error("Load earlier failed", e);
+    earlierError.value = "Could not load earlier messages. Try again.";
   } finally {
     loadingEarlier.value = false;
   }
@@ -110,8 +126,18 @@ const items = computed(() => {
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const nameOf = (id: string) => senders.value[id]?.full_name ?? "Someone";
 
+// Stays true while the newest shout is in view, so a photo finishing its load keeps it there.
+let atBottom = true;
 function toBottom() {
+  atBottom = true;
   nextTick(() => { if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight; });
+}
+function onScroll() {
+  const el = scroller.value;
+  if (el) atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+}
+function onMediaLoad() {
+  if (atBottom) toBottom();
 }
 // "Load earlier messages" adds rows above: keep the reading position instead of jumping to the bottom.
 let earlierH = 0, earlierTop = 0;
@@ -124,7 +150,7 @@ watch(() => [items.value.length, items.value[0]?.n.id, items.value[items.value.l
   ([len, first, last], [oldLen, oldFirst, oldLast]) => {
     if (len > oldLen && first !== oldFirst && last === oldLast) {
       nextTick(() => { if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight - earlierH + earlierTop; });
-    } else if (len !== oldLen) toBottom();
+    } else if (last !== oldLast) toBottom(); // the newest changed, even if the capped length did not
   });
 
 // Realtime is the fast path; the sync on becoming active covers events missed while hidden.
@@ -136,17 +162,18 @@ const channel = supabase
       // Egress: merge the pushed row instead of refetching the whole history on every event.
       const n = p.new as Notification | undefined;
       if (!n || !("id" in n)) return;
-      mergeShouts([n]);
+      mergeChanges([n]);
       loadSenders([n]).catch((e) => console.error("Sender lookup failed", e)); // only if this sender is unknown
     });
 
 // Refresh button: reload the shout history (KeepAlive: only while shown).
 let offRefresh: (() => void) | null = null;
-onActivated(() => { offRefresh = onRefresh(load); });
+onActivated(() => { offRefresh = onRefresh(() => load(true)); });
 onDeactivated(() => offRefresh?.());
 
 let offActive: (() => void) | undefined;
 onMounted(() => {
+  toBottom(); // the cached history opens at the newest shout
   channel.subscribe((s) => { if (s === "SUBSCRIBED") loadQuietly(); });
   offActive = onActive(loadQuietly); // egress: no polling timer
 });
@@ -160,7 +187,9 @@ onUnmounted(() => {
 <template>
   <div class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-white">
     <!-- Chat wallpaper -->
-    <div ref="scroller" class="min-h-0 flex-1 space-y-1.5 overflow-auto bg-[#efeae2] px-4 py-3">
+    <div ref="scroller" class="min-h-0 flex-1 space-y-1.5 overflow-auto bg-[#efeae2] px-4 py-3"
+      @scroll="onScroll" @load.capture="onMediaLoad">
+      <p v-if="earlierError" class="text-center text-2xs text-red-600" role="alert">{{ earlierError }}</p>
       <div v-if="canEarlier && items.length" class="flex justify-center pb-1">
         <button type="button" :disabled="loadingEarlier" @click="pressEarlier"
           class="rounded-full bg-white px-3 py-1 text-2xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50">
@@ -194,14 +223,12 @@ onUnmounted(() => {
       </template>
     </div>
 
-    <div class="flex items-center justify-center gap-3 bg-slate-100 px-4 py-2.5 text-xs text-slate-500">
-      <BuildFooter />
-    </div>
-
-    <!-- Floating online counter -->
-    <div class="absolute bottom-12 right-3 flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-md">
-      <span class="h-2 w-2 rounded-full bg-emerald-500" />
-      {{ onlineIds.size }} online
+    <div class="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-100 px-4 py-2 text-xs text-slate-500">
+      <BuildFooter auto-open />
+      <span class="flex shrink-0 items-center gap-1.5 font-medium text-slate-700">
+        <span class="h-2 w-2 rounded-full bg-emerald-500" />
+        {{ onlineIds.size }} online
+      </span>
     </div>
   </div>
 </template>

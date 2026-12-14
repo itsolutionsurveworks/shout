@@ -4,6 +4,8 @@ import { Check, Pencil, X } from "lucide-vue-next";
 import { isAdminRole, supabase, type Profile } from "../lib/supabase";
 import type { ChatGroup } from "../lib/thread";
 import { toSquareWebp } from "../lib/media";
+import { useEscape } from "../lib/dismiss";
+import { GROUP_NAME_MAX } from "../lib/limits";
 import UserAvatar from "./UserAvatar.vue";
 import GroupAvatar from "./GroupAvatar.vue";
 
@@ -11,6 +13,7 @@ import GroupAvatar from "./GroupAvatar.vue";
 // Opened by clicking the "X of Y online" counter under the group name in the chat header.
 const props = defineProps<{ group: ChatGroup; me: Profile; people: Profile[]; online: Set<string> }>();
 const emit = defineEmits<{ close: []; photo: [url: string | null]; rename: [name: string] }>();
+useEscape(() => true, () => emit("close"));
 
 const editingName = ref(false);
 const nameDraft = ref("");
@@ -86,7 +89,7 @@ const offlineMembers = computed(() =>
       <header class="flex items-center gap-2 bg-slate-100 px-3 py-2.5">
         <!-- The header name doubles as the rename field. -->
         <form v-if="canEdit && editingName" class="flex min-w-0 flex-1 items-center gap-1" @submit.prevent="saveName">
-          <input v-model="nameDraft" maxlength="60" autofocus @keydown.esc.stop="editingName = false"
+          <input v-model="nameDraft" :maxlength="GROUP_NAME_MAX" autofocus @keydown.esc.stop="editingName = false"
             class="min-w-0 flex-1 rounded-md bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500" />
           <button :disabled="busy || !nameDraft.trim()" class="rounded p-1 text-emerald-600 hover:bg-slate-200 disabled:opacity-40" title="Save name"><Check class="h-4 w-4" /></button>
           <button type="button" class="rounded p-1 text-slate-500 hover:bg-slate-200" title="Cancel" @click="editingName = false"><X class="h-4 w-4" /></button>

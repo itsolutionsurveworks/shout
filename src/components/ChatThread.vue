@@ -18,7 +18,7 @@ function markHintSeen() {
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ImagePlus, MessageCircle, Send, Smile } from "lucide-vue-next";
 import GroupAvatar from "./GroupAvatar.vue";
 import EmojiGifPicker from "./EmojiGifPicker.vue";
@@ -31,6 +31,7 @@ import QuickShouts from "./QuickShouts.vue";
 import GroupMembersPanel from "./GroupMembersPanel.vue";
 import { clampShout, maxFor } from "../lib/limits";
 import { photoBox } from "../lib/media";
+import { useEscape } from "../lib/dismiss";
 
 const props = defineProps<{
   me: Profile;
@@ -43,10 +44,19 @@ const props = defineProps<{
   // "Load earlier messages" button: shown when older history may exist; loading while it is fetched.
   canEarlier?: boolean;
   loadingEarlier?: boolean;
+  // Resolves to false when the shout did not go out.
+  send: (text: string) => Promise<boolean>;
 }>();
-const emit = defineEmits<{ earlier: []; send: [text: string]; error: [m: string]; groupPhoto: [id: string, url: string | null]; groupRename: [id: string, name: string] }>();
+const emit = defineEmits<{ earlier: []; error: [m: string]; groupPhoto: [id: string, url: string | null]; groupRename: [id: string, name: string] }>();
 
-const draft = ref("");
+// One draft per chat: text typed for one person must never be sent to the next one you click.
+const drafts = ref<Record<string, string>>({});
+const chatKey = computed(() => (props.user ? `u:${props.user.id}` : `g:${props.group?.id}`));
+const draft = computed({
+  get: () => drafts.value[chatKey.value] ?? "",
+  set: (text: string) => { drafts.value[chatKey.value] = text; },
+});
+const sending = ref(false);
 // Quick shouts are open by default.
 const showQuick = ref(false);
 const showPicker = ref(false);
@@ -74,15 +84,20 @@ const items = computed(() => {
 });
 const nameOf = (id: string) => props.people.find((p) => p.id === id)?.full_name ?? "Someone";
 
-function submit() {
-  if (!draft.value.trim() || !props.canSend) return;
-  emit("send", draft.value);
+async function submit() {
+  const text = draft.value;
+  const key = chatKey.value;
+  if (!text.trim() || !props.canSend || sending.value) return;
+  sending.value = true;
   draft.value = "";
+  const sent = await props.send(text).catch(() => false);
+  if (!sent && !drafts.value[key]) drafts.value[key] = text;
+  sending.value = false;
 }
 
 function sendGif(url: string) {
   if (!props.canSend) return;
-  emit("send", url);
+  void props.send(url);
   showPicker.value = false;
 }
 
@@ -117,7 +132,7 @@ function clearPending() {
   URL.revokeObjectURL(pending.value.url);
   pending.value = null;
 }
-watch(() => items.value.length, clearPending);
+watch(() => items.value[items.value.length - 1]?.m.key, clearPending);
 
 async function sendPhoto(e: Event) {
   const input = e.target as HTMLInputElement;
@@ -135,7 +150,7 @@ async function sendPhoto(e: Event) {
     const { error } = await supabase.storage.from("chat-images").upload(path, blob, { contentType: "image/webp", cacheControl: "31536000" });
     if (error) throw error;
     // The size rides along in the URL fragment so every viewer can reserve the right space before it loads.
-    emit("send", `${supabase.storage.from("chat-images").getPublicUrl(path).data.publicUrl}#${w}x${h}`);
+    await props.send(`${supabase.storage.from("chat-images").getPublicUrl(path).data.publicUrl}#${w}x${h}`);
   } catch (err) {
     emit("error", err instanceof Error ? err.message : "Could not upload the photo.");
   } finally {
@@ -159,8 +174,8 @@ function updateAtBottom() {
 function onMediaLoad() {
   if (atBottom.value) toBottom();
 }
-// Follow the whole timeline, not just my messages: new sends, incoming replies and the
-// initial history load all change the entry count, so the latest item stays in view.
+// Follow the newest message: new sends, incoming replies and the first history load. The list is
+// capped, so compare the newest key; its length stays the same once the cap is reached.
 // Pressing "Load earlier messages" adds rows ABOVE the current ones: keep what the user was reading in
 // place instead of jumping to the bottom.
 let earlierH = 0, earlierTop = 0;
@@ -173,8 +188,10 @@ watch(() => [items.value.length, items.value[0]?.m.key, items.value[items.value.
   ([len, first, last], [oldLen, oldFirst, oldLast]) => {
     if (len > oldLen && first !== oldFirst && last === oldLast) {
       nextTick(() => { if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight - earlierH + earlierTop; });
-    } else if (len !== oldLen) toBottom();
+    } else if (last !== oldLast && (atBottom.value || items.value[items.value.length - 1]?.m.mine)) toBottom();
   });
+// Switching header tabs re-attaches this view with its scroll position reset.
+onActivated(toBottom);
 watch(() => [props.user?.id, props.group?.id], () => { infoKey.value = null; showMembers.value = false; toBottom(); }, { immediate: true });
 
 // Pressing anywhere outside the quick shout and emoji/GIF panels (and their toggle buttons)
@@ -190,6 +207,7 @@ function onOutsidePress(e: PointerEvent) {
   showQuick.value = false;
   showPicker.value = false;
 }
+useEscape(() => showQuick.value || showPicker.value, () => { showQuick.value = false; showPicker.value = false; });
 onMounted(() => document.addEventListener("pointerdown", onOutsidePress));
 onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress));
 </script>
@@ -227,7 +245,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
           </button>
         </div>
         <p v-if="!items.length" class="mx-auto mt-8 w-fit rounded-lg bg-amber-50 px-3 py-1.5 text-center text-xs text-slate-600 shadow-sm">
-          No shouts yet. Tap a quick shout below to send it.
+          {{ canSend ? "No shouts yet. Type a message below or use a quick shout." : "No shouts yet." }}
         </p>
         <template v-for="{ m, sep } in items" :key="m.key">
           <div v-if="sep" class="flex justify-center py-1">
@@ -254,7 +272,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
       <!-- Quick shouts: floating card above the input bar, toggled by the Zap button. -->
       <Transition name="picker-rise">
         <div v-show="showQuick" ref="quickPanel" class="absolute bottom-full left-3 right-3 z-20 mb-2 rounded-xl shadow-xl">
-          <QuickShouts :me="me" @send="(t) => emit('send', t)" @error="(m) => emit('error', m)" />
+          <QuickShouts :me="me" @send="(t) => send(t)" @error="(m) => emit('error', m)" />
         </div>
       </Transition>
 
@@ -288,7 +306,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         </button>
         <template v-if="group || user">
           <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="sendPhoto" />
-          <button type="button" aria-label="Send photo" title="Send photo" :disabled="uploading"
+          <button type="button" aria-label="Send photo" title="Send photo. Chat photos are cleared every Friday night" :disabled="uploading"
             class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-emerald-600 transition-colors hover:bg-emerald-50 disabled:opacity-40"
             @click="showQuick = false; showPicker = false; fileInput?.click()">
             <ImagePlus class="h-4 w-4" />
@@ -296,15 +314,17 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         </template>
         <div class="relative flex-1">
           <input v-model="draft" @input="draft = clampShout(draft)" :disabled="!canSend" placeholder="Type a custom message"
+            aria-label="Message"
             class="w-full rounded-lg bg-white py-2 pl-3 pr-14 text-sm focus:outline-none disabled:bg-slate-50" />
           <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-2xs tabular-nums"
             :class="draft.length >= maxFor(draft) ? 'font-semibold text-red-600' : 'text-slate-500'">
             {{ draft.length }}/{{ maxFor(draft) }}
           </span>
         </div>
-        <button :disabled="!draft.trim() || !canSend"
-          class="rounded-full bg-emerald-600 p-2.5 text-white hover:bg-emerald-700 disabled:opacity-40" title="Send">
-          <Send class="h-4 w-4" />
+        <button :disabled="!draft.trim() || !canSend || sending" :aria-busy="sending"
+          class="rounded-full bg-emerald-600 p-2.5 text-white hover:bg-emerald-700 disabled:opacity-40" title="Send" aria-label="Send">
+          <span v-if="sending" class="block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          <Send v-else class="h-4 w-4" />
         </button>
       </form>
     </div>

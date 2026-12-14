@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { X } from "lucide-vue-next";
 import MessageContent from "./MessageContent.vue";
+import { useEscape } from "../lib/dismiss";
 
 // Shared right-side info panel (WhatsApp "Message info" style). Every info panel in the app
 // (chat message info, audit log member latency, ...) renders through this so the look and the
 // open/close animation stay identical. Wrap it in <Transition name="side-panel"> where it is used.
 defineProps<{ title: string; message: string; sentAt: string | null }>();
-defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: [] }>();
+useEscape(() => true, () => emit("close"));
 
 const time = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";

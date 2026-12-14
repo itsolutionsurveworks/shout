@@ -24,9 +24,11 @@ const FIRST_LOAD = 100;            // rows fetched on a cold start (cache empty)
 const KEEP_ROWS = 500;             // local cache cap
 const SYNC_MARGIN_MS = 60_000;
 
-// History of everything I've sent, kept live through Realtime.
+// History of everything I've sent and received, kept live through Realtime.
 // Rows are stored by id so an insert echo / update never duplicates a message.
-export function useThread(meId: Ref<string> | string) {
+// showsGroups: false for accounts with no group list, so group shouts they receive are listed
+// under the person who sent them instead of being hidden.
+export function useThread(meId: Ref<string> | string, showsGroups: () => boolean = () => true) {
   const id = () => (typeof meId === "string" ? meId : meId.value);
   // Cached per sender, so the history shows instantly on the next launch.
   const rows = cached<Record<string, Notification>>(`sent:${id()}`, {});
@@ -43,15 +45,26 @@ export function useThread(meId: Ref<string> | string) {
     rows.value[n.id] = { ...rows.value[n.id], ...n };
   }
 
+  // Changes pushed or synced for shouts older than what is loaded are skipped: adding one would leave a
+  // gap, and "Load earlier messages" (which continues from the oldest row) would jump over it.
+  function mergeChanges(list: Notification[]) {
+    const oldest = Math.min(...Object.values(rows.value).map((n) => Date.parse(n.created_at)));
+    for (const n of list) {
+      if (allLoaded.value || rows.value[n.id] || !(Date.parse(n.created_at) < oldest)) merge(n);
+    }
+  }
+
   const stamp = (n: Notification) =>
     Math.max(Date.parse(n.created_at), Date.parse(n.delivered_at ?? "") || 0, Date.parse(n.acknowledged_at ?? "") || 0);
   const mineFilter = () => `sender_id.eq.${id()},recipient_id.eq.${id()}`;
 
+  // Grows when older history is asked for, so freshly loaded rows are not trimmed straight away.
+  let keep = KEEP_ROWS;
   function trim() {
     const ids = Object.keys(rows.value);
-    if (ids.length <= KEEP_ROWS) return;
+    if (ids.length <= keep) return;
     ids.sort((a, b) => Date.parse(rows.value[b].created_at) - Date.parse(rows.value[a].created_at));
-    for (const old of ids.slice(KEEP_ROWS)) delete rows.value[old];
+    for (const old of ids.slice(keep)) delete rows.value[old];
     allLoaded.value = false; // something older than the cache may exist again
   }
 
@@ -72,7 +85,7 @@ export function useThread(meId: Ref<string> | string) {
     if (error) throw error;
     const list = (data ?? []) as Notification[];
     if (delta) {
-      for (const n of list) merge(n);
+      mergeChanges(list);
     } else {
       const map: Record<string, Notification> = {};
       for (const n of list) map[n.id] = n;
@@ -85,6 +98,13 @@ export function useThread(meId: Ref<string> | string) {
     trim();
   }
 
+  const inConversation = (n: Notification, t: ChatTarget) => {
+    if (t.kind === "group") return n.group_id === t.id;
+    const mine = id();
+    if (n.group_id && (showsGroups() || n.sender_id === mine)) return false;
+    return (n.sender_id === mine && n.recipient_id === t.id) || (n.sender_id === t.id && n.recipient_id === mine);
+  };
+
   // Older history for ONE conversation, PAGE rows per press. Returns how many rows came back.
   async function loadEarlier(t: ChatTarget): Promise<number> {
     const key = `${t.kind}:${t.id}`;
@@ -92,15 +112,15 @@ export function useThread(meId: Ref<string> | string) {
     loadingEarlier.value = true;
     try {
       const mine = id();
-      const local = Object.values(rows.value).filter((n) =>
-        t.kind === "group" ? n.group_id === t.id
-          : !n.group_id && ((n.sender_id === mine && n.recipient_id === t.id) || (n.sender_id === t.id && n.recipient_id === mine)));
+      const local = Object.values(rows.value).filter((n) => inConversation(n, t));
       const oldest = local.length ? Math.min(...local.map((n) => Date.parse(n.created_at))) : Date.now();
       let q = supabase.from("notifications").select("*").lt("created_at", new Date(oldest).toISOString())
         .order("created_at", { ascending: false }).limit(PAGE);
-      q = t.kind === "group"
-        ? q.eq("group_id", t.id)
-        : q.is("group_id", null).or(`and(sender_id.eq.${mine},recipient_id.eq.${t.id}),and(sender_id.eq.${t.id},recipient_id.eq.${mine})`);
+      if (t.kind === "group") q = q.eq("group_id", t.id);
+      else {
+        if (showsGroups()) q = q.is("group_id", null);
+        q = q.or(`and(sender_id.eq.${mine},recipient_id.eq.${t.id}),and(sender_id.eq.${t.id},recipient_id.eq.${mine})`);
+      }
       const { data, error } = await q;
       if (error) throw error;
       const list = (data ?? []) as Notification[];
@@ -112,7 +132,7 @@ export function useThread(meId: Ref<string> | string) {
         if (!rest.error) for (const n of (rest.data ?? []) as Notification[]) merge(n);
       }
       if (list.length < PAGE) exhausted.value[key] = true;
-      trim();
+      keep = Math.max(keep, Object.keys(rows.value).length);
       return list.length;
     } finally {
       loadingEarlier.value = false;
@@ -144,24 +164,20 @@ export function useThread(meId: Ref<string> | string) {
 
   function forTarget(t: ChatTarget | null): ChatMessage[] {
     if (!t) return [];
-    return messages.value.filter((m) =>
-      t.kind === "group"
-        ? m.group_id === t.id
-        : !m.group_id && (m.mine ? m.rows[0].recipient_id === t.id : m.sender_id === t.id),
-    );
+    return messages.value.filter((m) => m.rows.some((n) => inConversation(n, t)));
   }
 
   const channel = supabase
     .channel(`thread-${id()}`)
     .on("postgres_changes",
       { event: "*", schema: "public", table: "notifications", filter: `sender_id=eq.${id()}` },
-      (p) => { if (p.new && "id" in p.new) merge(p.new as Notification); })
+      (p) => { if (p.new && "id" in p.new) mergeChanges([p.new as Notification]); })
     .on("postgres_changes",
       { event: "*", schema: "public", table: "notifications", filter: `recipient_id=eq.${id()}` },
-      (p) => { if (p.new && "id" in p.new) merge(p.new as Notification); });
+      (p) => { if (p.new && "id" in p.new) mergeChanges([p.new as Notification]); });
 
-  // Background refetches stay quiet on failure; the cached rows remain on screen.
-  const quietLoad = () => { load().catch(() => {}); };
+  // A background refresh that fails keeps the cached rows on screen; the reason goes to the console.
+  const quietLoad = () => { load().catch((e) => console.warn("History refresh failed", e?.message ?? e)); };
   let offActive: (() => void) | undefined;
 
   return {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { gifUrl, imageSize, photoBox } from "../lib/media";
+import { useEscape } from "../lib/dismiss";
 
 // zoomable: clicking a GIF opens it full size in a centered lightbox. Turned off where the
 // GIF already shows at full size (the incoming shout popup).
@@ -19,13 +20,7 @@ function onImgError() {
 const boxStyle = computed(() => size.value ? photoBox(size.value.w, size.value.h, props.maxH) : undefined);
 const capStyle = computed(() => props.maxH && !size.value ? { maxHeight: `${props.maxH}px` } : undefined);
 const open = ref(false);
-
-function onKey(e: KeyboardEvent) { if (e.key === "Escape") open.value = false; }
-watch(open, (v) => {
-  if (v) window.addEventListener("keydown", onKey);
-  else window.removeEventListener("keydown", onKey);
-});
-onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+useEscape(() => open.value, () => { open.value = false; });
 </script>
 
 <template>

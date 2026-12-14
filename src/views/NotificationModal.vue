@@ -7,6 +7,7 @@ import MessageContent from "../components/MessageContent.vue";
 import { clampShout, maxFor } from "../lib/limits";
 import { onActive } from "../lib/active";
 import { imageSize } from "../lib/media";
+import { useEscape } from "../lib/dismiss";
 
 const props = defineProps<{ me: Profile }>();
 
@@ -75,51 +76,95 @@ onUnmounted(() => {
 // Every shout id shown or queued so far. Realtime and the catch-up poll can both deliver the
 // same shout, so this makes sure one shout never opens twice (and never gets lost by a race).
 const seen = new Set<string>();
+const senders = new Map<string, Profile>();
 
-async function enqueue(n: Notification) {
-  if (seen.has(n.id)) return;
-  seen.add(n.id);
-  const { data } = await supabase.from("profiles").select("*").eq("id", n.sender_id).single();
-  queue.value.push({ n, sender: data as Profile | null });
-  await supabase.from("notifications").update({ status: "delivered" }).eq("id", n.id);
-  if (win) {
-    await win.show();
-    await win.unminimize();
-    await win.setAlwaysOnTop(true);
-    await win.setFocus();
+async function loadSender(id: string) {
+  if (!senders.has(id)) {
+    const { data, error } = await supabase.from("profiles").select("*").eq("id", id).single();
+    if (error) return console.error("Sender lookup failed", error);
+    senders.set(id, data as Profile);
   }
-  new Audio("/chime.mp3").play().catch(() => {});
+  for (const item of queue.value) if (item.n.sender_id === id) item.sender = senders.get(id)!;
+}
+
+// The popup opens first; the sender's name and the "delivered" receipt follow. A shout must not
+// wait on two round trips before it appears.
+function enqueue(n: Notification) {
+  if (seen.has(n.id) || n.status === "acknowledged") return;
+  seen.add(n.id);
+  queue.value.push({ n, sender: senders.get(n.sender_id) ?? null });
+  new Audio("/chime.mp3").play().catch((e) => console.warn("Chime blocked", e?.message ?? e));
+  // Size the hidden window to the new content first, then show it; show it even if sizing fails.
+  nextTick().then(fitWindow)
+    .catch((e) => console.error("Resize failed", e))
+    .then(raiseWindow)
+    .catch((e) => console.error("Could not show the shout", e));
+  loadSender(n.sender_id).catch((e) => console.error("Sender lookup failed", e));
+  if (n.status === "sent") {
+    supabase.from("notifications").update({ status: "delivered" }).eq("id", n.id)
+      .then(({ error }) => error && console.error("Delivery receipt failed", error));
+  }
 }
 
 const replying = ref(false);
 const replyText = ref("");
+const replyInput = ref<HTMLInputElement | null>(null);
+const busy = ref(false);
+// Set once the reply for a shout is stored, so a retry does not send it twice.
+const repliedTo = new Set<string>();
+
+async function startReply() {
+  replying.value = true;
+  await nextTick();
+  replyInput.value?.focus();
+}
+useEscape(() => replying.value, () => { replying.value = false; });
+
+// Take a shout off the queue (acknowledged here or on another computer).
+async function dismiss(id: string) {
+  const wasCurrent = queue.value[0]?.n.id === id;
+  queue.value = queue.value.filter((item) => item.n.id !== id);
+  if (wasCurrent) {
+    replyError.value = "";
+    replying.value = false;
+    replyText.value = "";
+  }
+  if (!queue.value.length && win) {
+    await win.setAlwaysOnTop(false);
+    await win.hide(); // back to the system tray
+  }
+}
 
 // Acknowledge the current shout; with `reply`, also send that text back to its sender.
 async function acknowledge(reply?: string) {
   const item = queue.value[0];
-  if (!item) return;
-  if (reply) {
-    const { error: e } = await supabase.from("notifications")
-      .insert({ sender_id: props.me.id, recipient_id: item.n.sender_id, message: reply, batch_id: crypto.randomUUID(), group_id: null });
-    if (e) {
-      replyError.value = e.message.includes("Spam Detected") ? "Spam Detected, wait a few seconds." : `Couldn't send reply: ${e.message}`;
+  // busy: a double click must not acknowledge the next shout in the queue as well.
+  if (!item || busy.value) return;
+  busy.value = true;
+  replyError.value = "";
+  try {
+    if (reply && !repliedTo.has(item.n.id)) {
+      const { error: e } = await supabase.from("notifications")
+        .insert({ sender_id: props.me.id, recipient_id: item.n.sender_id, message: reply, batch_id: crypto.randomUUID(), group_id: null });
+      if (e) {
+        console.error("Reply failed", e);
+        replyError.value = e.message.includes("Spam Detected") ? "Spam Detected, wait a few seconds."
+          : e.code === "42501" ? "Replies are not enabled for your account yet. Press Acknowledged instead."
+          : `Couldn't send reply: ${e.message}`;
+        return;
+      }
+      repliedTo.add(item.n.id);
+    }
+    const { error } = await supabase.from("notifications").update({ status: "acknowledged" }).eq("id", item.n.id);
+    if (error) {
+      // Keep the shout on screen so the user can retry instead of silently losing it.
+      console.error("Acknowledge failed", error);
+      replyError.value = `Couldn't acknowledge: ${error.message}`;
       return;
     }
-  }
-  const { error } = await supabase.from("notifications").update({ status: "acknowledged" }).eq("id", item.n.id);
-  if (error) {
-    // Keep the shout on screen so the user can retry instead of silently losing the reply.
-    console.error("Reply failed", error);
-    replyError.value = `Couldn't send reply: ${error.message}`;
-    return;
-  }
-  replyError.value = "";
-  replying.value = false;
-  replyText.value = "";
-  queue.value.shift();
-  if (queue.value.length === 0 && win) {
-    await win.setAlwaysOnTop(false);
-    await win.hide(); // back to the system tray
+    await dismiss(item.n.id);
+  } finally {
+    busy.value = false;
   }
 }
 
@@ -155,6 +200,8 @@ watch(() => queue.value.length, (len) => (len > 0 ? startRepop() : stopRepop()))
 // timer, so a shout is never missed even if the realtime socket dropped (the alert window is
 // often hidden, and Windows throttles hidden webviews).
 async function loadPending() {
+  // Only shouts queued before the request can be judged by its answer.
+  const queuedBefore = queue.value.map((item) => item.n.id);
   const { data, error } = await supabase
     .from("notifications")
     .select("*")
@@ -162,7 +209,10 @@ async function loadPending() {
     .in("status", ["sent", "delivered"])
     .order("created_at");
   if (error) return console.error("Could not load pending shouts", error);
-  for (const n of (data ?? []) as Notification[]) await enqueue(n);
+  const pending = (data ?? []) as Notification[];
+  const stillPending = new Set(pending.map((n) => n.id));
+  for (const id of queuedBefore) if (!stillPending.has(id)) await dismiss(id);
+  pending.forEach(enqueue);
 }
 
 const CATCH_UP_MS = 180_000; // egress: Realtime is primary, this only recovers dropped events
@@ -183,17 +233,23 @@ function ago(iso: string) {
 let channel: ReturnType<typeof supabase.channel> | null = null;
 function connect() {
   if (stopped) return;
-  channel = supabase.channel(`inbox-${props.me.id}`).on(
-    "postgres_changes",
-    { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_id=eq.${props.me.id}` },
-    (p) => enqueue(p.new as Notification),
-  );
-  channel.subscribe((status) => {
+  const filter = `recipient_id=eq.${props.me.id}`;
+  const ch = supabase.channel(`inbox-${props.me.id}`)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter },
+      (p) => enqueue(p.new as Notification))
+    // Acknowledged on another computer: stop popping up here too.
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications", filter },
+      (p) => {
+        const n = p.new as Notification;
+        if (n.status === "acknowledged" && queue.value.some((item) => item.n.id === n.id)) void dismiss(n.id);
+      });
+  channel = ch;
+  ch.subscribe((status) => {
+    if (ch !== channel) return; // a replaced channel reporting that it closed
     if (status === "SUBSCRIBED") { retries = 0; return loadPending(); } // also re-runs after reconnects
     if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-      const dead = channel;
       channel = null;
-      if (dead) supabase.removeChannel(dead);
+      supabase.removeChannel(ch);
       clearTimeout(retry);
       retry = setTimeout(connect, Math.min(3_000 * 2 ** retries++, 120_000)); // exponential backoff
     }
@@ -223,7 +279,7 @@ onUnmounted(() => {
   <!-- Fills the alert window (no dimming overlay of the main app). -->
   <div v-if="current" ref="root" :style="{ width: `${alertWidth}px` }" class="flex flex-col overflow-hidden rounded-2xl bg-[#efeae2] font-sans text-slate-900">
     <!-- Header: same bar style as the chat header, emerald for an incoming alert -->
-    <header class="flex shrink-0 items-center justify-between bg-emerald-600 px-4 py-2.5 text-white">
+    <header class="on-dark flex shrink-0 items-center justify-between bg-emerald-600 px-4 py-2.5 text-white">
       <span class="text-xs font-semibold uppercase tracking-wider">Incoming shout</span>
       <span class="flex items-center gap-2 text-2xs text-emerald-100">
         {{ ago(current.n.created_at) }}
@@ -259,7 +315,7 @@ onUnmounted(() => {
       <p v-if="replyError" class="text-center text-xs text-red-600">{{ replyError }}</p>
       <form v-if="replying" class="flex items-center gap-2" @submit.prevent="replyText.trim() && acknowledge(replyText.trim())">
         <div class="relative flex-1">
-          <input v-model="replyText" @input="replyText = clampShout(replyText)" placeholder="Type a reply" autofocus
+          <input ref="replyInput" v-model="replyText" @input="replyText = clampShout(replyText)" placeholder="Type a reply" aria-label="Reply"
             class="w-full rounded-lg bg-white py-2 pl-3 pr-14 text-sm focus:outline-none" />
           <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-2xs tabular-nums"
             :class="replyText.length >= maxFor(replyText) ? 'font-semibold text-red-600' : 'text-slate-500'">
@@ -267,13 +323,15 @@ onUnmounted(() => {
           </span>
         </div>
         <button type="button" class="rounded-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-200" @click="replying = false">Cancel</button>
-        <button :disabled="!replyText.trim()" class="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Send</button>
+        <button :disabled="!replyText.trim() || busy" class="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+          {{ busy ? "Sending…" : "Send" }}
+        </button>
       </form>
       <!-- Capped width and centred: on a very wide window the buttons stay normal-sized in the middle. -->
       <div v-else class="mx-auto flex w-full max-w-[360px] gap-2">
         <button class="flex-1 rounded-full bg-white py-2.5 text-sm font-semibold text-emerald-700 shadow-sm ring-1 ring-emerald-600 transition hover:bg-emerald-50 active:scale-[0.98]"
-          @click="replying = true">Reply</button>
-        <button class="flex-1 rounded-full bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98]"
+          @click="startReply">Reply</button>
+        <button :disabled="busy" class="flex-1 rounded-full bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60"
           @click="acknowledge()">Acknowledged</button>
       </div>
     </div>

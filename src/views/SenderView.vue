@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, toRef, watch } from "vue";
-import { MessageCircle, ShieldAlert } from "lucide-vue-next";
+import { MessageCircle } from "lucide-vue-next";
 import { supabase, type Notification, type Profile } from "../lib/supabase";
 import { onlineIds } from "../lib/presence";
 import { onRefresh } from "../lib/refresh";
@@ -9,6 +9,8 @@ import { onActive } from "../lib/active";
 import { PAGE, useThread, type ChatGroup, type ChatTarget } from "../lib/thread";
 import ChatList from "../components/ChatList.vue";
 import ChatThread from "../components/ChatThread.vue";
+import AppToast from "../components/ui/AppToast.vue";
+import { useToast } from "../lib/toast";
 
 const props = defineProps<{ me: Profile }>();
 
@@ -16,16 +18,15 @@ const props = defineProps<{ me: Profile }>();
 const people = cached<Profile[]>(`people:${props.me.id}`, []);
 const groups = cached<ChatGroup[]>(`groups:${props.me.id}`, []);
 // Plain senders can message people 1:1 but have no access to groups or group shouts.
-const canUseGroups = props.me.role !== "sender";
+const canUseGroups = computed(() => props.me.role !== "sender");
 const target = ref<ChatTarget | null>(null);
-const toast = ref("");
-const toastSpam = ref(false);
-const thread = useThread(toRef(() => props.me.id));
+const { toast, show: showToast } = useToast();
+const thread = useThread(toRef(() => props.me.id), () => canUseGroups.value);
 
 async function load() {
   const [p, g] = await Promise.all([
     supabase.from("profiles").select("*").neq("id", props.me.id).order("full_name"),
-    canUseGroups ? supabase.from("groups").select("id, name, avatar_url, created_by, group_members(user_id)") : Promise.resolve({ data: [], error: null }),
+    canUseGroups.value ? supabase.from("groups").select("id, name, avatar_url, created_by, group_members(user_id)") : Promise.resolve({ data: [], error: null }),
   ]);
   // A failed request keeps the last known list on screen; the error goes to the caller.
   if (p.error) throw p.error;
@@ -65,36 +66,35 @@ async function showEarlier() {
   }
 }
 
-async function send(message: string) {
+// Resolves to false when the shout did not go out, so the composer can give the typed text back.
+async function send(message: string): Promise<boolean> {
+  // Read before the first await: switching chats mid-send must not change who receives it.
   const list = recipients.value;
+  const group_id = group.value?.id ?? null;
   const text = message.trim();
-  if (!list.length) return showToast("No one is online to receive this shout.");
-  if (!text) return;
+  const fail = (why: string, tone?: "warn") => {
+    showToast(why, { tone, ms: 5000 });
+    return false;
+  };
+  if (!list.length) return fail("No one is online to receive this shout.");
+  if (!text) return false;
   // Without a valid session the insert goes out as anonymous and RLS rejects it.
   const { data: s } = await supabase.auth.getSession();
-  if (!s.session) return showToast("Your session has expired. Please sign out and sign in again.");
+  if (!s.session) return fail("Your session has expired. Please sign out and sign in again.");
 
   const batch_id = crypto.randomUUID();
-  const group_id = group.value?.id ?? null;
   const { data, error } = await supabase
     .from("notifications")
     .insert(list.map((u) => ({ sender_id: props.me.id, recipient_id: u.id, message: text, batch_id, group_id })))
     .select();
   if (error) {
     // Rate limit from supabase/shout_rate_limit.sql: lasts as long as the 5-second window.
-    if (error.message.includes("Spam Detected")) return showToast("Spam Detected", { spam: true, ms: 5000 });
+    if (error.message.includes("Spam Detected")) return fail("Spam Detected, wait a few seconds.", "warn");
     const hint = error.code === "42501" ? " (session expired? sign out and back in)" : "";
-    return showToast(`Failed: ${error.message}${hint}`);
+    return fail(`Failed: ${error.message}${hint}`);
   }
   for (const n of (data ?? []) as Notification[]) thread.merge(n);
-}
-
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
-function showToast(t: string, opts: { spam?: boolean; ms?: number } = {}) {
-  toast.value = t;
-  toastSpam.value = !!opts.spam;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (toast.value = ""), opts.ms ?? 4000);
+  return true;
 }
 
 // Refresh button: reload people, groups and sent history (KeepAlive: only while shown).
@@ -118,7 +118,6 @@ onMounted(() => {
 onUnmounted(() => {
   offRefresh?.();
   offActive?.();
-  clearTimeout(toastTimer);
   thread.stop();
 });
 </script>
@@ -132,8 +131,8 @@ onUnmounted(() => {
     </section>
 
     <ChatThread v-if="user || group" :me="me" :user="user" :group="group" :people="people" :online="onlineIds"
-      :messages="messages" :can-send="canSend" :can-earlier="canEarlier" :loading-earlier="thread.loadingEarlier.value"
-      @earlier="showEarlier" @send="send" @error="showToast"
+      :messages="messages" :can-send="canSend" :can-earlier="canEarlier" :loading-earlier="thread.loadingEarlier.value" :send="send"
+      @earlier="showEarlier" @error="showToast"
       @group-photo="(id, url) => { const g = groups.find((x) => x.id === id); if (g) g.avatar_url = url; }"
       @group-rename="(id, name) => { const g = groups.find((x) => x.id === id); if (g) g.name = name; }" />
     <section v-else class="flex flex-1 flex-col items-center justify-center bg-slate-50 text-center text-slate-500">
@@ -142,10 +141,6 @@ onUnmounted(() => {
       <p class="mt-1 max-w-xs text-sm">Pick a person{{ canUseGroups ? " or group" : "" }} to send a shout and see when it's delivered and seen.</p>
     </section>
 
-    <div v-if="toast" class="fixed bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-lg px-4 py-2.5 text-sm leading-none text-white shadow-lg"
-      :class="toastSpam ? 'bg-amber-500' : 'bg-slate-900'" role="status">
-      <ShieldAlert v-if="toastSpam" class="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>{{ toast }}</span>
-    </div>
+    <AppToast :toast="toast" />
   </div>
 </template>

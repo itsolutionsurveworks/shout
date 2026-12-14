@@ -39,16 +39,24 @@ async function load() {
     .eq("owner_id", props.me.id)
     .order("created_at");
   if (error) return emit("error", error.message);
-  if (!data.length) {
-    const { data: seeded, error: seedErr } = await supabase
+  // The defaults are added once per account. The flag is kept on the account itself, so a list the
+  // user emptied stays empty on every computer.
+  const { data: auth } = await supabase.auth.getSession();
+  const seeded = !!auth.session?.user.user_metadata?.quick_seeded;
+  let list = data as QuickShout[];
+  if (!list.length && !seeded) {
+    const added = await supabase
       .from("quick_shouts")
       .insert(DEFAULTS.map((text) => ({ owner_id: props.me.id, text })))
       .select();
-    if (seedErr) return emit("error", seedErr.message);
-    items.value = seeded as QuickShout[];
-  } else {
-    items.value = data as QuickShout[];
+    if (added.error) return emit("error", added.error.message);
+    list = added.data as QuickShout[];
   }
+  if (!seeded) {
+    supabase.auth.updateUser({ data: { quick_seeded: true } })
+      .then(({ error }) => error && console.warn("Could not save the quick shout flag", error.message));
+  }
+  items.value = list;
   markFetched(`quick:${props.me.id}`);
   loaded.value = true;
 }
@@ -133,7 +141,7 @@ onUnmounted(() => {
           <template v-if="editingId === q.id">
             <input v-model="editText" :maxlength="SHOUT_MAX" autofocus
               class="min-w-0 flex-1 rounded-md border border-emerald-500 bg-white px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
-              @keydown.enter.prevent="saveEdit(q)" @keydown.esc="editingId = null" />
+              @keydown.enter.prevent="saveEdit(q)" @keydown.esc.stop="editingId = null" />
             <button :disabled="!editText.trim()" title="Save" aria-label="Save"
               class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40"
               @click="saveEdit(q)"><Check class="h-3.5 w-3.5" /></button>

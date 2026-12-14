@@ -25,6 +25,7 @@
   --color-emerald-600: #047857;
   --color-emerald-700: #047857;
   --color-emerald-800: #047857;
+
 }
 
 html, body {
@@ -84,6 +85,26 @@ html[data-theme="default"] .hdr-fg:hover { background: rgba(255, 255, 255, 0.18)
   to { background-position: 10px 160px, 80px 280px, 40px 180px, 150px 260px; }
 }
 
+/* Keyboard focus for buttons and links (not mouse clicks). In the base layer, so a component that draws
+   its own focus ring can switch this one off with a utility class. */
+@layer base {
+  button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
+    outline: 2px solid var(--color-emerald-500);
+    outline-offset: 2px;
+  }
+  /* The ring is green, so it turns white on the green bars. */
+  html[data-theme="default"] header .hdr-fg:focus-visible,
+  .on-dark :focus-visible { outline-color: #fff; }
+}
+
+/* Reduce motion (OS setting): decoration and transitions stop. Loading spinners keep turning, because
+   a frozen spinner reads as a frozen app. */
 @media (prefers-reduced-motion: reduce) {
   .theme-overlay { animation: none !important; }
+  *:not(.animate-spin), *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { isAdminRole, roleLabel, supabase, type Profile } from "../lib/supabase";
 import UserAvatar from "../components/UserAvatar.vue";
+import { useDialog } from "../lib/dismiss";
 
 const props = defineProps<{ me: Profile }>();
 const emit = defineEmits<{ close: []; saved: [avatar_url: string | null] }>();
@@ -13,6 +14,9 @@ const TYPES: Record<string, string> = {
   "image/webp": "webp",
   "image/gif": "gif",
 };
+
+const panel = ref<HTMLElement | null>(null);
+useDialog(panel, () => true, () => emit("close"));
 
 const busy = ref(false);
 const error = ref("");
@@ -110,9 +114,10 @@ async function removePhoto() {
 
 <template>
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" @click.self="emit('close')">
-    <div class="flex w-[360px] flex-col overflow-hidden rounded-2xl bg-[#efeae2] shadow-xl">
+    <div ref="panel" role="dialog" aria-modal="true" aria-label="Your profile" tabindex="-1"
+      class="flex w-[360px] max-w-full flex-col overflow-hidden rounded-2xl bg-[#efeae2] shadow-xl focus:outline-none">
       <!-- Header: same bar style as the chat header -->
-      <header class="flex shrink-0 items-center justify-between bg-emerald-600 px-4 py-2.5 text-white">
+      <header class="on-dark flex shrink-0 items-center justify-between bg-emerald-600 px-4 py-2.5 text-white">
         <span class="text-xs font-semibold uppercase tracking-wider">Your profile</span>
         <button class="-mr-1 flex h-6 w-6 items-center justify-center rounded-full text-emerald-100 transition hover:bg-white/20 hover:text-white"
           aria-label="Close" @click="emit('close')">
