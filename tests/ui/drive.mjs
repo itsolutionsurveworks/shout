@@ -567,12 +567,12 @@ try {
     const band = document.querySelector('.app-band').getBoundingClientRect();
     return { same: shape(a) === shape(b), under: Math.abs(slider.x - open.x) < 1 && Math.abs(slider.width - open.width) < 1,
       joined: Math.abs(band.y - open.bottom) < 1 && band.width === innerWidth && band.height > 6,
-      overlap: a.getBoundingClientRect().right - b.getBoundingClientRect().x };
+      gap: b.getBoundingClientRect().x - a.getBoundingClientRect().right };
   })()`);
   await clickText("header button", "People");
   await sleep(500);
   const onPeople = await tabs();
-  check("both tabs have the same shape and sit close, overlapping a little", onPeople.same && onPeople.overlap > 4 && onPeople.overlap < 14);
+  check("both tabs have the same shape, with only a sliver between them", onPeople.same && onPeople.gap > 2 && onPeople.gap < 7);
   check("the open tab runs into a full-width band", onPeople.under && onPeople.joined);
   await shot("47-tab-people");
   await clickText("header button", "Manage");
