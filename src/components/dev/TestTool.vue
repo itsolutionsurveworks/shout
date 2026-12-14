@@ -46,7 +46,7 @@ async function send() {
 
 <template>
   <div class="min-h-0 flex-1 overflow-auto">
-    <form class="m-3 max-w-md rounded-lg border border-line-soft bg-surface" @submit.prevent="send">
+    <form class="max-w-md" @submit.prevent="send">
       <h2 class="border-b border-line-soft px-3 py-2 font-semibold">Shout test</h2>
       <div class="space-y-3 p-3">
         <div>

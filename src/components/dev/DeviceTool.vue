@@ -69,19 +69,19 @@ function clearSaved() {
 </script>
 
 <template>
-  <div class="min-h-0 flex-1 overflow-auto p-3">
-    <div class="mb-3 flex flex-wrap items-center gap-2">
+  <div class="min-h-0 flex-1 overflow-auto">
+    <div class="flex flex-wrap items-center gap-2 border-b border-line-soft px-3 py-2">
       <AppButton size="sm" :loading="!!updateActivity" @click="checkUpdate">Check for update</AppButton>
       <AppButton size="sm" variant="secondary" :loading="refreshing" @click="refresh">Refresh everything</AppButton>
       <AppButton size="sm" variant="secondary" @click="resetSizes">Reset window sizes</AppButton>
       <AppButton size="sm" variant="secondary" @click="confirming = true">Clear saved data…</AppButton>
     </div>
-    <p v-if="note" role="status" class="mb-3 font-mono text-xs" :class="note.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">
+    <p v-if="note" role="status" class="border-b border-line-soft px-3 py-2 font-mono text-xs" :class="note.failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'">
       {{ updateActivity ?? note.text }}
     </p>
 
-    <div class="grid grid-cols-2 items-start gap-3">
-      <section class="min-w-0 rounded-lg border border-line-soft bg-surface">
+    <div class="grid grid-cols-2 border-b border-line-soft">
+      <section class="min-w-0 border-r border-line-soft">
         <h2 class="border-b border-line-soft px-3 py-2 font-semibold">This computer</h2>
         <dl class="dev-pairs">
           <template v-for="[name, value] in facts" :key="name">
@@ -90,7 +90,7 @@ function clearSaved() {
           </template>
         </dl>
       </section>
-      <section class="min-w-0 rounded-lg border border-line-soft bg-surface">
+      <section class="min-w-0">
         <h2 class="flex justify-between border-b border-line-soft px-3 py-2 font-semibold">
           Saved data <span class="font-mono text-2xs font-normal text-ink-muted">{{ kb(savedTotal) }}</span>
         </h2>

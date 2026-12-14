@@ -7,7 +7,7 @@ import MessageContent from "../components/MessageContent.vue";
 import { clampShout, maxFor, SHOUT_MAX } from "../lib/limits";
 import { Check } from "lucide-vue-next";
 import { onActive } from "../lib/active";
-import { imageSize } from "../lib/media";
+import { gifUrl, imageSize } from "../lib/media";
 import { useEscape } from "../lib/dismiss";
 import { syncAppearance } from "../lib/appearance";
 
@@ -234,6 +234,7 @@ let retry: ReturnType<typeof setTimeout> | undefined;
 let stopped = false;
 let retries = 0;
 
+const sentAt = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 function ago(iso: string) {
   const s = Math.max(0, Math.round((now.value - Date.parse(iso)) / 1000));
   if (s < 10) return "just now";
@@ -314,11 +315,17 @@ onUnmounted(() => {
 
     <!-- Message: an incoming bubble on the chat wallpaper -->
     <div class="flex items-center bg-wallpaper px-4 py-3">
-      <div class="relative w-full rounded-xl bg-surface px-5 py-4 shadow-sm">
+      <!-- As wide as what it says, with the tail pointing up to whoever sent it. -->
+      <div data-bubble class="relative w-fit min-w-[11rem] max-w-full rounded-2xl rounded-tl-none bg-surface px-4 py-2.5 shadow-sm">
+        <span class="absolute -left-2 top-0 h-3 w-2 bg-surface [clip-path:polygon(0_0,100%_0,100%_100%)]" aria-hidden="true" />
         <!-- Images show whole (never cropped): the window grows to fit, capped to what the screen can hold.
-             Long pasted links use smaller text so the buttons stay on screen. -->
-        <MessageContent :text="current.n.message" img-class="mx-auto block max-w-full" :max-h="imgMaxH" :zoomable="false"
-          :text-class="`font-semibold text-ink ${current.n.message.length > SHOUT_MAX ? 'text-sm' : 'text-shout'}`" />
+             Long pasted links use smaller text so the buttons stay on screen. The time shares the last
+             line when there is room, as in the chats. -->
+        <div :class="gifUrl(current.n.message) ? 'flex flex-col' : 'flex flex-wrap items-end justify-end gap-x-3'">
+          <MessageContent :text="current.n.message" img-class="mx-auto block max-w-full" :max-h="imgMaxH" :zoomable="false"
+            :text-class="`mr-auto min-w-0 font-semibold text-ink ${current.n.message.length > SHOUT_MAX ? 'text-sm' : 'text-shout'}`" />
+          <span class="ml-auto shrink-0 text-2xs text-ink-muted">{{ sentAt(current.n.created_at) }}</span>
+        </div>
       </div>
     </div>
 

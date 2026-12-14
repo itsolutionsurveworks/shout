@@ -511,18 +511,17 @@ onUnmounted(() => {
       </button>
     </aside>
 
-    <!-- Right content: one card per section, its toolbar on top -->
-    <section class="flex min-w-0 flex-1 flex-col bg-surface-muted">
-      <!-- The developer console fills the whole area; the other sections sit on cards. -->
-      <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :class="section === 'dev' ? '' : 'gap-3 p-4'">
-        <p v-if="err" role="alert" class="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+    <!-- Right content: each section fills the window, its toolbar on top. No boxes: this is an app. -->
+    <section class="flex min-w-0 flex-1 flex-col bg-surface">
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <p v-if="err" role="alert" class="flex shrink-0 items-center gap-2 bg-red-50 px-3 py-2 text-sm text-red-600 dark:text-red-400">
           <span class="min-w-0 flex-1">{{ err }}</span>
           <button type="button" class="shrink-0 font-medium hover:underline" @click="err = ''">Dismiss</button>
         </p>
 
         <!-- Users -->
         <template v-if="section === 'users'">
-          <div class="view-in flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
+          <div class="view-in flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <div class="flex shrink-0 items-center gap-2 border-b border-line p-2">
             <SearchBox v-model="userQuery" placeholder="Search people" class="w-[271px]" />
             <div class="flex shrink-0 gap-1" role="group" aria-label="Status">
@@ -535,7 +534,7 @@ onUnmounted(() => {
               {{ shownUsers.length === users.length ? count(users.length, "person", "people") : `${shownUsers.length} of ${users.length}` }}
             </span>
           </div>
-          <ScrollHint :card="false">
+          <ScrollHint>
             <table class="w-full table-fixed text-sm">
               <thead class="sticky top-0 z-10 bg-surface">
                 <tr class="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
@@ -611,7 +610,7 @@ onUnmounted(() => {
 
         <!-- Groups -->
         <template v-if="section === 'groups'">
-          <div class="view-in flex min-h-0 flex-1 overflow-hidden rounded-xl border border-line bg-surface">
+          <div class="view-in flex min-h-0 flex-1 overflow-hidden">
             <!-- Pick a group (same rows as the chat list); create new ones at the bottom -->
             <div class="flex w-[290px] shrink-0 flex-col border-r border-line">
               <div class="shrink-0 border-b border-line p-2">
@@ -685,7 +684,7 @@ onUnmounted(() => {
 
         <!-- Audit log -->
         <template v-if="section === 'audit' && isDev">
-          <div class="view-in flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
+          <div class="view-in flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <form class="flex shrink-0 items-center gap-2 border-b border-line p-2" @submit.prevent="runSearch">
             <SearchBox v-model="auditQuery" placeholder="Search messages or names" action="Search" :busy="searching" class="w-[271px]" />
             <span class="ml-auto shrink-0 pr-1 text-xs tabular-nums text-ink-muted">
@@ -700,7 +699,7 @@ onUnmounted(() => {
           </form>
           <AuditChats v-if="auditView === 'chats'" :loading="logsLoading" :rows="logs" :matches="searchLogs" :users="users" :groups="groups"
             :has-older="hasOlder" :can-load-more="canLoadMore" :loading-more="loadingMore" :searching="searching" @load-more="loadMoreLogs" />
-          <ScrollHint v-if="auditView === 'table'" :card="false">
+          <ScrollHint v-if="auditView === 'table'">
             <table class="w-full table-fixed text-sm">
               <thead class="sticky top-0 z-10 bg-surface">
                 <tr class="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
@@ -746,7 +745,7 @@ onUnmounted(() => {
               Showing the newest matches only. Narrow the search to see older ones.
             </p>
           </ScrollHint>
-          <!-- Teleported to the app's main area so the panel spans the full height below the top bar, not just this card. -->
+          <!-- Teleported to the app's main area so the panel spans the full height below the top bar, not just this section. -->
           <Teleport to="#app-main">
             <Transition name="side-panel">
               <AuditInfo v-if="auditInfoRow?.group" :message="auditInfoRow.message" :sent-at="auditInfoRow.created_at"

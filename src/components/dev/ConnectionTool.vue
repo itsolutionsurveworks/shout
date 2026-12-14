@@ -19,9 +19,9 @@ const online = computed(() => props.users
 </script>
 
 <template>
-  <div class="min-h-0 flex-1 overflow-auto p-3">
-    <div class="grid grid-cols-2 items-start gap-3">
-      <section class="min-w-0 rounded-lg border border-line-soft bg-surface">
+  <div class="min-h-0 flex-1 overflow-auto">
+    <div class="grid grid-cols-2 border-b border-line-soft">
+      <section class="min-w-0 border-r border-line-soft">
         <h2 class="border-b border-line-soft px-3 py-2 font-semibold">Live updates</h2>
         <dl class="dev-pairs dev-states">
           <dt>Socket</dt>
@@ -33,8 +33,8 @@ const online = computed(() => props.users
         </dl>
       </section>
 
-      <div class="min-w-0 space-y-3">
-        <section class="rounded-lg border border-line-soft bg-surface">
+      <div class="min-w-0 divide-y divide-line-soft">
+        <section>
           <h2 class="border-b border-line-soft px-3 py-2 font-semibold">Limits</h2>
           <dl class="dev-pairs">
             <dt>Server back-off</dt>
@@ -47,14 +47,14 @@ const online = computed(() => props.users
             <dd :class="budgetBlocked ? 'text-red-600 dark:text-red-400' : ''">{{ budgetBlocked }}</dd>
           </dl>
         </section>
-        <section class="rounded-lg border border-line-soft bg-surface">
+        <section>
           <h2 class="border-b border-line-soft px-3 py-2 font-semibold">Online now · {{ onlineIds.size }}</h2>
           <p class="px-3 py-2">{{ online.map((u) => u.full_name).join(", ") || "Nobody" }}</p>
         </section>
       </div>
     </div>
 
-    <section class="mt-3 rounded-lg border border-line-soft bg-surface">
+    <section class="border-b border-line-soft">
       <h2 class="flex items-center justify-between border-b border-line-soft px-3 py-1.5 font-semibold">
         Traffic since launch
         <button type="button" class="rounded px-2 py-0.5 font-normal text-ink-muted hover:text-ink" @click="resetNetStats">Reset</button>

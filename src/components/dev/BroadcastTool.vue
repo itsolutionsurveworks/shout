@@ -66,8 +66,8 @@ async function applyDraft() {
 
 <template>
   <div class="min-h-0 flex-1 overflow-auto">
-    <div class="grid grid-cols-2 items-start gap-3 p-3">
-      <form class="min-w-0 rounded-lg border border-line-soft bg-surface" @submit.prevent="saveHeader">
+    <div class="grid min-h-full grid-cols-2">
+      <form class="min-w-0 border-r border-line-soft" @submit.prevent="saveHeader">
         <h2 class="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-2 font-semibold">
           Header message <span class="font-mono text-xs font-normal text-amber-700 dark:text-amber-300">everyone sees this</span>
         </h2>
@@ -97,7 +97,7 @@ async function applyDraft() {
         </div>
       </form>
 
-      <form class="min-w-0 rounded-lg border border-line-soft bg-surface" @submit.prevent="applyDraft">
+      <form class="min-w-0" @submit.prevent="applyDraft">
         <h2 class="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-2 font-semibold">
           Theme <span class="font-mono text-xs font-normal text-amber-700 dark:text-amber-300">everyone sees this</span>
         </h2>
