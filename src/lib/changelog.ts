@@ -25,6 +25,7 @@ export const CHANGELOG: Release[] = [
     ],
     changed: [
       "The app is now simply called Shout",
+      "Updates wait while a shout is open or you are typing, and are picked up after the PC wakes or reconnects",
       "A new look: larger text and buttons, the same sizes on every screen, and clearer tabs",
       "The incoming shout pop-up is larger and easier to read",
       "Sign-in has a button to show your password, and says plainly what went wrong",
@@ -34,6 +35,7 @@ export const CHANGELOG: Release[] = [
     ],
     fixed: [
       "Seasonal themes show their header colours",
+      "Table headings keep their line when you scroll",
       "Names and messages with ñ, accents or emoji show correctly again",
       "A profile photo that cannot be loaded now shows the person's initials",
       "Incoming shouts open straight away, and double-clicking Acknowledged no longer skips the next one",

@@ -158,6 +158,7 @@ const boot = (o) => `(() => {
       user: { id: "${ME}", aud: "authenticated", email: "riza@example.test", user_metadata: {} } }));
     if (${!o.whatsNew}) localStorage.setItem("oas-changelog-seen", "${VERSION}");
     if (${!!o.appearance}) localStorage.setItem("oas-appearance", "${o.appearance}");
+    if (${!!o.shoutOpen}) localStorage.setItem("oas-shout-open", "1");
     const size = ${JSON.stringify(o.savedSize ?? null)};
     if (size) localStorage.setItem("oas-window:" + size.view, JSON.stringify({ width: size.width, height: size.height, maximized: false }));
   }
@@ -193,6 +194,9 @@ const boot = (o) => `(() => {
         const value = args && args.value !== undefined ? JSON.parse(JSON.stringify(args.value)) : undefined;
         const logical = value && value.Logical;
         switch (cmd) {
+          case "plugin:updater|check": return ${!!o.update} ? { rid: 1, currentVersion: "${VERSION}", version: "9.9.9", rawJson: {} } : null;
+          case "plugin:updater|download": return 2;
+          case "plugin:app|bundle_type": return "${o.bundle ?? "nsis"}";
           case "plugin:window|set_size": win.width = logical.width; win.height = logical.height; return null;
           case "plugin:window|set_min_size": win.min = logical; return null;
           case "plugin:window|set_resizable": win.resizable = value; return null;
@@ -346,6 +350,7 @@ try {
   check("a department edit still saves", patches().length === 1 && patches()[0].body.department === "Reception");
   await clickText("button", "Offline");
   check("the Offline filter narrows the list", await js(`document.querySelectorAll('tbody tr').length === 1`));
+  check("the table heading keeps its line while scrolling", await js("getComputedStyle(document.querySelector('thead.sticky th')).boxShadow !== 'none'"));
   await clickText('[role=group] button', "All");
   await clickText("aside button", "Groups");
   await shot("05-groups");
@@ -675,7 +680,9 @@ try {
   await shot("57-list-sections");
   await js("document.querySelector('[data-chat]').focus()"); await key("ArrowDown");
   check("the arrow keys carry on into the next section", await js("document.activeElement.hasAttribute('data-chat') && document.activeElement.closest('section').getAttribute('aria-label') === 'People'"));
-  await clickText("[data-chats] button[aria-expanded]", "Groups");
+  await js("document.querySelector('[data-chats] button[aria-expanded]').click()"); await sleep(80);
+  check("folding a section slides rather than jumps", await js("document.getAnimations().some((a) => a.transitionProperty === 'grid-template-rows')"));
+  await sleep(500);
   check("a section folds away", (await sections()).startsWith("Groups:0") && !(await text()).includes("Front Desk"));
   await type('input[placeholder="Search chats"]', "front"); await sleep(200);
   check("a search still finds what is folded", (await sections()).startsWith("Groups:1"));
@@ -773,6 +780,7 @@ try {
   check("which goes to the newest", await atBottom() && !(await text()).includes("New messages"));
   await clickText("button", "Cara Lim");
   await shot("25-offline-chat");
+  check("an empty chat has its message in the middle", await js(`(() => { const t = [...document.querySelectorAll('[data-thread]')].find((e) => e.offsetParent); const m = t.querySelector('[data-empty]'); if (!m) return false; const a = t.getBoundingClientRect(), b = m.getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 16 && Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) < 16; })()`));
   check("an offline chat keeps the box, disabled, with the reason", await js(`(() => { const i = document.querySelector('${composer}'); return !!i && i.disabled && i.placeholder.includes("Offline") && document.querySelector('${chip}').disabled; })()`));
   await clickText("button", "Ana Cruz");
   await js(`document.querySelector('[aria-label="Emoji and GIFs"]').click()`); await sleep(400);
@@ -844,6 +852,26 @@ try {
   check("focus lands on Got it", (await js("document.activeElement.textContent.trim()")) === "Got it");
   await key("Escape");
   check("Escape closes it", !(await js("!!document.querySelector('[role=dialog]')")));
+
+  // updates
+  const ran = (cmd) => js(`window.__tauriCalls.filter((c) => c === ${JSON.stringify(cmd)}).length`);
+  const header = () => js("document.querySelector('header [role=status]').textContent.trim()");
+  await open({ desktop: true, update: true }, 900, 639); await sleep(800);
+  check("a setup install updates by itself", (await ran("plugin:updater|install")) === 1);
+  await open({ desktop: true, update: true, bundle: "msi" }, 900, 639); await sleep(800);
+  check(`an MSI install downloads, then waits to be asked (${await header()})`, (await ran("plugin:updater|install")) === 0 && (await ran("plugin:updater|download")) === 1 && (await header()).includes("Click to install"));
+  await shot("58-update-ready");
+  await js("document.querySelector('header .notice-pill').click()"); await sleep(500);
+  check("and installs when clicked", (await ran("plugin:updater|install")) === 1);
+  await open({ desktop: true, update: true, shoutOpen: true }, 900, 639); await sleep(800);
+  check("an unanswered shout holds the update back", (await ran("plugin:updater|install")) === 0 && (await header()).includes("installs when you're done"));
+  await js("localStorage.setItem('oas-shout-open', '0')"); await sleep(5600);
+  check("and it goes in once the shout is answered", (await ran("plugin:updater|install")) === 1);
+  await open({ desktop: true }, 900, 639); await sleep(800);
+  const looked = await ran("plugin:updater|check");
+  await js(`(() => { for (const s of window.__subs || []) { const i = s.changes.findIndex((c) => c.table === "app_update"); if (i >= 0) s.send([null, null, s.topic, "postgres_changes", { ids: [i + 1], data: { type: "UPDATE", schema: "public", table: "app_update", record: { id: 1 }, old_record: {}, columns: [], commit_timestamp: new Date().toISOString() } }]); } })()`);
+  await sleep(600);
+  check(`Push update makes an open app look at once (${looked} to ${await ran("plugin:updater|check")})`, (await ran("plugin:updater|check")) === looked + 1);
 
   // incoming shout popup
   await open({ pending: true, alert: true }, 520, 400);

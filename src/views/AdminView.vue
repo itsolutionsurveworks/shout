@@ -537,7 +537,7 @@ onUnmounted(() => {
           <ScrollHint>
             <table class="w-full table-fixed text-sm">
               <thead class="sticky top-0 z-10 bg-surface">
-                <tr class="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
+                <tr class="text-left text-xs uppercase tracking-wide text-ink-muted">
                   <th class="w-[44%] px-3 py-2 font-medium">User</th>
                   <th class="w-[23%] px-2 py-2 font-medium">Department</th>
                   <th class="w-[18%] px-2 py-2 font-medium">Role</th>
@@ -702,7 +702,7 @@ onUnmounted(() => {
           <ScrollHint v-if="auditView === 'table'">
             <table class="w-full table-fixed text-sm">
               <thead class="sticky top-0 z-10 bg-surface">
-                <tr class="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
+                <tr class="text-left text-xs uppercase tracking-wide text-ink-muted">
                   <th class="w-[13%] px-3 py-2 font-medium">Time</th>
                   <th class="w-[23%] px-2 py-2 font-medium">From / To</th>
                   <th class="w-[37%] px-2 py-2 font-medium">Message</th>

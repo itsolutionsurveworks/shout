@@ -213,8 +213,9 @@ onUnmounted(() => {
         </button>
       </div>
       <LoadingRows v-if="!loaded && !items.length" />
-      <EmptyState v-else-if="!items.length" :icon="Megaphone" title="No shouts yet"
-        hint="You'll see them here when someone reaches you." />
+      <div v-else-if="!items.length" class="flex h-full items-center justify-center">
+        <EmptyState :icon="Megaphone" title="No shouts yet" hint="You'll see them here when someone reaches you." />
+      </div>
       <template v-for="g in groups" :key="g.id">
         <div v-if="g.sep" class="flex justify-center py-1">
           <span class="rounded-lg bg-surface/90 px-3 py-1 text-2xs font-medium uppercase text-ink-muted shadow-sm">{{ g.sep }}</span>

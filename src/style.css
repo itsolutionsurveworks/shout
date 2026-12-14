@@ -132,6 +132,14 @@ html[data-theme="default"] .hdr-fg,
 html[data-theme="default"] .hdr-fg-text { color: #fff; }
 html[data-theme="default"] .hdr-fg:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
+/* A pinned table heading keeps its line: a row border scrolls away in a collapsed table, a shadow stays. */
+thead.sticky th { box-shadow: inset 0 -1px 0 var(--color-line); }
+
+/* A list section folding: the row height goes to nothing, so what is below slides up with it. */
+.fold { display: grid; grid-template-rows: 1fr; }
+.fold-enter-active, .fold-leave-active { transition: grid-template-rows 0.24s ease, opacity 0.24s ease; }
+.fold-enter-from, .fold-leave-to { grid-template-rows: 0fr; opacity: 0; }
+
 /* The top bar's message pill and refresh button: the same soft shape, dark on the green bar. */
 .notice-pill,
 .refresh-btn {
@@ -162,7 +170,7 @@ html[data-theme="default"] .refresh-btn:hover:enabled { background: rgb(0 0 0 / 
 /* A problem stands out on any theme. */
 html .notice-pill[data-tone="error"] { background: var(--color-surface); color: #b91c1c; }
 html.dark .notice-pill[data-tone="error"] { color: #f87171; }
-.notice-strip { align-items: flex-start; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-ink); }
+.notice-strip { width: 100%; text-align: left; align-items: flex-start; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-ink); }
 .notice-strip > span:last-child { padding-top: 0.125rem; }
 .notice-strip[data-tone="error"] { color: #b91c1c; }
 html.dark .notice-strip[data-tone="error"] { color: #f87171; }

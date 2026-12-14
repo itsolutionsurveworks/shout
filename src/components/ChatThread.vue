@@ -237,8 +237,9 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
           </button>
         </div>
         <LoadingRows v-if="loading && !items.length" :rows="4" />
-        <EmptyState v-else-if="!items.length" :icon="Megaphone" title="No shouts yet"
-          :hint="canSend ? 'Type a message below or use a quick shout.' : undefined" />
+        <div v-else-if="!items.length && !pending" class="flex h-full items-center justify-center">
+          <EmptyState :icon="Megaphone" title="No shouts yet" :hint="canSend ? 'Type a message below or use a quick shout.' : undefined" />
+        </div>
         <template v-for="{ m, sep, first } in items" :key="m.key">
           <div v-if="sep" class="mt-2 flex justify-center">
             <span class="rounded-lg bg-surface/90 px-3 py-1 text-2xs font-medium uppercase text-slate-500 shadow-sm">{{ sep }}</span>

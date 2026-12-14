@@ -98,7 +98,11 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
         <ChevronDown class="h-3.5 w-3.5 transition-transform" :class="s.open ? '' : '-rotate-90'" />{{ s.label }}
         <span class="font-normal tabular-nums">· {{ s.rows.length }}</span>
       </button>
-      <button v-for="r in s.open ? s.rows : []" :key="r.target.kind + r.target.id" type="button" data-chat
+      <!-- Folding slides the rows away; they are only removed once it has finished. -->
+      <Transition name="fold">
+      <div v-if="s.open" class="fold">
+      <div class="min-h-0 overflow-hidden">
+      <button v-for="r in s.rows" :key="r.target.kind + r.target.id" type="button" data-chat
         class="flex w-full items-center gap-2 border-b border-slate-100 px-2.5 py-2 text-left hover:bg-slate-50"
         :class="isSel(r) ? 'bg-slate-100 hover:bg-slate-100' : ''" :aria-current="isSel(r) || undefined"
         @click="emit('select', r.target)" @keydown.down.prevent="moveFocus($event, 1)" @keydown.up.prevent="moveFocus($event, -1)">
@@ -122,6 +126,9 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
           </span>
         </span>
       </button>
+      </div>
+      </div>
+      </Transition>
       </section>
       <template v-if="!rows.length">
         <LoadingRows v-if="loading" />
