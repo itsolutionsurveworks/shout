@@ -181,6 +181,8 @@ const boot = (o) => `(() => {
   if (${!!o.alert || !!o.desktop}) {
     const label = ${!!o.alert} ? "alert" : "main";
     window.__tauriCalls = [];
+    // Sounds are logged among the window calls, so their order can be checked.
+    HTMLMediaElement.prototype.play = function () { window.__tauriCalls.push("sound " + this.src.split("/").pop()); return Promise.resolve(); };
     const win = window.__win = { width: 300, height: 300, maximized: false, resizable: false, min: null, listeners: {}, callbacks: {} };
     let next = 0;
     window.__TAURI_INTERNALS__ = {
@@ -831,6 +833,7 @@ try {
   const acks = calls.filter((c) => c.method === "PATCH" && c.body.status === "acknowledged");
   check("a double click acknowledges one shout only", acks.length === 1 && (await text()).includes("Second:"));
   check("the window was shown", (await js("window.__tauriCalls.some((c) => c.includes('show'))")));
+  check("the chime plays once the window is up", await js("(() => { const calls = window.__tauriCalls; const sound = calls.indexOf('sound chime.mp3'); return sound > calls.indexOf('plugin:window|show') && calls.includes('plugin:window|show'); })()"));
   const second = world.notes.find((n) => n.id === "n2");
   second.status = "acknowledged"; // as if pressed on another computer
   await push("UPDATE", second);

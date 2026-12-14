@@ -91,6 +91,14 @@ async function loadSender(id: string) {
   for (const item of queue.value) if (item.n.sender_id === id) item.sender = senders.get(id)!;
 }
 
+const chime = new Audio("/chime.mp3");
+chime.preload = "auto";
+// Played once the window is up: a page that is still hidden may hold the sound back.
+function playChime() {
+  chime.currentTime = 0;
+  chime.play().catch((e) => console.warn("Chime blocked", e?.message ?? e));
+}
+
 // The popup opens first; the sender's name and the "delivered" receipt follow. A shout must not
 // wait on two round trips before it appears.
 function enqueue(n: Notification) {
@@ -98,12 +106,12 @@ function enqueue(n: Notification) {
   seen.add(n.id);
   syncAppearance(); // in case light or dark was changed in the main window
   queue.value.push({ n, sender: senders.get(n.sender_id) ?? null });
-  new Audio("/chime.mp3").play().catch((e) => console.warn("Chime blocked", e?.message ?? e));
   // Size the hidden window to the new content first, then show it; show it even if sizing fails.
   nextTick().then(fitWindow)
     .catch((e) => console.error("Resize failed", e))
     .then(raiseWindow)
-    .catch((e) => console.error("Could not show the shout", e));
+    .catch((e) => console.error("Could not show the shout", e))
+    .then(playChime);
   loadSender(n.sender_id).catch((e) => console.error("Sender lookup failed", e));
   if (n.status === "sent") {
     supabase.from("notifications").update({ status: "delivered" }).eq("id", n.id)
