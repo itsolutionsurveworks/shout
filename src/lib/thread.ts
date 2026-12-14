@@ -1,5 +1,5 @@
 import { computed, ref, type Ref } from "vue";
-import { supabase, type Notification } from "./supabase";
+import { listen, supabase, type Notification } from "./supabase";
 import { cached } from "./cache";
 import { aggregateReceipt, type Receipt } from "./receipts";
 import { onActive } from "./active";
@@ -185,7 +185,7 @@ export function useThread(meId: Ref<string> | string, showsGroups: () => boolean
     // Realtime is the fast path; a light refetch (and on window focus) guarantees replies
     // still show up if an event is dropped.
     start() {
-      channel.subscribe((s) => { if (s === "SUBSCRIBED") quietLoad(); });
+      listen(channel, (s) => { if (s === "SUBSCRIBED") quietLoad(); });
       // Egress: no polling timer. Realtime pushes changes; this refetches when the app becomes active.
       offActive = onActive(quietLoad);
     },

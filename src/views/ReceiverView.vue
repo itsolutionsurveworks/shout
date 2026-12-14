@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
 import { CheckCheck, Clock } from "lucide-vue-next";
-import { supabase, type Notification, type Profile } from "../lib/supabase";
+import { listen, supabase, type Notification, type Profile } from "../lib/supabase";
 import { onRefresh } from "../lib/refresh";
 import { onActive } from "../lib/active";
 import { cached, isFresh, markFetched, MINUTES } from "../lib/cache";
@@ -184,7 +184,7 @@ onDeactivated(() => offRefresh?.());
 let offActive: (() => void) | undefined;
 onMounted(() => {
   toBottom(); // the cached history opens at the newest shout
-  channel.subscribe((s) => { if (s === "SUBSCRIBED") loadQuietly(); });
+  listen(channel, (s) => { if (s === "SUBSCRIBED") loadQuietly(); });
   offActive = onActive(loadQuietly); // egress: no polling timer
 });
 onUnmounted(() => {

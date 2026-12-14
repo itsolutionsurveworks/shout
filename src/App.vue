@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
-import { isAdminRole, supabase, type HeaderMessage, type Profile } from "./lib/supabase";
+import { isAdminRole, listen, supabase, type HeaderMessage, type Profile } from "./lib/supabase";
 import { onlineIds, startPresence, stopPresence } from "./lib/presence";
 import { checkForUpdates, startUpdateChecks, stopUpdateChecks, updateActivity, updateNotice } from "./lib/updater";
 import { applyTheme, isThemeKey, THEMES, type ThemeKey } from "./lib/themes";
@@ -166,8 +166,8 @@ watch(() => me.value?.id, (id) => {
         if (me.value?.id !== id) return;
         me.value = { ...me.value, ...(payload.new as Profile) };
         cachedProfile.value = me.value;
-      })
-    .subscribe();
+      });
+  listen(profileChannel);
 }, { immediate: true });
 // An account that stops being an admin must not be left on a tab it can no longer see.
 watch(() => me.value?.role, (role) => { if (!isAdminRole(role)) tab.value = "people"; });
@@ -201,14 +201,14 @@ onMounted(async () => {
   // Theme changes from a developer reach every open window immediately.
   themeChannel = supabase.channel("app-theme")
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_theme" },
-      (payload) => setTheme(payload.new.theme_key))
-    .subscribe();
+      (payload) => setTheme(payload.new.theme_key));
+  listen(themeChannel);
   // The popup window shows no header, so only the main window follows these.
   if (!isAlertWindow) {
     headerChannel = supabase.channel("app-header")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "header_message" },
-        (payload) => { headerMessage.value = payload.new as HeaderMessage; markFetched("header"); })
-      .subscribe();
+        (payload) => { headerMessage.value = payload.new as HeaderMessage; markFetched("header"); });
+    listen(headerChannel);
     // Catch up on anything missed while the app was hidden, but only once the cached copy has aged.
     offActive = onActive(() => {
       if (!isFresh("header", 30 * MINUTES)) void loadHeaderMessage();
@@ -218,8 +218,8 @@ onMounted(async () => {
     // A developer's "Push update" changes this row; every open app checks for the new release now.
     updateChannel = supabase.channel("app-update")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_update" },
-        () => void checkForUpdates())
-      .subscribe();
+        () => void checkForUpdates());
+    listen(updateChannel);
   }
   // Paint from the cache first: the saved theme, and the saved profile when it belongs to the stored session.
   // Fresh data then replaces these values as soon as the requests finish.

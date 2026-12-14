@@ -17,6 +17,6 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     // Cargo writes build artifacts under src-tauri/target; watching them causes EBUSY crashes.
-    watch: { ignored: ["**/src-tauri/**"] },
+    watch: { ignored: ["**/src-tauri/**", "**/tests/**"] },
   },
 });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-import { supabase, type Notification, type Profile } from "../lib/supabase";
+import { listen, supabase, type Notification, type Profile } from "../lib/supabase";
 import UserAvatar from "../components/UserAvatar.vue";
 import MessageContent from "../components/MessageContent.vue";
 import { clampShout, maxFor, SHOUT_MAX } from "../lib/limits";
@@ -249,7 +249,7 @@ function connect() {
         if (n.status === "acknowledged" && queue.value.some((item) => item.n.id === n.id)) void dismiss(n.id);
       });
   channel = ch;
-  ch.subscribe((status) => {
+  listen(ch, (status) => {
     if (ch !== channel) return; // a replaced channel reporting that it closed
     if (status === "SUBSCRIBED") { retries = 0; return loadPending(); } // also re-runs after reconnects
     if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {

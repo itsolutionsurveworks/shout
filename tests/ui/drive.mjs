@@ -168,9 +168,10 @@ const boot = (o) => `(() => {
       if (typeof raw !== "string") return;
       const [joinRef, ref, topic, event, payload] = JSON.parse(raw);
       const push = (m) => setTimeout(() => this.onmessage && this.onmessage({ data: JSON.stringify(m) }), 10);
+      if (event === "access_token") for (const s of window.__subs || []) if (s.topic === topic) s.token = payload.access_token;
       if (event !== "phx_join" && event !== "heartbeat") return;
       const changes = (payload.config && payload.config.postgres_changes) || [];
-      (window.__subs ||= []).push({ topic, changes, send: push });
+      (window.__subs ||= []).push({ topic, changes, send: push, token: payload.access_token });
       push([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: changes.map((c, i) => ({ ...c, id: i + 1 })) } }]);
       if (topic.endsWith("office-presence")) push([joinRef, null, topic, "presence_state", Object.fromEntries(online.map((id) => [id, { metas: [{ phx_ref: id }] }]))]);
     }
@@ -514,6 +515,30 @@ try {
   check("the arrow keys move it", (await listWidth()) === 306);
   await restart();
   check("and the width is remembered", (await listWidth()) === 306);
+
+  // Every live connection has to be joined as the signed-in user. Joined as nobody, row security sends it
+  // nothing and says nothing about it, so shouts only turn up with the backup check minutes later.
+  const nobody = () => js(`(window.__subs || []).filter((s) => s.changes.length && s.token !== "x.y.z").map((s) => s.topic.replace("realtime:", "")).join(", ")`);
+  const joinedAs = async (who) => { const bad = await nobody(); check(`${who} listens as the signed-in user${bad ? " (not: " + bad + ")" : ""}`, !bad && await js("(window.__subs || []).some((s) => s.changes.length)")); };
+  // Checked after a restart: that is the everyday start, with the profile already saved on the computer.
+  const again = async () => {
+    await js("window.__old = 1");
+    await cdp("Page.reload");
+    for (let i = 0; i < 100 && !(await js("!window.__old && (window.__subs || []).some((s) => s.changes.length)").catch(() => false)); i++) await sleep(100);
+    await sleep(1200);
+  };
+  await open({ pending: true, alert: true }, 520, 400);
+  await again();
+  await joinedAs("the popup");
+  await open({}, 900, 639);
+  await again();
+  await clickText("button", "Ana Cruz");
+  await clickText("header button", "Manage");
+  await sleep(600);
+  await joinedAs("the main window");
+  await open({ role: "receiver" }, 450, 679);
+  await again();
+  await joinedAs("the receiver window");
 
   // dates from an earlier year are written in full
   await open({}, 1040, 639);

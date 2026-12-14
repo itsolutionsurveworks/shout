@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
 import { ChevronDown, ChevronLeft, ChevronRight, Code, PanelLeftClose, PanelLeftOpen, Plus, ScrollText, UserRound, UsersRound } from "lucide-vue-next";
-import { supabase, type HeaderMessage, type Profile, type Role } from "../lib/supabase";
+import { listen, supabase, type HeaderMessage, type Profile, type Role } from "../lib/supabase";
 import DevPanel from "../components/dev/DevPanel.vue";
 import AuditChats from "../components/audit/AuditChats.vue";
 import { LOG_COLUMNS } from "../components/audit/conversations";
@@ -454,7 +454,7 @@ if (props.isDev) channel.on("postgres_changes", { event: "*", schema: "public", 
 // Safety net for dropped realtime events and for returning to the window.
 let offActive: (() => void) | undefined;
 onMounted(() => {
-  channel.subscribe();
+  listen(channel);
   // Egress: no polling timer. Returning to the app refetches only when the cached lists are older than ADMIN_TTL;
   // live edits (people, groups, memberships) arrive through Realtime and always reload.
   offActive = onActive(() => { if (!(users.value.length && isFresh("admin:people", ADMIN_TTL))) refresh(); });
