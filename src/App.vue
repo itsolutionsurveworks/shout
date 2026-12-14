@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { LogicalSize } from "@tauri-apps/api/dpi";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { isAdminRole, supabase, type HeaderMessage, type Profile } from "./lib/supabase";
-import { startPresence, stopPresence } from "./lib/presence";
+import { onlineIds, startPresence, stopPresence } from "./lib/presence";
 import { checkForUpdates, startUpdateChecks, stopUpdateChecks, updateActivity, updateNotice } from "./lib/updater";
 import { applyTheme, isThemeKey, THEMES, type ThemeKey } from "./lib/themes";
 import { onRefresh, refreshAll, refreshedAt, refreshing, refreshState, refreshStep } from "./lib/refresh";
+import { fitWindow, rememberWindowSize, type ViewKey } from "./lib/windowSize";
 import { cached, clearCache, isFresh, markFetched, MINUTES } from "./lib/cache";
 import { onActive } from "./lib/active";
 import { useEscape } from "./lib/dismiss";
@@ -18,9 +18,10 @@ import AdminView from "./views/AdminView.vue";
 import NotificationModal from "./views/NotificationModal.vue";
 import ProfileModal from "./views/ProfileModal.vue";
 import UserAvatar from "./components/UserAvatar.vue";
-import BuildFooter from "./components/BuildFooter.vue";
+import WhatsNew from "./components/WhatsNew.vue";
+import VersionLine from "./components/VersionLine.vue";
 import AppButton from "./components/ui/AppButton.vue";
-import { Code, LogOut, Menu, RotateCw, ShieldCheck, UserRoundPen, Users } from "lucide-vue-next";
+import { ChevronDown, LogOut, RotateCw, Settings, Sparkles, UserRoundPen, Users } from "lucide-vue-next";
 
 // The "alert" window is a small frameless popup that shows only the shout modal.
 // It runs this same app, so it renders just NotificationModal instead of the dashboard.
@@ -42,7 +43,7 @@ const reload = () => location.reload();
 // Cached so the header message is still shown on launch while the fresh copy loads.
 const headerMessage = cached<HeaderMessage | null>("header", null);
 
-// Shared message shown left of the refresh button. Only developers can change it.
+// Shared message shown in the top bar. Only developers can change it.
 // Loaders return the error (if any) instead of throwing, so the refresh button can report failures.
 async function loadHeaderMessage() {
   const { data, error } = await supabase.from("header_message").select("message, enabled").eq("id", 1).single();
@@ -52,28 +53,24 @@ async function loadHeaderMessage() {
   return null;
 }
 
-// Status line, highest priority first:
-// live update step (e.g. "Downloading 0.1.8 · 42%") > live refresh step > update result (ready / failed)
-// > dev message if enabled > last refresh result.
-const timeFormat: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" };
-const statusLine = computed(() => {
+// The top bar says something only when there is something to say, highest priority first:
+// server unreachable > update downloading or installing > update failed > refresh failed > header message.
+// A routine update check and a routine refresh show only as the spinning refresh button.
+const notice = computed<{ text: string; error: boolean } | null>(() => {
   if (unreachable.value) return { text: "Can't reach the server. Showing saved data.", error: true };
-  if (updateActivity.value) return { text: updateActivity.value, error: false };
-  if (refreshState.value === "fetching") return { text: refreshStep.value || "Fetching…", error: false };
+  const activity = updateActivity.value;
+  if (activity && !activity.startsWith("Checking")) return { text: activity, error: false };
   if (updateNotice.value) return updateNotice.value;
+  if (refreshState.value === "error") return { text: "Refresh failed. Try again.", error: true };
   if (headerMessage.value?.enabled && headerMessage.value.message) return { text: headerMessage.value.message, error: false };
-  const stamp = refreshedAt.value ? ` · ${refreshedAt.value.toLocaleString([], timeFormat)}` : "";
-  if (refreshState.value === "error") return { text: `Refresh failed${stamp}`, error: true };
-  return { text: `Up to date${stamp}`, error: false };
+  return null;
 });
 
-// Receivers have no status text in their header, so it is shown as a strip under it, and only when
-// there is something to say.
-const receiverNotice = computed(() => {
-  if (me.value?.role !== "receiver") return false;
-  const installing = !!updateActivity.value && !updateActivity.value.startsWith("Checking");
-  return unreachable.value || installing || !!updateNotice.value || refreshState.value === "error"
-    || !!(headerMessage.value?.enabled && headerMessage.value.message);
+const timeFormat: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" };
+const refreshTitle = computed(() => {
+  if (refreshState.value === "fetching") return refreshStep.value || "Refreshing…";
+  const at = refreshedAt.value?.toLocaleString([], timeFormat);
+  return at ? `Refresh everything · last updated ${at}` : "Refresh everything";
 });
 
 // App theme (seasonal/occasion colors). Set by developers in the Dev panel; applied to everyone live.
@@ -129,38 +126,27 @@ async function loadProfile(userId: string | null) {
   return null;
 }
 
-// The window is not resizable (tauri.conf.json): each view has a fixed size, applied when the view changes.
-// People and Admin share one frame, so switching tabs never resizes the window.
-const DEFAULT_CONTENT: Record<"login" | "main" | "admin" | "receiver", [number, number]> = {
-  login: [300, 300],
-  main: [800, 560],
-  admin: [920, 560],
-  receiver: [400, 560],
-};
-const MIN_WIDTH = 300;
-const MIN_HEIGHT = 300;
-
-const viewKey = computed<keyof typeof DEFAULT_CONTENT>(() => {
+const viewKey = computed<ViewKey>(() => {
   if (!me.value) return "login";
   if (me.value.role === "receiver") return "receiver";
   return isAdminRole(me.value.role) ? "admin" : "main";
 });
 const header = ref<HTMLElement | null>(null);
-let lastView = "";
 
-async function fitWindow() {
-  if (isAlertWindow || !("__TAURI_INTERNALS__" in window)) return;
-  const view = viewKey.value;
-  if (view === lastView) return;
-  lastView = view;
-  let [width, contentHeight] = DEFAULT_CONTENT[view];
-  const headerHeight = header.value?.offsetHeight ?? 0;
-  const win = getCurrentWindow();
-  await win.setSize(new LogicalSize(width, contentHeight + headerHeight));
-  await win.center();
+// Sized once the screen is really there: while loading there is no top bar to measure yet.
+watch([viewKey, loading], () => nextTick(() => {
+  if (isAlertWindow || loading.value || !("__TAURI_INTERNALS__" in window)) return;
+  void fitWindow(viewKey.value, header.value?.offsetHeight ?? 0);
+}));
+
+const menuButton = ref<HTMLButtonElement | null>(null);
+const showWhatsNew = ref(false);
+// Closing the menu would drop keyboard focus, so it goes back to the button that opened it.
+function fromMenu(open: () => void) {
+  menuOpen.value = false;
+  menuButton.value?.focus();
+  open();
 }
-
-watch([viewKey, loading], () => nextTick(fitWindow));
 
 // My own name, role or photo changed (by an admin, or on another computer): apply it straight away.
 watch(() => me.value?.id, (id) => {
@@ -182,9 +168,10 @@ watch(() => me.value?.role, (role) => { if (!isAdminRole(role)) tab.value = "peo
 let sub: { unsubscribe(): void } | null = null;
 let offRefresh: (() => void) | null = null;
 let offActive: (() => void) | undefined;
+let offResize: (() => void) | undefined;
 onMounted(async () => {
   if ("__TAURI_INTERNALS__" in window && !isAlertWindow) {
-    await getCurrentWindow().setMinSize(new LogicalSize(MIN_WIDTH, MIN_HEIGHT));
+    void rememberWindowSize().then((stop) => (offResize = stop)).catch((e) => console.warn("Window size is not remembered", e));
     // Only the main window checks for updates; the alert popup is short-lived.
     startUpdateChecks();
   }
@@ -283,6 +270,7 @@ onUnmounted(() => {
   offRefresh?.();
   sub?.unsubscribe();
   offActive?.();
+  offResize?.();
   if (themeChannel) void supabase.removeChannel(themeChannel);
   if (headerChannel) void supabase.removeChannel(headerChannel);
   if (profileChannel) void supabase.removeChannel(profileChannel);
@@ -329,7 +317,7 @@ async function logout() {
   <NotificationModal v-if="isAlertWindow && me" :me="me" />
   <div v-else-if="isAlertWindow" />
   <div v-else class="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--theme-bg)] text-slate-900">
-  <!-- Decorative theme layer: sits behind the header, content and footer (those are raised with z-10) -->
+  <!-- Decorative theme layer: sits behind the header and content (those are raised with z-10) -->
   <div v-if="themeOverlay !== 'none'" :class="`theme-overlay theme-overlay--${themeOverlay}`" aria-hidden="true" />
   <div v-if="loading" class="flex flex-1 flex-col items-center justify-center gap-3 bg-white" role="status" aria-label="Loading">
     <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-600/20 border-t-emerald-600" />
@@ -345,63 +333,64 @@ async function logout() {
   </div>
   <LoginView v-else-if="!me" />
   <div v-else class="flex min-h-0 flex-1 flex-col">
-    <!-- Browser-style tab strip: the active tab rises into the white toolbar below it -->
-    <header ref="header" class="relative z-30 flex shrink-0 items-end justify-between bg-[var(--theme-header)] pr-3 pt-2">
-      <div class="flex items-end self-stretch">
-        <span v-if="themeBadge" class="mb-2 ml-3 self-center text-base leading-none" aria-hidden="true">{{ themeBadge }}</span>
-        <div v-if="me.role === 'receiver'" class="pointer-events-none absolute bottom-1.5 left-3 top-2 flex items-center gap-2">
-          <UserAvatar :user="me" size-class="h-8 w-8" />
-          <span class="hdr-fg-text max-w-[220px] truncate text-sm font-bold uppercase tracking-wider text-slate-800">{{ me.full_name }}</span>
-        </div>
-        <!-- Tabs span the same width as the admin sidebar so the Admin tab's right edge lines up with it -->
-        <nav v-if="me.role !== 'receiver'" class="flex items-end gap-1 pl-3 text-sm"
-          :class="isAdminRole(me.role) ? 'w-[22%] min-w-[190px] max-w-[250px]' : 'w-[9%] min-w-[120px] max-w-[145px]'">
-          <button class="relative flex flex-1 items-center justify-center whitespace-nowrap rounded-t-lg py-2 font-medium uppercase transition-colors"
-            :class="[isAdminRole(me.role) ? 'px-3' : 'px-2', tab === 'people' ? 'bg-white text-slate-900' : 'hdr-fg text-slate-600 hover:bg-slate-300/60']"
-            @click="tab = 'people'"><Users class="mr-1.5 h-3.5 w-3.5 shrink-0" />People</button>
-          <button v-if="isAdminRole(me.role)" class="relative flex flex-1 items-center justify-center whitespace-nowrap rounded-t-lg py-2 font-medium uppercase transition-colors"
-            :class="[isAdminRole(me.role) ? 'px-3' : 'px-2', tab === 'admin' ? 'bg-white text-slate-900' : 'hdr-fg text-slate-600 hover:bg-slate-300/60']"
-            @click="tab = 'admin'"><component :is="me.role === 'developer' ? Code : ShieldCheck" class="mr-1.5 h-3.5 w-3.5 shrink-0" />{{ me.role === 'developer' ? 'Dev' : 'Admin' }}</button>
-        </nav>
-      </div>
-      <div class="relative mb-1.5 flex items-center gap-1 text-sm">
-        <span v-if="me.role !== 'receiver'" :title="statusLine.text" role="status"
-          class="mr-1 max-w-[260px] truncate text-xs"
-          :class="statusLine.error ? 'text-red-600' : 'hdr-fg-text text-slate-600'">{{ statusLine.text }}</span>
-        <button class="hdr-fg mr-3 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-60"
-          title="Refresh everything" aria-label="Refresh" :disabled="refreshing" @click="onRefreshClick">
-          <RotateCw class="h-5 w-5" :class="{ 'animate-spin': refreshing }" />
-        </button>
-        <button v-if="me.role === 'receiver'" class="hdr-fg rounded-md p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900" title="Menu"
-          aria-label="Menu" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
-          <Menu class="h-5 w-5" />
-        </button>
-        <button v-else class="flex items-center gap-2 rounded-md border border-white/25 px-2 py-1 hover:opacity-80" title="Account menu"
-          aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+    <header ref="header" class="relative z-30 flex h-bar shrink-0 items-center gap-2 bg-[var(--theme-header)] px-3">
+      <span v-if="themeBadge" class="text-base leading-none" aria-hidden="true">{{ themeBadge }}</span>
+      <p v-if="me.role === 'receiver'" class="hdr-fg-text flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-700">
+        <span class="h-2 w-2 rounded-full bg-emerald-300 ring-1 ring-emerald-700" />{{ onlineIds.size }} online
+      </p>
+      <nav v-else class="flex shrink-0 items-center gap-1">
+        <button type="button" :aria-current="tab === 'people' ? 'page' : undefined"
+          class="flex h-control items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors"
+          :class="tab === 'people' ? 'bg-white text-slate-900' : 'hdr-fg text-slate-600 hover:bg-slate-300/60'"
+          @click="tab = 'people'"><Users class="h-3.5 w-3.5" />People</button>
+        <button v-if="isAdminRole(me.role)" type="button" :aria-current="tab === 'admin' ? 'page' : undefined"
+          class="flex h-control items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors"
+          :class="tab === 'admin' ? 'bg-white text-slate-900' : 'hdr-fg text-slate-600 hover:bg-slate-300/60'"
+          @click="tab = 'admin'"><Settings class="h-3.5 w-3.5" />Manage</button>
+      </nav>
+      <p role="status" class="min-w-0 flex-1 truncate text-right text-xs">
+        <span v-if="notice && me.role !== 'receiver'" :title="notice.text"
+          :class="notice.error ? 'rounded-md bg-red-50 px-2 py-1 text-red-700' : 'hdr-fg-text text-slate-700'">{{ notice.text }}</span>
+      </p>
+      <button type="button" class="hdr-fg flex h-control w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-60"
+        :title="refreshTitle" aria-label="Refresh" :disabled="refreshing" @click="onRefreshClick">
+        <RotateCw class="h-4 w-4" :class="{ 'animate-spin': refreshing }" />
+      </button>
+      <div class="relative flex shrink-0">
+        <button ref="menuButton" type="button" class="hdr-fg flex h-9 items-center gap-2 rounded-md px-1.5 text-slate-800 hover:bg-slate-100"
+          title="Account menu" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
           <UserAvatar :user="me" size-class="h-7 w-7" />
-          <span class="flex flex-col items-start leading-tight">
-            <span class="hdr-fg-text font-medium">{{ me.full_name }}</span>
-            <span class="hdr-fg-text text-[10px] opacity-75">{{ me.department }}</span>
-          </span>
+          <span class="max-w-[170px] truncate text-xs font-medium">{{ me.full_name }}</span>
+          <ChevronDown class="h-3.5 w-3.5 opacity-70" />
         </button>
         <div v-if="menuOpen" class="fixed inset-0 z-10" @click="menuOpen = false" />
         <div v-if="menuOpen" role="menu"
-          class="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-slate-800 shadow-lg">
-          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-slate-100"
-            @click="menuOpen = false; showProfile = true">
-            <UserRoundPen class="h-4 w-4 text-slate-500" /> Edit profile
+          class="absolute right-0 top-full z-20 mt-1 w-64 overflow-hidden rounded-lg border border-line bg-surface py-1 text-ink shadow-lg">
+          <div class="border-b border-line-soft px-3 pb-2 pt-1">
+            <p class="truncate text-xs font-semibold">{{ me.full_name }}</p>
+            <p class="truncate text-2xs text-ink-muted">{{ me.department }}</p>
+          </div>
+          <button role="menuitem" class="mt-1 flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-slate-100"
+            @click="fromMenu(() => (showProfile = true))">
+            <UserRoundPen class="h-4 w-4 text-ink-muted" /> Edit profile
           </button>
-          <div class="my-1 border-t border-slate-100" />
-          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-red-600 hover:bg-red-50"
+          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-slate-100"
+            @click="fromMenu(() => (showWhatsNew = true))">
+            <Sparkles class="h-4 w-4 text-ink-muted" /> What's new
+          </button>
+          <div class="my-1 border-t border-line-soft" />
+          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 hover:bg-red-50"
             @click="menuOpen = false; logout()">
             <LogOut class="h-4 w-4" /> Sign out
           </button>
+          <VersionLine class="border-t border-line-soft px-3 pb-1 pt-2" />
         </div>
       </div>
     </header>
-    <p v-if="receiverNotice" role="status" :title="statusLine.text"
+    <!-- The receiver window is too narrow to fit a message in the bar, so it gets its own line. -->
+    <p v-if="notice && me.role === 'receiver'" role="status" :title="notice.text"
       class="relative z-10 shrink-0 truncate border-b px-4 py-1.5 text-center text-xs"
-      :class="statusLine.error ? 'border-red-100 bg-red-50 text-red-600' : 'border-slate-200 bg-slate-50 text-slate-700'">{{ statusLine.text }}</p>
+      :class="notice.error ? 'border-red-100 bg-red-50 text-red-600' : 'border-line bg-surface-muted text-slate-700'">{{ notice.text }}</p>
 
     <main id="app-main" class="relative z-10 flex min-h-0 flex-1">
       <!-- Receivers see their shout history here; new shouts still arrive in their popup window. -->
@@ -413,11 +402,7 @@ async function logout() {
           :header-message="headerMessage" @header-saved="headerMessage = $event" />
       </KeepAlive>
     </main>
-    <!-- Build footer spans the full window width on the People and Admin views (receivers have it in their own bar) -->
-    <footer v-if="me.role !== 'receiver'"
-      class="relative z-10 flex shrink-0 justify-center border-t border-slate-200 bg-white px-5 py-1.5">
-      <BuildFooter auto-open />
-    </footer>
+    <WhatsNew v-model:open="showWhatsNew" />
     <ProfileModal v-if="showProfile" :me="me" @close="showProfile = false"
       @saved="onAvatarSaved" />
   </div>

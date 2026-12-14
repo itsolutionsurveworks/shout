@@ -2,12 +2,10 @@
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
 import { CheckCheck, Clock } from "lucide-vue-next";
 import { supabase, type Notification, type Profile } from "../lib/supabase";
-import { onlineIds } from "../lib/presence";
 import { onRefresh } from "../lib/refresh";
 import { onActive } from "../lib/active";
 import { cached, isFresh, markFetched, MINUTES } from "../lib/cache";
 import { dayLabel } from "../lib/thread";
-import BuildFooter from "../components/BuildFooter.vue";
 import MessageContent from "../components/MessageContent.vue";
 
 // Receiver's home: the same chat look as the sender, but showing only incoming shouts.
@@ -221,14 +219,6 @@ onUnmounted(() => {
           </div>
         </div>
       </template>
-    </div>
-
-    <div class="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-100 px-4 py-2 text-xs text-slate-500">
-      <BuildFooter auto-open />
-      <span class="flex shrink-0 items-center gap-1.5 font-medium text-slate-700">
-        <span class="h-2 w-2 rounded-full bg-emerald-500" />
-        {{ onlineIds.size }} online
-      </span>
     </div>
   </div>
 </template>

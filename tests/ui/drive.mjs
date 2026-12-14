@@ -142,6 +142,8 @@ const boot = (o) => `(() => {
       expires_at: Math.floor(Date.now() / 1000) + ${o.expired ? -600 : 86400},
       user: { id: "${ME}", aud: "authenticated", email: "riza@example.test", user_metadata: {} } }));
     if (${!o.whatsNew}) localStorage.setItem("oas-changelog-seen", "${VERSION}");
+    const size = ${JSON.stringify(o.savedSize ?? null)};
+    if (size) localStorage.setItem("oas-window:" + size.view, JSON.stringify({ width: size.width, height: size.height, maximized: false }));
   }
   const online = ${JSON.stringify([ME, ANA, BEN])};
   window.WebSocket = class {
@@ -159,12 +161,33 @@ const boot = (o) => `(() => {
     }
     close() { this.readyState = 3; setTimeout(() => this.onclose && this.onclose({ code: 1000 }), 0); }
   };
-  if (${!!o.alert}) {
+  if (${!!o.alert || !!o.desktop}) {
+    const label = ${!!o.alert} ? "alert" : "main";
     window.__tauriCalls = [];
+    const win = window.__win = { width: 300, height: 300, maximized: false, resizable: false, min: null, listeners: {}, callbacks: {} };
+    let next = 0;
     window.__TAURI_INTERNALS__ = {
-      metadata: { currentWindow: { label: "alert" }, currentWebview: { label: "alert", windowLabel: "alert" } },
-      transformCallback: () => 1,
-      invoke: async (cmd) => { window.__tauriCalls.push(cmd); return null; },
+      metadata: { currentWindow: { label }, currentWebview: { label, windowLabel: label } },
+      transformCallback: (cb) => { win.callbacks[++next] = cb; return next; },
+      invoke: async (cmd, args) => {
+        window.__tauriCalls.push(cmd);
+        const value = args && args.value !== undefined ? JSON.parse(JSON.stringify(args.value)) : undefined;
+        const logical = value && value.Logical;
+        switch (cmd) {
+          case "plugin:window|set_size": win.width = logical.width; win.height = logical.height; return null;
+          case "plugin:window|set_min_size": win.min = logical; return null;
+          case "plugin:window|set_resizable": win.resizable = value; return null;
+          case "plugin:window|maximize": win.maximized = true; return null;
+          case "plugin:window|unmaximize": win.maximized = false; return null;
+          case "plugin:window|is_maximized": return win.maximized;
+          case "plugin:window|is_minimized": return false;
+          case "plugin:window|scale_factor": return 1;
+          case "plugin:window|inner_size": return { width: win.width, height: win.height };
+          case "plugin:window|current_monitor": return { name: "m", scaleFactor: 1, position: { x: 0, y: 0 }, size: { width: 1920, height: 1080 }, workArea: { position: { x: 0, y: 0 }, size: { width: 1920, height: 1040 } } };
+          case "plugin:event|listen": win.listeners[args.event] = args.handler; return args.handler;
+          default: return null;
+        }
+      },
     };
   }
 })();`;
@@ -240,7 +263,7 @@ try {
 
   // admin screens
   await cdp("Emulation.setDeviceMetricsOverride", { width: 920, height: 604, deviceScaleFactor: 1, mobile: false });
-  await clickText("header button", "Dev");
+  await clickText("header button", "Manage");
   await shot("04-users");
   check("own role cannot be changed", await js(`[...document.querySelectorAll('tbody tr')].find((r) => r.innerText.includes('riza@')).querySelector('select').disabled`));
   await clickText("aside button", "Groups");
@@ -259,6 +282,53 @@ try {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 800, height: 604, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
   check("chat is still at the newest message after switching tabs", await atBottom());
+
+  // the frame: one slim bar, no footer, What's new in the account menu
+  await open({}, 800, 604);
+  check("the top bar is slim and there is no footer", await js("document.querySelector('header').offsetHeight === 44 && !document.querySelector('footer')"));
+  check("nothing is said while all is well", (await js("document.querySelector('header [role=status]').textContent.trim()")) === "");
+  await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
+  await shot("19-menu");
+  check("the menu shows the version", (await js("document.querySelector('[role=menu]').textContent")).includes(`v${VERSION}`));
+  await clickText("[role=menuitem]", "What's new");
+  check("What's new opens from the menu", await js("!!document.querySelector('[role=dialog]')"));
+  await key("Escape");
+  check("and focus returns to the account button", (await js("document.activeElement.title")) === "Account menu");
+  await open({ role: "sender", header: "Fire drill at 3 PM" }, 800, 604);
+  check("the header message is shown in the bar", (await js("document.querySelector('header').textContent")).includes("Fire drill at 3 PM"));
+
+  // window size, against the stand-in desktop shell (the real window still needs trying by hand)
+  const win = (expr) => js(`(() => { const w = window.__win; return ${expr}; })()`);
+  const sized = (width, height) => win(`w.width === ${width} && w.height === ${height}`);
+  const resize = async (width, height, maximized = false) => {
+    await js(`(() => { const w = window.__win; w.maximized = ${maximized}; if (!${maximized}) { w.width = ${width}; w.height = ${height}; }
+      w.callbacks[w.listeners["tauri://resize"]]({ event: "tauri://resize", id: 1, payload: { width: ${width}, height: ${height} } }); })()`);
+    await sleep(900);
+  };
+  await open({ signedOut: true, desktop: true }, 300, 300);
+  check("the sign-in window is fixed at 300x300", await win("!w.resizable && w.width === 300 && w.height === 300"));
+  await open({ desktop: true }, 800, 604);
+  check("signed in: resizable, never below 920x604 for a developer", (await sized(920, 604)) && (await win("w.resizable && w.min.width === 920 && w.min.height === 604")));
+  await resize(1200, 800);
+  check("a new size is remembered", (await js("JSON.parse(localStorage.getItem('oas-window:admin')).width")) === 1200);
+  await resize(1920, 1040, true);
+  check("maximizing keeps the size to restore to", await js("(() => { const s = JSON.parse(localStorage.getItem('oas-window:admin')); return s.maximized && s.width === 1200; })()"));
+  await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
+  await clickText("[role=menuitem]", "Sign out");
+  await sleep(700);
+  check("signing out restores and locks the small window", await win("!w.maximized && !w.resizable && w.width === 300 && w.height === 300"));
+  check("and keeps the remembered size for next time", await js("!!localStorage.getItem('oas-window:admin')"));
+  await open({ desktop: true, role: "receiver", savedSize: { view: "receiver", width: 520, height: 700 } }, 520, 700);
+  check("the remembered size comes back on the next start", await sized(520, 700));
+
+  // how the screens stretch when the window is made bigger
+  await open({}, 1280, 800);
+  await clickText("button", "Ana Cruz");
+  await shot("20-chat-large");
+  await clickText("header button", "Manage");
+  await shot("21-manage-large");
+  await open({ role: "receiver" }, 900, 800);
+  await shot("22-receiver-large");
 
   // panels, popovers and the profile dialog
   await open({}, 800, 604);

@@ -2,7 +2,7 @@
 import { onMounted, onUnmounted, ref } from "vue";
 import appIcon from "../../src-tauri/icons/128x128.png";
 import { REMEMBERED_EMAIL_KEY, supabase } from "../lib/supabase";
-import BuildFooter from "../components/BuildFooter.vue";
+import VersionLine from "../components/VersionLine.vue";
 
 const email = ref(localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? "");
 const password = ref("");
@@ -67,6 +67,6 @@ async function login() {
         {{ error }}
       </div>
     </Transition>
-    <BuildFooter plain class="absolute inset-x-0 bottom-2 text-center" />
+    <VersionLine class="absolute inset-x-0 bottom-2" />
   </div>
 </template>

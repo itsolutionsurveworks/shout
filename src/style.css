@@ -108,6 +108,7 @@ html[data-theme="default"] .hdr-fg:hover { background: rgba(255, 255, 255, 0.18)
   }
   /* The ring is green, so it turns white on the green bars. */
   html[data-theme="default"] header .hdr-fg:focus-visible,
+  html[data-theme="default"] header nav button:focus-visible,
   .on-dark :focus-visible { outline-color: #fff; }
 }
 

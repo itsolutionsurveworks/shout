@@ -692,7 +692,7 @@ onUnmounted(() => {
               Showing the newest matches only. Narrow the search to see older ones.
             </p>
           </ScrollHint>
-          <!-- Teleported to the app's main area so the panel spans the full height between the app header and footer, not just this card. -->
+          <!-- Teleported to the app's main area so the panel spans the full height below the top bar, not just this card. -->
           <Teleport to="#app-main">
             <Transition name="side-panel">
               <AuditInfo v-if="auditInfoRow?.group" :message="auditInfoRow.message" :sent-at="auditInfoRow.created_at"
