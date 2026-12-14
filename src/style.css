@@ -169,6 +169,12 @@ html.dark .notice-strip[data-tone="error"] { color: #f87171; }
 .notice-enter-active, .notice-leave-active { transition: opacity 0.18s, transform 0.18s; }
 .notice-enter-from, .notice-leave-to { opacity: 0; transform: translateY(-0.25rem); }
 
+/* Switching light and dark (lib/appearance.ts draws the circle); the sun or moon turns into place. */
+html.mode-switching::view-transition-old(root),
+html.mode-switching::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.mode-icon { animation: mode-icon 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes mode-icon { from { opacity: 0; transform: rotate(-120deg) scale(0.3); } }
+
 /* Browser-style tabs in the top bar. Every tab has the same shape, curved feet included, in a faint
    fill. One solid shape (the slider) slides behind the label of the open tab and runs into the band
    below the bar. Only a sliver separates the tabs, so the open one's feet reach over the closed one. */

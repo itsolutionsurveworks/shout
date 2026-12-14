@@ -15,13 +15,16 @@ export const CHANGELOG: Release[] = [
     version: "0.1.19",
     date: "2026-12-14",
     added: [
-      "Light and dark mode: it follows Windows, or choose your own under Appearance in your account menu",
+      "Light and dark mode: it follows Windows until you switch it with the sun or moon button at the top",
       "Resize or maximise the app, and drag the edge of the chat list to make it wider or narrower",
       "With no connection, the app still opens with your saved chats and tells you it cannot reach the server",
       "Receivers now see the message shown at the top of the app",
       "Press Esc to close pop-ups, panels and menus",
+      "Click a person's name at the top of a chat to see their profile",
+      "Chats are listed as Groups and People, and each section can be folded away",
     ],
     changed: [
+      "The app is now simply called Shout",
       "A new look: larger text and buttons, the same sizes on every screen, and clearer tabs",
       "The incoming shout pop-up is larger and easier to read",
       "Sign-in has a button to show your password, and says plainly what went wrong",

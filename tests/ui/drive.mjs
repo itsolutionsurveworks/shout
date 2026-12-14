@@ -667,6 +667,25 @@ try {
   await sleep(2000);
   check("and the button goes back to normal", !(await js("!!document.querySelector('header [data-done]')")));
 
+  // groups and people are listed apart
+  await open({}, 900, 639);
+  const sections = () => js("[...document.querySelectorAll('[data-chats] section')].map((s) => s.getAttribute('aria-label') + ':' + s.querySelectorAll('[data-chat]').length).join(' ')");
+  const shownSections = await sections();
+  check(`groups come first, then people, each with its own chats (${shownSections})`, /^Groups:1 People:\d$/.test(shownSections));
+  await shot("57-list-sections");
+  await js("document.querySelector('[data-chat]').focus()"); await key("ArrowDown");
+  check("the arrow keys carry on into the next section", await js("document.activeElement.hasAttribute('data-chat') && document.activeElement.closest('section').getAttribute('aria-label') === 'People'"));
+  await clickText("[data-chats] button[aria-expanded]", "Groups");
+  check("a section folds away", (await sections()).startsWith("Groups:0") && !(await text()).includes("Front Desk"));
+  await type('input[placeholder="Search chats"]', "front"); await sleep(200);
+  check("a search still finds what is folded", (await sections()).startsWith("Groups:1"));
+  await type('input[placeholder="Search chats"]', "");
+  await restart();
+  check("and it stays folded next time", (await sections()).startsWith("Groups:0"));
+  await clickText("[data-chats] button[aria-expanded]", "Groups");
+  await open({ role: "sender" }, 900, 639);
+  check("without groups it is one plain list", await js("!document.querySelector('[data-chats] button[aria-expanded]') && !!document.querySelector('[data-chat]')"));
+
   // one size for each job
   await open({}, 900, 639);
   const fontOf = (find) => js(`(() => { const el = ${find}; return el ? getComputedStyle(el).fontSize : "missing"; })()`);
@@ -771,6 +790,14 @@ try {
   await key("Escape");
   await sleep(300);
   check("Escape closes the group panel", !(await js(`[...document.querySelectorAll('h4')].some((h) => h.textContent.includes('Online ·'))`)));
+  await clickText("button", "Ana Cruz");
+  await js(`document.querySelector('[title="Contact info"]').click()`); await sleep(500);
+  await shot("56-person");
+  check("a person's name in the chat header opens their profile", await js(`(() => { const p = document.querySelector('aside[aria-label="Contact info"]'); return !!p && p.textContent.includes("Ana Cruz") && p.textContent.includes("Department") && p.textContent.includes("@"); })()`));
+  const linedUp = (panel) => js(`Math.abs(document.querySelector('${panel} header').getBoundingClientRect().bottom - document.querySelector('[data-thread]').previousElementSibling.getBoundingClientRect().bottom) < 0.6`);
+  check("its header line meets the chat header's", await linedUp('aside[aria-label="Contact info"]'));
+  await key("Escape"); await sleep(300);
+  check("and Escape closes it", !(await has('aside[aria-label="Contact info"]')));
   await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
   await key("Escape");
   check("Escape closes the account menu", !(await has('[role=menu]')));
@@ -931,14 +958,18 @@ try {
   await windowsMode("light");
   await sleep(300);
   check("and back to light, without a restart", !(await isDarkNow()));
-  await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
-  await clickText("[role=menuitemradio]", "Dark");
-  check("the switch in the account menu overrides it", await isDarkNow());
+  const toggle = async () => { await js(`document.querySelector('header [aria-label="Dark mode"]').click()`); await sleep(300); };
+  check("the mode button sits just left of refresh", await js(`document.querySelector('header [aria-label="Dark mode"]').nextElementSibling.getAttribute('aria-label') === 'Refresh'`));
+  await js(`document.querySelector('header [aria-label="Dark mode"]').click()`); await sleep(200);
+  check("the new colors sweep in from the button", await js("document.getAnimations().some((a) => a.effect.pseudoElement === '::view-transition-new(root)')"));
+  await shot("55-mode-switching");
+  await sleep(600);
+  check("and the sweep is over in under a second", await js("!document.documentElement.classList.contains('mode-switching')"));
+  check("the mode button overrides Windows", await isDarkNow());
   await restart();
   check("and is remembered", await isDarkNow());
-  await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
-  await clickText("[role=menuitemradio]", "System");
-  check("System goes back to following Windows", !(await isDarkNow()));
+  await toggle();
+  check("pressing it again goes back to light", !(await isDarkNow()) && await js(`document.querySelector('header [aria-label="Dark mode"]').getAttribute('aria-pressed') === 'false'`));
   await open({ pending: true, alert: true, appearance: "dark" }, 520, 400);
   await sleep(800);
   check("the popup follows the chosen mode", await isDarkNow());
@@ -964,6 +995,8 @@ try {
     await js(`[...document.querySelectorAll('[aria-label="Message info"]')].at(-1).click()`); await sleep(500); await look("info"); await key("Escape");
     await clickText("button", "Front Desk");
     await js(`document.querySelector('[title="Group info"]').click()`); await sleep(500); await look("group"); await key("Escape");
+    await clickText("button", "Ana Cruz");
+    await js(`document.querySelector('[title="Contact info"]').click()`); await sleep(500); await look("person"); await key("Escape");
     await menu(); await look("menu"); await key("Escape");
     await menu("Edit profile"); await look("profile"); await key("Escape");
     await menu("What's new"); await look("whatsnew"); await key("Escape");

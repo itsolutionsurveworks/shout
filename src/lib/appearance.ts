@@ -1,6 +1,6 @@
 // Light or dark. "system" follows Windows. The choice is kept on this computer (outside the data cache,
 // so signing out does not reset it) and shared with the popup window.
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { reapplyTheme } from "./themes";
 
@@ -38,6 +38,29 @@ export function syncAppearance() {
 export function setAppearance(value: Appearance) {
   localStorage.setItem(KEY, value);
   syncAppearance();
+}
+
+const SWITCH_MS = 500;
+
+/** Switches light and dark, the new colors sweeping out in a circle from the button pressed. */
+export function toggleAppearance(from: Element) {
+  const next: Appearance = isDark.value ? "light" : "dark";
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still || !document.startViewTransition) return setAppearance(next);
+  const box = from.getBoundingClientRect();
+  const x = box.left + box.width / 2, y = box.top + box.height / 2;
+  const reach = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  const root = document.documentElement;
+  root.classList.add("mode-switching"); // turns off the browser's own cross-fade
+  const transition = document.startViewTransition(async () => {
+    setAppearance(next);
+    await nextTick();
+  });
+  transition.ready
+    .then(() => root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+      { duration: SWITCH_MS, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" }))
+    .catch((e) => console.warn("Mode animation skipped", e?.message ?? e));
+  transition.finished.finally(() => root.classList.remove("mode-switching"));
 }
 
 /** Applies the choice and keeps following it. Call once, at startup. */

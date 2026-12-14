@@ -22,8 +22,8 @@ import WhatsNew from "./components/WhatsNew.vue";
 import VersionLine from "./components/VersionLine.vue";
 import HeaderNotice from "./components/HeaderNotice.vue";
 import AppButton from "./components/ui/AppButton.vue";
-import { Check, ChevronDown, LogOut, RotateCw, Settings, Sparkles, UserRoundPen, Users, Monitor, Moon, Sun } from "lucide-vue-next";
-import { appearance, setAppearance } from "./lib/appearance";
+import { Check, ChevronDown, LogOut, RotateCw, Settings, Sparkles, UserRoundPen, Users, Moon, Sun } from "lucide-vue-next";
+import { isDark, toggleAppearance } from "./lib/appearance";
 
 // The "alert" window is a small frameless popup that shows only the shout modal.
 // It runs this same app, so it renders just NotificationModal instead of the dashboard.
@@ -143,11 +143,6 @@ watch([viewKey, loading], () => nextTick(() => {
   void fitWindow(viewKey.value, (header.value?.offsetHeight ?? 0) + (band.value?.offsetHeight ?? 0));
 }));
 
-const APPEARANCES = [
-  { key: "system" as const, label: "System", icon: Monitor },
-  { key: "light" as const, label: "Light", icon: Sun },
-  { key: "dark" as const, label: "Dark", icon: Moon },
-];
 const menuButton = ref<HTMLButtonElement | null>(null);
 const showWhatsNew = ref(false);
 // Closing the menu would drop keyboard focus, so it goes back to the button that opened it.
@@ -368,6 +363,11 @@ async function logout() {
       </nav>
       <HeaderNotice v-if="me.role !== 'receiver'" :notice="notice" />
       <div v-else class="flex-1" />
+      <!-- Follows Windows until pressed; the icon is what you switch to. -->
+      <button type="button" class="refresh-btn" :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+        aria-label="Dark mode" :aria-pressed="isDark" @click="toggleAppearance($event.currentTarget as Element)">
+        <component :is="isDark ? Sun : Moon" :key="String(isDark)" class="mode-icon h-4 w-4" />
+      </button>
       <button type="button" class="refresh-btn" :title="refreshTitle" aria-label="Refresh"
         :aria-busy="refreshing" :disabled="refreshing" @click="onRefreshClick">
         <Check v-if="refreshed && !refreshing" class="h-4 w-4" data-done />
@@ -397,16 +397,6 @@ async function logout() {
             @click="fromMenu(() => (showWhatsNew = true))">
             <Sparkles class="h-4 w-4 text-ink-muted" /> What's new
           </button>
-          <div class="my-1 border-t border-line-soft" />
-          <div role="group" aria-label="Appearance" class="px-3 pb-1 pt-1">
-            <p class="mb-1 text-xs text-ink-muted">Appearance</p>
-            <div class="flex gap-1 rounded-lg bg-slate-100 p-0.5">
-              <button v-for="a in APPEARANCES" :key="a.key" type="button" role="menuitemradio" :aria-checked="appearance === a.key"
-                class="flex flex-1 items-center justify-center gap-1 rounded-md py-1 text-sm font-medium"
-                :class="appearance === a.key ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'"
-                @click="setAppearance(a.key)"><component :is="a.icon" class="h-3.5 w-3.5" />{{ a.label }}</button>
-            </div>
-          </div>
           <div class="my-1 border-t border-line-soft" />
           <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-red-50"
             @click="menuOpen = false; logout()">
