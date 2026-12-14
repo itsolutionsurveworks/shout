@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { MessagesSquare, Radio, UsersRound } from "lucide-vue-next";
+import { ChevronDown, MessagesSquare, Radio } from "lucide-vue-next";
 import GroupAvatar from "./GroupAvatar.vue";
 import SearchBox from "./ui/SearchBox.vue";
 import type { Profile } from "../lib/supabase";
@@ -24,10 +24,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ select: [t: ChatTarget] }>();
 
-const filterIcons = { all: MessagesSquare, online: Radio, groups: UsersRound };
+const filterIcons = { all: MessagesSquare, online: Radio };
 
 const query = ref("");
-const filter = ref<"all" | "online" | "groups">("all");
+const filter = ref<"all" | "online">("all");
 
 interface Row { target: ChatTarget; name: string; sub: string; user?: Profile; avatar_url?: string | null; last?: ChatMessage; online: boolean }
 
@@ -45,18 +45,34 @@ const rows = computed<Row[]>(() => {
   }
   return out
     .filter((r) => !q || r.name.toLowerCase().includes(q) || r.sub.toLowerCase().includes(q))
-    .filter((r) => filter.value === "all" || (filter.value === "online" ? r.online : r.target.kind === "group"))
+    .filter((r) => filter.value === "all" || r.online)
     // Recent conversations first, then online people, then alphabetical (WhatsApp ordering).
     .sort((a, b) =>
       (b.last ? Date.parse(b.last.created_at) : 0) - (a.last ? Date.parse(a.last.created_at) : 0) ||
       Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
 });
 
-// Up and Down move between chats once one of them has focus.
+// Groups and people are listed apart, each foldable. Without groups (plain senders) it is one plain list.
+const FOLD_KEY = "oas-list-folded";
+const folded = ref<string[]>(String(localStorage.getItem(FOLD_KEY) ?? "").split(",").filter(Boolean));
+function fold(key: string) {
+  folded.value = folded.value.includes(key) ? folded.value.filter((k) => k !== key) : [...folded.value, key];
+  localStorage.setItem(FOLD_KEY, folded.value.join(","));
+}
+const sections = computed(() => {
+  if (props.showGroups === false) return [{ key: "people", label: "", rows: rows.value, open: true }];
+  // A search shows its matches, folded or not.
+  const open = (key: string) => !!query.value || !folded.value.includes(key);
+  return [["group", "groups", "Groups"], ["user", "people", "People"]]
+    .map(([kind, key, label]) => ({ key, label, rows: rows.value.filter((r) => r.target.kind === kind), open: open(key) }))
+    .filter((s) => s.rows.length);
+});
+
+// Up and Down move between chats once one of them has focus, across the sections.
 function moveFocus(e: KeyboardEvent, step: number) {
   const row = e.target as HTMLElement;
-  const next = step > 0 ? row.nextElementSibling : row.previousElementSibling;
-  if (next instanceof HTMLButtonElement) next.focus();
+  const all = [...row.closest("[data-chats]")!.querySelectorAll<HTMLButtonElement>("button[data-chat]")];
+  all[all.indexOf(row as HTMLButtonElement) + step]?.focus();
 }
 
 const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.selected.id === r.target.id;
@@ -67,15 +83,22 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
     <div class="space-y-2 p-2">
       <SearchBox v-model="query" placeholder="Search chats" class="w-full" />
       <div class="flex gap-1.5 text-sm">
-        <button v-for="f in (showGroups === false ? ['all', 'online'] : ['all', 'online', 'groups']) as ('all' | 'online' | 'groups')[]" :key="f"
+        <button v-for="f in ['all', 'online'] as const" :key="f"
           class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium capitalize"
           :class="filter === f ? 'bg-emerald-100 text-emerald-800 dark:text-emerald-400' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
           @click="filter = f"><component :is="filterIcons[f]" class="h-3 w-3" />{{ f }}</button>
       </div>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-auto">
-      <button v-for="r in rows" :key="r.target.kind + r.target.id"
+    <div data-chats class="min-h-0 flex-1 overflow-auto">
+      <section v-for="s in sections" :key="s.key" :aria-label="s.label || undefined">
+      <button v-if="s.label" type="button" :aria-expanded="s.open"
+        class="sticky top-0 z-10 flex w-full items-center gap-1.5 border-b border-line-soft bg-surface px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted hover:text-ink"
+        @click="fold(s.key)">
+        <ChevronDown class="h-3.5 w-3.5 transition-transform" :class="s.open ? '' : '-rotate-90'" />{{ s.label }}
+        <span class="font-normal tabular-nums">· {{ s.rows.length }}</span>
+      </button>
+      <button v-for="r in s.open ? s.rows : []" :key="r.target.kind + r.target.id" type="button" data-chat
         class="flex w-full items-center gap-2 border-b border-slate-100 px-2.5 py-2 text-left hover:bg-slate-50"
         :class="isSel(r) ? 'bg-slate-100 hover:bg-slate-100' : ''" :aria-current="isSel(r) || undefined"
         @click="emit('select', r.target)" @keydown.down.prevent="moveFocus($event, 1)" @keydown.up.prevent="moveFocus($event, -1)">
@@ -99,12 +122,13 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
           </span>
         </span>
       </button>
+      </section>
       <template v-if="!rows.length">
         <LoadingRows v-if="loading" />
         <EmptyState v-else-if="failed" :icon="CloudOff" title="Couldn't load the list" hint="Press the refresh button to try again." />
         <EmptyState v-else-if="query.trim()" :icon="SearchX" title="No chats match" />
         <EmptyState v-else :icon="MessageCircle"
-          :title="filter === 'online' ? 'No one is online' : filter === 'groups' ? 'No groups yet' : 'No chats yet'" />
+          :title="filter === 'online' ? 'No one is online' : 'No chats yet'" />
       </template>
     </div>
   </div>
