@@ -133,11 +133,12 @@ const viewKey = computed<ViewKey>(() => {
   return isAdminRole(me.value.role) ? "admin" : "main";
 });
 const header = ref<HTMLElement | null>(null);
+const band = ref<HTMLElement | null>(null);
 
 // Sized once the screen is really there: while loading there is no top bar to measure yet.
 watch([viewKey, loading], () => nextTick(() => {
   if (isAlertWindow || loading.value || !("__TAURI_INTERNALS__" in window)) return;
-  void fitWindow(viewKey.value, header.value?.offsetHeight ?? 0);
+  void fitWindow(viewKey.value, (header.value?.offsetHeight ?? 0) + (band.value?.offsetHeight ?? 0));
 }));
 
 const APPEARANCES = [
@@ -344,16 +345,16 @@ async function logout() {
       <p v-if="me.role === 'receiver'" class="hdr-fg-text flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-700">
         <span class="h-2 w-2 rounded-full bg-emerald-300 ring-1 ring-emerald-700" />{{ onlineIds.size }} online
       </p>
-      <!-- Browser-style tabs: the open one runs into the white panel below. For admins they span the same width
-           as the Manage side menu (200px less the bar's padding), so their right edge lines up with it. -->
-      <nav v-else class="flex shrink-0 items-end gap-1 self-end"
-        :class="isAdminRole(me.role) ? 'w-[188px]' : 'w-[9%] min-w-[120px] max-w-[145px]'">
+      <!-- Browser-style tabs: the open one runs into the band below the bar. -->
+      <nav v-else class="app-tabs shrink-0 self-end" :data-open="tab" :data-single="isAdminRole(me.role) ? undefined : ''"
+        :class="isAdminRole(me.role) ? 'w-[13rem]' : 'w-[9%] min-w-[120px] max-w-[145px]'">
+        <span class="app-tab-slider" aria-hidden="true" />
         <button type="button" class="app-tab" :aria-current="tab === 'people' ? 'page' : undefined"
-          :class="tab === 'people' ? 'app-tab-open' : 'app-tab-idle hdr-fg'" @click="tab = 'people'">
-          <Users class="h-3.5 w-3.5 shrink-0" />People</button>
+          @click="tab = 'people'">
+          <span><Users class="h-3.5 w-3.5 shrink-0" />People</span></button>
         <button v-if="isAdminRole(me.role)" type="button" class="app-tab" :aria-current="tab === 'admin' ? 'page' : undefined"
-          :class="tab === 'admin' ? 'app-tab-open' : 'app-tab-idle hdr-fg'" @click="tab = 'admin'">
-          <ShieldCheck class="h-3.5 w-3.5 shrink-0" />Manage</button>
+          @click="tab = 'admin'">
+          <span><ShieldCheck class="h-3.5 w-3.5 shrink-0" />Manage</span></button>
       </nav>
       <p role="status" class="min-w-0 flex-1 truncate text-right text-xs">
         <span v-if="notice && me.role !== 'receiver'" :title="notice.text"
@@ -404,6 +405,8 @@ async function logout() {
         </div>
       </div>
     </header>
+    <!-- A strip below the tabs, like a browser's toolbar: the open tab runs into it, not into the page. -->
+    <div v-if="me.role !== 'receiver'" ref="band" class="app-band relative z-20 h-2 shrink-0 border-b border-line bg-surface" aria-hidden="true" />
     <!-- The receiver window is too narrow to fit a message in the bar, so it gets its own line. -->
     <p v-if="notice && me.role === 'receiver'" role="status" :title="notice.text"
       class="relative z-10 shrink-0 truncate border-b px-4 py-1.5 text-center text-xs"
@@ -412,12 +415,14 @@ async function logout() {
     <main id="app-main" class="relative z-10 flex min-h-0 flex-1">
       <!-- Receivers see their shout history here; new shouts still arrive in their popup window. -->
       <!-- KeepAlive: switching tabs reuses the mounted view and its data instead of re-fetching into an empty state -->
-      <KeepAlive>
-        <ReceiverView v-if="me.role === 'receiver'" :me="me" />
-        <SenderView v-else-if="tab === 'people'" :me="me" />
-        <AdminView v-else-if="isAdminRole(me.role) && tab === 'admin'" :is-dev="me.role === 'developer'" :me-id="me.id"
-          :header-message="headerMessage" :theme-key="themeKey" @header-saved="headerMessage = $event" @theme-saved="setTheme" />
-      </KeepAlive>
+      <Transition :name="tab === 'admin' ? 'view-forward' : 'view-back'" mode="out-in">
+        <KeepAlive>
+          <ReceiverView v-if="me.role === 'receiver'" :me="me" />
+          <SenderView v-else-if="tab === 'people'" :me="me" />
+          <AdminView v-else-if="isAdminRole(me.role) && tab === 'admin'" :is-dev="me.role === 'developer'" :me-id="me.id"
+            :header-message="headerMessage" :theme-key="themeKey" @header-saved="headerMessage = $event" @theme-saved="setTheme" />
+        </KeepAlive>
+      </Transition>
     </main>
     <WhatsNew v-model:open="showWhatsNew" />
     <ProfileModal v-if="showProfile" :me="me" @close="showProfile = false"

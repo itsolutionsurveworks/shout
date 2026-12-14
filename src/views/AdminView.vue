@@ -504,7 +504,7 @@ onUnmounted(() => {
 
     <!-- Right content: one card per section, its toolbar on top -->
     <!-- With the menu collapsed the Manage tab sits over this area, so it takes the tab's color. -->
-    <section class="flex min-w-0 flex-1 flex-col" :class="collapsed ? 'bg-surface' : 'bg-surface-muted'">
+    <section class="flex min-w-0 flex-1 flex-col bg-surface-muted">
       <!-- The developer console fills the whole area; the other sections sit on cards. -->
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :class="section === 'dev' ? '' : 'gap-3 p-4'">
         <p v-if="err" role="alert" class="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:text-red-400">

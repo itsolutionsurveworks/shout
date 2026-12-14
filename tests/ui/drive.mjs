@@ -533,6 +533,30 @@ try {
   // the frame: one slim bar, no footer, What's new in the account menu
   await open({}, 800, 604);
   check("the top bar is slim and there is no footer", await js("document.querySelector('header').offsetHeight === 44 && !document.querySelector('footer')"));
+  const tabs = () => js(`(() => {
+    const [a, b] = [...document.querySelectorAll('.app-tab')];
+    const shape = (el) => { const s = getComputedStyle(el), f = getComputedStyle(el, '::before'), g = getComputedStyle(el, '::after'); return [s.borderTopLeftRadius, s.height, f.width, g.width].join(); };
+    const slider = document.querySelector('.app-tab-slider').getBoundingClientRect();
+    const open = document.querySelector('.app-tab[aria-current=page]').getBoundingClientRect();
+    const band = document.querySelector('.app-band').getBoundingClientRect();
+    return { same: shape(a) === shape(b), under: Math.abs(slider.x - open.x) < 1 && Math.abs(slider.width - open.width) < 1,
+      joined: Math.abs(band.y - open.bottom) < 1 && band.width === innerWidth && band.height > 6,
+      apart: b.getBoundingClientRect().x - a.getBoundingClientRect().right >= 2 * parseFloat(getComputedStyle(a, '::before').width) };
+  })()`);
+  await clickText("header button", "People");
+  await sleep(500);
+  const onPeople = await tabs();
+  check("both tabs have the same shape, spaced so their feet stay apart", onPeople.same && onPeople.apart);
+  check("the open tab runs into a full-width band", onPeople.under && onPeople.joined);
+  await shot("47-tab-people");
+  await clickText("header button", "Manage");
+  await sleep(500);
+  const onManage = await tabs();
+  check("the white tab slides to the one you open", onManage.under && onManage.joined);
+  check("and only that page is left after the switch", await js("document.querySelectorAll('#app-main > *').length === 1 && !!document.querySelector('#app-main aside')"));
+  await shot("48-tab-manage");
+  await clickText("header button", "People");
+  await sleep(500);
   check("nothing is said while all is well", (await js("document.querySelector('header [role=status]').textContent.trim()")) === "");
   await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
   await shot("19-menu");
@@ -555,7 +579,7 @@ try {
   await open({ signedOut: true, desktop: true }, 300, 300);
   check("the sign-in window is fixed at 300x300", await win("!w.resizable && w.width === 300 && w.height === 300"));
   await open({ desktop: true }, 800, 604);
-  check("signed in: resizable, never below 920x604 for a developer", (await sized(920, 604)) && (await win("w.resizable && w.min.width === 920 && w.min.height === 604")));
+  check("signed in: resizable, never below 920x604 for a developer", (await sized(920, 612)) && (await win("w.resizable && w.min.width === 920 && w.min.height === 612")));
   await resize(1200, 800);
   check("a new size is remembered", (await js("JSON.parse(localStorage.getItem('oas-window:admin')).width")) === 1200);
   await resize(1920, 1040, true);

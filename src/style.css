@@ -124,41 +124,75 @@ html[data-theme="default"] .hdr-fg,
 html[data-theme="default"] .hdr-fg-text { color: #fff; }
 html[data-theme="default"] .hdr-fg:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
-/* Browser-style tabs in the top bar. */
-.app-tab {
-  position: relative;
-  display: flex;
-  flex: 1;
+/* Browser-style tabs in the top bar. Every tab has the same shape, curved feet included, in a faint
+   fill. One solid shape (the slider) slides behind the label of the open tab and runs into the band
+   below the bar. */
+.app-tabs { position: relative; display: flex; align-items: flex-end; gap: 1rem; }
+.app-tab,
+.app-tab-slider {
   height: 2.25rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  padding: 0 0.5rem;
   border-radius: 0.625rem 0.625rem 0 0;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  transition: background-color 0.15s, color 0.15s;
+  background: var(--tab-fill);
 }
-.app-tab-open { z-index: 1; background: var(--color-surface); color: var(--color-ink); }
-/* The open tab's feet curve out into the panel below, like a browser's. */
-.app-tab-open::before,
-.app-tab-open::after {
+.app-tab::before,
+.app-tab::after,
+.app-tab-slider::before,
+.app-tab-slider::after {
   content: "";
   position: absolute;
   bottom: 0;
   width: 0.5rem;
   height: 0.5rem;
 }
-.app-tab-open::before { right: 100%; background: radial-gradient(circle at 0 0, transparent 0.5rem, var(--color-surface) calc(0.5rem + 0.5px)); }
-.app-tab-open::after { left: 100%; background: radial-gradient(circle at 100% 0, transparent 0.5rem, var(--color-surface) calc(0.5rem + 0.5px)); }
-/* A closed tab is still visibly a tab. */
-.app-tab-idle { color: var(--color-slate-600); background: rgb(148 163 184 / 0.2); }
-.app-tab-idle:hover { background: rgb(148 163 184 / 0.4); }
-html[data-theme="default"] .app-tab-idle { background: rgb(255 255 255 / 0.12); }
-html[data-theme="default"] .app-tab-idle:hover { background: rgb(255 255 255 / 0.22); }
+.app-tab::before,
+.app-tab-slider::before { right: 100%; background: radial-gradient(circle at 0 0, transparent 0.5rem, var(--tab-fill) calc(0.5rem + 0.5px)); }
+.app-tab::after,
+.app-tab-slider::after { left: 100%; background: radial-gradient(circle at 100% 0, transparent 0.5rem, var(--tab-fill) calc(0.5rem + 0.5px)); }
+.app-tab {
+  --tab-fill: rgb(148 163 184 / 0.2);
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.5rem;
+  color: var(--color-slate-600);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition: color 0.18s;
+}
+.app-tab:hover { --tab-fill: rgb(148 163 184 / 0.4); }
+html[data-theme="default"] .app-tab { --tab-fill: rgb(255 255 255 / 0.12); color: #fff; }
+html[data-theme="default"] .app-tab:hover { --tab-fill: rgb(255 255 255 / 0.22); }
+/* The label sits above the slider. */
+.app-tab > span { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.375rem; }
+.app-tab[aria-current="page"],
+html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-ink); }
+.app-tab-slider {
+  --tab-fill: var(--color-surface);
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: calc((100% - 1rem) / 2);
+  pointer-events: none;
+  transition: transform 0.18s ease;
+}
+.app-tabs[data-open="admin"] .app-tab-slider { transform: translateX(calc(100% + 1rem)); }
+.app-tabs[data-single] .app-tab-slider { width: 100%; }
+
+/* Switching tabs: the page fades and shifts a little, the way the tab moved. */
+.view-forward-leave-active,
+.view-back-leave-active { transition: opacity 0.07s ease, transform 0.07s ease; }
+.view-forward-enter-active,
+.view-back-enter-active { transition: opacity 0.14s ease, transform 0.14s ease; }
+.view-forward-enter-from,
+.view-back-leave-to { opacity: 0; transform: translateX(0.625rem); }
+.view-back-enter-from,
+.view-forward-leave-to { opacity: 0; transform: translateX(-0.625rem); }
 
 /* Theme overlays: pure CSS particles, behind the content, ignoring clicks. */
 .theme-overlay {
