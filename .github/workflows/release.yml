@@ -38,5 +38,6 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Shout v__VERSION__"
-          releaseDraft: false
+          # Nobody receives a draft: check its files, try the setup on one PC, then publish it.
+          releaseDraft: true
           includeUpdaterJson: true

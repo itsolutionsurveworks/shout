@@ -43,7 +43,6 @@
     "active": true,
     "publisher": "Shout",
     "targets": [
-      "msi",
       "nsis"
     ],
     "icon": [
@@ -53,9 +52,6 @@
     ],
     "createUpdaterArtifacts": true,
     "windows": {
-      "wix": {
-        "upgradeCode": "f59da9bb-bc5e-56f4-bd37-68e89775428d"
-      },
       "nsis": {
         "installMode": "currentUser",
         "installerIcon": "icons/icon.ico",

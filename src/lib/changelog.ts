@@ -21,6 +21,7 @@ export const CHANGELOG: Release[] = [
       "A full-size sign-in page, with a warning when Caps Lock is on",
     ],
     changed: [
+      "A new installer: later updates install by themselves, with no administrator password",
       "Messages can be up to 250 characters (links still up to 500)",
       "A clearer megaphone on the welcome screen, empty chats and the message at the top",
       "The app opens once, at one size, straight to the right screen, and signing in or out glides between the two",

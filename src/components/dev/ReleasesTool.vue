@@ -115,7 +115,7 @@ async function push() {
     </div>
 
     <AppDialog :open="confirming" title="Push update?" size="sm" @close="confirming = false">
-      <p class="text-xs text-slate-600">Every open app looks for a new release right away, so publish it first. MSI installs ask their user to click before installing, because Windows needs permission.</p>
+      <p class="text-xs text-slate-600">Every open app looks for a new release right away, so publish it first. Old MSI copies ask their user to click, and need an administrator password once to move to the new installer.</p>
       <template #footer>
         <AppButton variant="ghost" size="sm" @click="confirming = false">Cancel</AppButton>
         <AppButton size="sm" @click="push">Push</AppButton>
