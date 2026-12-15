@@ -353,7 +353,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         <!-- Photo being uploaded: sized to the image, dimmed, with a spinner. -->
         <div v-if="pending && showPending" class="flex flex-col items-end" :class="pendingFirst ? 'mt-2' : 'mt-0.5'">
           <div class="relative max-w-[min(85%,32rem)] rounded-2xl bubble-mine px-2.5 pb-1.5 pt-2.5 shadow-sm" :class="pendingFirst ? 'rounded-tr-none' : 'rounded-tr-md'">
-            <span v-if="pendingFirst" aria-hidden="true" class="absolute -right-2 top-0 h-3 w-2 bubble-mine [clip-path:polygon(0_0,100%_0,0_100%)]" />
+            <span v-if="pendingFirst" aria-hidden="true" class="absolute -right-2 top-0 h-3 w-[calc(0.5rem+1px)] bubble-mine [clip-path:polygon(0_0,100%_0,0_100%)]" />
             <div class="relative overflow-hidden rounded-md" :style="photoBoxStyle(pending.w, pending.h)">
               <img :src="pending.url" alt="" class="h-full w-full object-contain opacity-50" />
               <div class="absolute inset-0 flex items-center justify-center">

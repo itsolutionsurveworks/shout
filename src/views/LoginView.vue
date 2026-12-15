@@ -86,7 +86,7 @@ async function login() {
       <div class="flex min-h-0 flex-1 overflow-y-auto px-8 py-3 [@media(min-height:620px)]:pb-14">
         <!-- A card shaped like one of the app's bubbles, its tail toward the logo. -->
         <form class="relative m-auto w-full max-w-[360px] space-y-3 rounded-2xl bg-surface p-7 shadow-lg min-[720px]:rounded-tl-none min-[720px]:shadow-xl" @submit.prevent="login">
-          <span aria-hidden="true" class="absolute -left-3 top-0 h-4 w-3 bg-surface [clip-path:polygon(0_0,100%_0,100%_100%)] max-[719px]:hidden" />
+          <span aria-hidden="true" class="absolute -left-3 top-0 h-4 w-[calc(0.75rem+1px)] bg-surface [clip-path:polygon(0_0,100%_0,100%_100%)] max-[719px]:hidden" />
           <ShoutMark class="mx-auto h-16 w-16 min-[720px]:hidden" />
           <div class="pb-2 max-[719px]:text-center">
             <h1 class="text-2xl font-semibold leading-tight">{{ returning ? "Welcome back" : "Welcome to Shout" }}</h1>

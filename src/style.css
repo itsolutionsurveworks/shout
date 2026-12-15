@@ -46,7 +46,7 @@
   --color-ink-muted: var(--color-slate-500);
   --color-ink-faint: #636f83; /* the lightest gray used for text: still readable on white and soft gray */
   --color-slate-500: #55637a; /* muted text, readable on selected rows and sent bubbles too */
-  --color-wallpaper: #efeae2; /* behind chat bubbles */
+  --color-wallpaper: #e6ebf2; /* behind chat bubbles: a cool mist, related to the grey top bar */
   --color-brand-bar: #047857; /* the header of the shout popup */
   --color-brand-stripe: #043d2c; /* the line under it */
   --color-brand-panel: #043d2c; /* the sign-in panel: deep, so the logo stands out on it */
@@ -192,14 +192,12 @@ html[data-theme="default"] .notice-pill { background: var(--color-surface); }
 html.dark .wallpaper { background-image: url("/doodles-light.svg"); }
 .panel-texture { background-image: url("/doodles-light.svg"), url("/doodles-light.svg"); }
 
-/* What I said: a soft green in light mode, deep enough to stand out from the wallpaper; in dark, a deep muted gold, the highlight yellow turned down
+/* What I said: pale green in light mode, so black text on it is very easy to read; in dark, a deep muted gold, the highlight yellow turned down
    so a screen full of bubbles is easy on the eyes. The quiet text inside is warmed to stay readable.
    The message in the shout popup wears the same color (bubble-accent), so it stands out. */
 .bubble-mine,
 .bubble-accent {
-  background: #b9ead1;
-  --color-ink-faint: #55637a;
-  --color-sky-500: #0284c7; /* read ticks */
+  background: #d1fae5;
 }
 html.dark .bubble-mine,
 html.dark .bubble-accent {

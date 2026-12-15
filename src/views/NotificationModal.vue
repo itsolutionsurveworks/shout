@@ -331,7 +331,7 @@ onUnmounted(() => {
       <!-- As wide as what it says, with the tail pointing up to whoever sent it. -->
       <div data-bubble class="relative w-fit min-w-[11rem] max-w-full rounded-2xl rounded-tl-none bubble-accent px-4 pb-2.5 shadow-sm"
         :class="gifUrl(current.n.message) ? 'pt-4' : 'pt-2.5'">
-        <span class="absolute -left-2 top-0 h-3 w-2 bubble-accent [clip-path:polygon(0_0,100%_0,100%_100%)]" aria-hidden="true" />
+        <span class="absolute -left-2 top-0 h-3 w-[calc(0.5rem+1px)] bubble-accent [clip-path:polygon(0_0,100%_0,100%_100%)]" aria-hidden="true" />
         <!-- Images show whole (never cropped): the window grows to fit, capped to what the screen can hold.
              Long pasted links use smaller text so the buttons stay on screen. The time shares the last
              line when there is room, as in the chats. -->

@@ -416,6 +416,10 @@ try {
       const all = [...document.querySelectorAll('[data-thread] .rounded-2xl')].map((b) => { const s = getComputedStyle(b); return { tail: !!b.querySelector('[data-tail]'), top: parseFloat(b.classList.contains("bg-bubble") ? s.borderTopLeftRadius : s.borderTopRightRadius) }; });
       return all.some((b) => b.tail) && all.some((b) => !b.tail) && all.every((b) => (b.tail ? b.top === 0 : b.top > 0 && b.top < 10));
     })()`));
+    check("every tail overlaps its bubble, so no seam shows", await js(`(() => {
+      const tails = [...document.querySelectorAll('[data-thread] [data-tail]')].filter((t) => t.offsetParent);
+      return tails.length > 0 && tails.every((t) => { const a = t.getBoundingClientRect(), b = t.parentElement.getBoundingClientRect(); return Math.min(a.right, b.right) - Math.max(a.left, b.left) >= 0.9; });
+    })()`));
     check("the frame above the picture matches the sides", await js(`(() => { const box = [...document.querySelectorAll('[data-thread] img[alt="Image"]')].pop().parentElement; const bubble = box.closest(".rounded-2xl").getBoundingClientRect(), r = box.getBoundingClientRect(); return Math.abs((r.top - bubble.top) - (r.left - bubble.left)) <= 1; })()`));
     await shot("67-photo-sent");
 
@@ -1363,7 +1367,7 @@ try {
     await clickText("button", "Ana Cruz"); await look("chat");
     check(`the open tab stands apart from the closed one, ${mode} mode`, await js(`getComputedStyle(document.querySelector('.app-tab-slider')).backgroundColor === "${mode === "dark" ? "rgb(43, 58, 66)" : "rgb(255, 255, 255)"}" && /233, 237, 242|0\\.06\\)/.test(getComputedStyle(document.querySelectorAll('.app-tab')[1]).backgroundColor)`));
     check(`highlights are ${mode === "dark" ? "yellow" : "green"} in ${mode} mode`, await js(`getComputedStyle(document.querySelector('.app-tab[aria-current=page]')).color === "${mode === "dark" ? "rgb(252, 211, 77)" : "rgb(4, 120, 87)"}"`));
-    check(`my bubbles are ${mode === "dark" ? "a muted gold" : "a soft green"} in ${mode} mode`, await js(`(() => { const b = [...document.querySelectorAll('[data-thread] .bubble-mine')].find((e) => e.offsetParent); return !!b && ${mode === "dark" ? "getComputedStyle(b).backgroundColor === 'rgb(87, 69, 20)'" : "getComputedStyle(b).backgroundColor === 'rgb(185, 234, 209)'"}; })()`));
+    check(`my bubbles are ${mode === "dark" ? "a muted gold" : "pale green"} in ${mode} mode`, await js(`(() => { const b = [...document.querySelectorAll('[data-thread] .bubble-mine')].find((e) => e.offsetParent); return !!b && ${mode === "dark" ? "getComputedStyle(b).backgroundColor === 'rgb(87, 69, 20)'" : "getComputedStyle(b).backgroundColor === 'rgb(209, 250, 229)'"}; })()`));
     check(`the chat pattern suits ${mode} mode`, await js(`getComputedStyle([...document.querySelectorAll('[data-thread]')].find((e) => e.offsetParent)).backgroundImage.includes("doodles-${mode === "dark" ? "light" : "ink"}.svg")`));
     await js(`document.querySelector('[aria-label="Emoji and GIFs"]').click()`); await sleep(500); await look("emoji"); await key("Escape");
     await js(`document.querySelector('[aria-label="Edit quick shouts"]').click()`); await sleep(500); await look("quick-edit"); await key("Escape");
@@ -1388,7 +1392,7 @@ try {
     await open({ ...a, role: "receiver", header: "Fire drill at 3 PM", unanswered: true }, 450, 679); await look("receiver");
     await open({ ...a, pending: true, alert: true }, 520, 400); await sleep(800); await look("popup");
     check(`the popup's button is ${mode === "dark" ? "yellow" : "green"} in ${mode} mode`, await js(`getComputedStyle([...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Acknowledged')).backgroundColor === "${mode === "dark" ? "rgb(230, 185, 63)" : "rgb(4, 120, 87)"}"`));
-    check(`and its message bubble too, ${mode} mode`, await js(`getComputedStyle(document.querySelector('[data-bubble]')).backgroundColor === "${mode === "dark" ? "rgb(87, 69, 20)" : "rgb(185, 234, 209)"}"`));
+    check(`and its message bubble too, ${mode} mode`, await js(`getComputedStyle(document.querySelector('[data-bubble]')).backgroundColor === "${mode === "dark" ? "rgb(87, 69, 20)" : "rgb(209, 250, 229)"}"`));
     check(`the popup's title has our megaphone, ${mode} mode`, await js("!!document.querySelector('header [data-megaphone]')"));
     await clickText("button", "Reply"); await look("popup-reply");
     check(`no ${mode === "dark" ? "green" : "yellow"} on any screen in ${mode} mode (${mixed.length} found)`, !mixed.length);

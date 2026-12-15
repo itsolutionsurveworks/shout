@@ -24,7 +24,7 @@ const isImage = computed(() => !!gifUrl(props.msg.message));
         msg.mine ? [first ? 'rounded-tr-none' : 'rounded-tr-md', last ? '' : 'rounded-br-md'] : [first ? 'rounded-tl-none' : 'rounded-tl-md', last ? '' : 'rounded-bl-md'],
         mark ? 'ring-2 ring-emerald-500' : '']">
       <!-- The tail points to whoever is speaking, as in the shout pop-up. -->
-      <span v-if="first" data-tail aria-hidden="true" class="absolute top-0 h-3 w-2"
+      <span v-if="first" data-tail aria-hidden="true" class="absolute top-0 h-3 w-[calc(0.5rem+1px)]"
         :class="msg.mine ? '-right-2 bubble-mine [clip-path:polygon(0_0,100%_0,0_100%)]' : '-left-2 bg-bubble [clip-path:polygon(0_0,100%_0,100%_100%)]'" />
       <p v-if="senderName && first" class="mb-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ senderName }}</p>
       <button v-if="msg.mine && !plain" type="button"
