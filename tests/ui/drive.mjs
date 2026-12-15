@@ -342,7 +342,7 @@ try {
   await shot("01-signin");
   check("sign-in page shows the form", (await text()).includes("Sign in") && await js("!!document.querySelector('form [aria-label=Password]')"));
   check("beside a panel with the megaphone and the name", await js("(() => { const a = document.querySelector('.login-brand'); return !!a.querySelector('img[data-mark]')?.naturalWidth && a.textContent.includes('Shout') && a.getBoundingClientRect().left === 0 && a.getBoundingClientRect().width > 350 && a.getBoundingClientRect().height === innerHeight; })()"));
-  check("with the cursor in the email box", await js("document.activeElement.type === 'email'"));
+  check("with the cursor in the username box", await js("document.activeElement.autocomplete === 'username'"));
   check("the form is a card on the chat pattern", await js("(() => { const side = document.querySelector('.login-side'), s = side.getBoundingClientRect(), c = document.querySelector('form').getBoundingClientRect(); return getComputedStyle(side).backgroundImage.includes('doodles-ink.svg') && getComputedStyle(document.querySelector('form')).boxShadow !== 'none' && Math.abs((c.left + c.right) / 2 - (s.left + s.right) / 2) < 2 && c.width === 360; })()"));
   check("which welcomes a first visit", await js("document.querySelector('form h1').textContent === 'Welcome to Shout'"));
   check("and the start-up screen out of the way", !(await js("!!document.getElementById('boot')")));
@@ -818,7 +818,7 @@ try {
   check("and can be shown", (await passwordType()) === "text");
   await js(`document.querySelector('[aria-label="Hide password"]').click()`); await sleep(100);
   check("and hidden again", (await passwordType()) === "password");
-  await type('input[type="email"]', "riza@example.test");
+  await type('input[autocomplete="username"]', "riza@example.test");
   await type('[aria-label="Password"]', "secret");
   await js("document.querySelector('form').requestSubmit()"); await sleep(300);
   check("signing in shows a spinner", await js("(() => { const b = document.querySelector('form button[aria-busy]'); return !!b && b.disabled && !!b.querySelector('.animate-spin') && b.textContent.includes('Signing in'); })()"));
@@ -826,10 +826,10 @@ try {
   await shot("50-signing-in");
 
   await open({ signedOut: true, badPassword: true }, 1040, 640);
-  await type('input[type="email"]', "riza@example.test");
+  await type('input[autocomplete="username"]', "riza@example.test");
   await type('[aria-label="Password"]', "wrong");
   await js("document.querySelector('form').requestSubmit()"); await sleep(600);
-  check("a wrong password is explained under the form", await js("document.querySelector('form [role=alert]')?.textContent === 'Wrong email or password.'"));
+  check("a wrong password is explained under the form", await js("document.querySelector('form [role=alert]')?.textContent === 'Wrong username or password.'"));
   check("and is selected, ready to type again", await js("(() => { const i = document.querySelector('[aria-label=Password]'); return document.activeElement === i && i.selectionStart === 0 && i.selectionEnd === i.value.length; })()"));
   await shot("50-wrong-password");
   await type('[aria-label="Password"]', "w");
@@ -852,7 +852,7 @@ try {
     }).observe(document.body, { subtree: true, childList: true, attributes: true });
   })()`);
   await open({ signedOut: true }, 1040, 640);
-  await type('input[type="email"]', "riza@example.test");
+  await type('input[autocomplete="username"]', "riza@example.test");
   await type('[aria-label="Password"]', "secret");
   await watchCrossing("document.querySelector('form').requestSubmit()");
   await sleep(1800);
@@ -997,7 +997,7 @@ try {
   await shot("49-chat-sizes");
   check("the top bar is a quiet gray", await js("getComputedStyle(document.querySelector('header')).backgroundColor === 'rgb(194, 203, 214)'"));
   check("the buttons and profile share the closed tab's fill", await js("(() => { const bg = (s) => getComputedStyle(document.querySelector(s)).backgroundColor; const tab = getComputedStyle(document.querySelectorAll('.app-tab')[1]).backgroundColor; return tab === 'rgb(233, 237, 242)' && bg('header .refresh-btn') === tab && bg('header .hdr-fg') === tab; })()"));
-  check("and the open tab has a green label and no line", await js("getComputedStyle(document.querySelector('.app-tab[aria-current=page]')).color === 'rgb(4, 120, 87)' && getComputedStyle(document.querySelector('.app-tab-slider')).boxShadow === 'none'"));
+  check("and the open tab has the plain ink label and no line", await js(`getComputedStyle(document.querySelector('.app-tab[aria-current=page]')).color === (() => { const p = document.createElement('i'); p.style.color = 'var(--color-ink)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })() && getComputedStyle(document.querySelector('.app-tab-slider')).boxShadow === 'none'`));
   check("the info button sits level with the middle of its bubble", await js("(() => { const all = [...document.querySelectorAll('[data-thread] [aria-label=\"Message info\"]')].filter((e) => e.offsetParent); return all.length > 0 && all.every((i) => { const a = i.getBoundingClientRect(), b = i.parentElement.getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) <= 1; }); })()"));
   const pattern = (selector) => js(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.offsetParent); return el ? getComputedStyle(el).backgroundImage : ""; })()`);
   check("the chat has a pattern behind it", (await pattern("[data-thread]")).includes("doodles-ink.svg"));
@@ -1024,7 +1024,7 @@ try {
   check("the window is sized before it is shown", await inOrder("plugin:window|set_size", "app_ready"));
   check("signed out, it first shows the sign-in page at the full size", (await sized(1040, 640)) && await js("window.__atReady.form && !window.__atReady.header && !window.__atReady.boot"));
   check("a profile left behind is dropped", await js("JSON.parse(localStorage.getItem('oas-cache:v3:profile') || 'null') === null"));
-  await type('input[type="email"]', "riza@example.test");
+  await type('input[autocomplete="username"]', "riza@example.test");
   await type('[aria-label="Password"]', "secret");
   await js("document.querySelector('form').requestSubmit()"); await sleep(1800);
   check("signing in leaves the window as it is", await js("!!document.querySelector('header')") && (await called("plugin:window|set_size")) === 1 && await sized(1040, 640));
@@ -1366,7 +1366,7 @@ try {
     await open({ ...a, manyQuick: true }, 900, 639);
     await clickText("button", "Ana Cruz"); await look("chat");
     check(`the open tab stands apart from the closed one, ${mode} mode`, await js(`getComputedStyle(document.querySelector('.app-tab-slider')).backgroundColor === "${mode === "dark" ? "rgb(43, 58, 66)" : "rgb(255, 255, 255)"}" && /233, 237, 242|0\\.06\\)/.test(getComputedStyle(document.querySelectorAll('.app-tab')[1]).backgroundColor)`));
-    check(`highlights are ${mode === "dark" ? "yellow" : "green"} in ${mode} mode`, await js(`getComputedStyle(document.querySelector('.app-tab[aria-current=page]')).color === "${mode === "dark" ? "rgb(252, 211, 77)" : "rgb(4, 120, 87)"}"`));
+    check(`the open tab's label is plain, not accent coloured, ${mode} mode`, await js(`getComputedStyle(document.querySelector('.app-tab[aria-current=page]')).color === (() => { const p = document.createElement('i'); p.style.color = 'var(--color-ink)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })()`));
     check(`my bubbles are ${mode === "dark" ? "a muted gold" : "pale green"} in ${mode} mode`, await js(`(() => { const b = [...document.querySelectorAll('[data-thread] .bubble-mine')].find((e) => e.offsetParent); return !!b && ${mode === "dark" ? "getComputedStyle(b).backgroundColor === 'rgb(87, 69, 20)'" : "getComputedStyle(b).backgroundColor === 'rgb(209, 250, 229)'"}; })()`));
     check(`the chat pattern suits ${mode} mode`, await js(`getComputedStyle([...document.querySelectorAll('[data-thread]')].find((e) => e.offsetParent)).backgroundImage.includes("doodles-${mode === "dark" ? "light" : "ink"}.svg")`));
     await js(`document.querySelector('[aria-label="Emoji and GIFs"]').click()`); await sleep(500); await look("emoji"); await key("Escape");

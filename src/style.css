@@ -276,9 +276,6 @@ html[data-theme="default"] .app-tab:hover { --tab-fill: var(--bar-chip-hover); }
 /* The label sits above the slider. */
 .app-tab > span { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.375rem; }
 .app-tab[aria-current="page"] { color: var(--color-ink); }
-/* The open tab's label is green. */
-html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-emerald-700); }
-html.dark[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-emerald-400); }
 .app-tab-slider {
   --tab-fill: var(--color-tab-open);
   position: absolute;
