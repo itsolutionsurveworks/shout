@@ -27,6 +27,7 @@ export const CHANGELOG: Release[] = [
       "Receivers use the same size of window as everyone else",
       "A tidier search box everywhere",
       "A quiet pattern behind your conversations and on the sign-in page",
+      "Shout has its own logo: a new app icon, a new megaphone and a new start-up screen",
     ],
     fixed: [
       "A photo now reaches the person you picked it for, even if you open another chat while it uploads",

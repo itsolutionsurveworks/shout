@@ -341,7 +341,7 @@ try {
   await open({ signedOut: true, whatsNew: true }, 1040, 640);
   await shot("01-signin");
   check("sign-in page shows the form", (await text()).includes("Sign in") && await js("!!document.querySelector('form [aria-label=Password]')"));
-  check("beside a panel with the megaphone and the name", await js("(() => { const a = document.querySelector('.login-brand'); return !!a.querySelector('svg[data-megaphone]') && a.textContent.includes('Shout') && a.getBoundingClientRect().left === 0 && a.getBoundingClientRect().width > 350 && a.getBoundingClientRect().height === innerHeight; })()"));
+  check("beside a panel with the megaphone and the name", await js("(() => { const a = document.querySelector('.login-brand'); return !!a.querySelector('img[data-mark]')?.naturalWidth && a.textContent.includes('Shout') && a.getBoundingClientRect().left === 0 && a.getBoundingClientRect().width > 350 && a.getBoundingClientRect().height === innerHeight; })()"));
   check("with the cursor in the email box", await js("document.activeElement.type === 'email'"));
   check("and the start-up screen out of the way", !(await js("!!document.getElementById('boot')")));
   check("What's new stays out of the sign-in window", !(await js("!!document.querySelector('[role=dialog]')")));
@@ -465,17 +465,18 @@ try {
     check("and pasting works again on return", (await paste()) && (await attached()));
   }
 
-  // one mark for a shout: the megaphone, on the welcome pane and in empty chats
+  // the logo on the welcome pane, its megaphone in empty chats
   {
     const mark = () => js("!!document.querySelector('[data-empty] svg[data-megaphone]')");
+    const logo = () => js("!!document.querySelector('[data-empty] img[data-mark]')?.naturalWidth");
     await open({}, 900, 639);
-    check("the welcome pane shows the megaphone", await mark());
+    check("the welcome pane shows the logo", await logo());
     await shot("71-welcome-mark");
     await windowsMode("dark"); await sleep(200);
     await shot("72-welcome-mark-dark");
     await windowsMode("light"); await sleep(200);
     await clickText("button", "Cara Lim");
-    check("and so does an empty chat", await mark());
+    check("an empty chat shows its megaphone", await mark());
   }
 
   // the banner sits in the middle of the window, whoever is signed in and however long it is

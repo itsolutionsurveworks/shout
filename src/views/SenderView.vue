@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, toRef, watch } from "vue";
 import EmptyState from "../components/ui/EmptyState.vue";
-import MegaphoneIcon from "../components/ui/MegaphoneIcon.vue";
+import ShoutMark from "../components/ui/ShoutMark.vue";
 import { supabase, type Notification, type Profile } from "../lib/supabase";
 import { onlineIds } from "../lib/presence";
 import { onRefresh } from "../lib/refresh";
@@ -154,7 +154,7 @@ onUnmounted(() => {
       @group-photo="(id, url) => { const g = groups.find((x) => x.id === id); if (g) g.avatar_url = url; }"
       @group-rename="(id, name) => { const g = groups.find((x) => x.id === id); if (g) g.name = name; }" />
     <section v-else class="flex flex-1 flex-col items-center justify-center bg-slate-50">
-      <EmptyState :icon="MegaphoneIcon" large title="Shout"
+      <EmptyState :icon="ShoutMark" large title="Shout"
         :hint="`Pick a person${canUseGroups ? ' or group' : ''} to send a shout and see when it's delivered and seen.`" />
     </section>
 

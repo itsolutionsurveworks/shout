@@ -2,10 +2,12 @@
 <!-- One tile of the pattern behind conversations and on the sign-in panel (see .wallpaper in src/style.css).
      doodles-ink.svg and doodles-light.svg are the same drawing in two colors. -->
 <g fill="none" stroke="#fff" stroke-opacity="0.055" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-  <!-- megaphone -->
-  <g transform="translate(14 18) rotate(-14 14 12)">
-    <path d="M9 8 22 1v22L9 16H3V8z" />
-    <path d="m6 16 2 9M26 8a6 6 0 0 1 0 8" />
+  <!-- our megaphone (brand/shout-icon.svg), as a line drawing -->
+  <g transform="translate(27 31) scale(0.115) rotate(-18)" stroke-width="14">
+    <path d="M-62-34C-14-40 40-66 84-106V106C40 66-14 40-62 34Z" />
+    <ellipse cx="96" cy="0" rx="32" ry="110" />
+    <rect x="-108" y="-38" width="32" height="76" rx="16" />
+    <path d="M-52 38C-50 80-52 90-60 100C-66 118-44 130-30 116C-14 100-6 78-4 46M150 0h48M140-70l40-28M140 70l40 28" />
   </g>
   <!-- speech bubble -->
   <g transform="translate(108 12) rotate(9 16 12)">

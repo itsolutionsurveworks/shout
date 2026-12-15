@@ -45,6 +45,7 @@
   --color-slate-500: #55637a; /* muted text, readable on selected rows and sent bubbles too */
   --color-wallpaper: #efeae2; /* behind chat bubbles */
   --color-brand-bar: #047857; /* the green bar of the popup and profile dialog */
+  --color-brand-panel: #043d2c; /* the sign-in panel: deep, so the logo stands out on it */
 
   /* The incoming shout popup is read from across a desk, so its message and sender are larger.
      (text-shout, text-shout-name) Nothing else should use these. */
@@ -71,6 +72,7 @@ html.dark {
   --color-wallpaper: #0d1422;
   --color-bubble: #263450;
   --color-brand-bar: #064e3b;
+  --color-brand-panel: #052c21;
   --color-ink-faint: #8391ad;
   --color-slate-50: #101828;     /* page behind the panels */
   --color-slate-100: #222d43;    /* soft fills, hover */

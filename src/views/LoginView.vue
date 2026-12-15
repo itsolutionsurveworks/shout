@@ -7,7 +7,7 @@ import { REMEMBERED_EMAIL_KEY, supabase } from "../lib/supabase";
 import { isDark, toggleAppearance } from "../lib/appearance";
 import HeaderNotice from "../components/HeaderNotice.vue";
 import VersionLine from "../components/VersionLine.vue";
-import MegaphoneIcon from "../components/ui/MegaphoneIcon.vue";
+import ShoutMark from "../components/ui/ShoutMark.vue";
 
 // Only what matters before signing in: an update, or a problem reaching the server.
 defineProps<{ notice: { text: string; tone: "message" | "busy" | "error"; action?: () => void } | null }>();
@@ -65,17 +65,8 @@ async function login() {
 
 <template>
   <div class="login-screen relative flex min-h-0 flex-1">
-    <aside class="login-brand panel-texture relative flex overflow-hidden w-[42%] shrink-0 flex-col items-center justify-center gap-3 bg-brand-bar px-8 text-center text-white max-[719px]:hidden">
-      <span class="relative mb-2 flex h-32 w-32 items-center justify-center rounded-full bg-white/20">
-        <!-- Sound waves to each side, clear of the words below. -->
-        <svg class="pointer-events-none absolute left-1/2 top-1/2 h-[200px] w-[360px] -translate-x-1/2 -translate-y-1/2" viewBox="-180 -100 360 200"
-          fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
-          <path d="M69-54a88 88 0 0 1 0 108M-69-54a88 88 0 0 0 0 108" opacity="0.4" />
-          <path d="M93-73a118 118 0 0 1 0 146M-93-73a118 118 0 0 0 0 146" opacity="0.24" />
-          <path d="M117-91a148 148 0 0 1 0 182M-117-91a148 148 0 0 0 0 182" opacity="0.12" />
-        </svg>
-        <MegaphoneIcon class="h-20 w-20" />
-      </span>
+    <aside class="login-brand panel-texture relative flex overflow-hidden w-[42%] shrink-0 flex-col items-center justify-center gap-3 bg-brand-panel px-8 text-center text-white max-[719px]:hidden">
+      <ShoutMark class="mb-2 h-32 w-32 drop-shadow-lg" />
       <p class="text-4xl font-bold leading-tight">Shout</p>
       <p class="text-base">Reach people instantly</p>
       <VersionLine class="absolute inset-x-0 bottom-3 text-white/90!" />

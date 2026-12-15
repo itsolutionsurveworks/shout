@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="57 60 404 404">
+<!-- The Shout logo, "Pebble": our own bubble and megaphone. The app icons come from this file:
+     npx tauri icon brand/shout-icon.svg -->
+  <path d="M262 68C396 68 458 124 458 234C458 346 396 402 262 402C236 402 214 400 194 396C172 428 126 456 62 456C98 432 114 404 110 368C76 342 60 298 60 234C60 124 128 68 262 68Z" fill="#047857"/>
+  <g transform="translate(236 240) rotate(-13) scale(0.98)">
+  <g fill="#fcd34d">
+  <path d="M-62-34C-14-40 40-66 84-106C90-112 98-110 98-100V100C98 110 90 112 84 106C40 66-14 40-62 34Z"/>
+  <ellipse cx="96" cy="0" rx="34" ry="112"/>
+  <rect x="-108" y="-38" width="34" height="76" rx="17"/>
+  <path d="M-52 26H-2C-5 70-14 100-30 116C-44 130-66 118-60 100C-52 80-50 60-52 26Z"/>
+  </g>
+  <clipPath id="shout-mouth">
+  <ellipse cx="99" cy="0" rx="17" ry="80"/>
+  </clipPath>
+  <ellipse cx="99" cy="0" rx="17" ry="80" fill="#047857"/>
+  <ellipse clip-path="url(#shout-mouth)" cx="96" cy="68" rx="24" ry="34" fill="#fb7185"/>
+  <g fill="#fcd34d" stroke="#fcd34d" stroke-width="12" stroke-linejoin="round">
+  <path d="M146-8 196-17 196 17 146 8Z"/>
+  <path d="M132-70 170-108 190-84 143-60Z"/>
+  <path d="M132 70 170 108 190 84 143 60Z"/>
+  </g>
+  </g>
+</svg>
