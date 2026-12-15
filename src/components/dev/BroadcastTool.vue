@@ -109,7 +109,7 @@ async function applyDraft() {
               <span class="block overflow-hidden rounded-md border border-line peer-checked:border-emerald-600 peer-checked:ring-2 peer-checked:ring-emerald-600 peer-focus-visible:outline-2 peer-focus-visible:outline-white">
                 <span class="flex h-6 items-center gap-1.5 px-2" :style="{ background: themeColors(k, isDark).header }">
                   <span v-if="THEMES[k].badge" aria-hidden="true">{{ THEMES[k].badge }}</span>
-                  <span class="truncate font-semibold" :class="k === 'default' ? 'text-white' : 'text-slate-800'">{{ THEMES[k].label }}</span>
+                  <span class="truncate font-semibold text-slate-800">{{ THEMES[k].label }}</span>
                 </span>
                 <span class="flex h-6 items-center justify-between px-2" :style="{ background: themeColors(k, isDark).background }">
                   <span class="h-1.5 w-8 rounded-full" :style="{ background: THEMES[k].accent }" />

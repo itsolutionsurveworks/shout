@@ -304,7 +304,7 @@ onUnmounted(() => {
        content, and the box has no color of its own, so nothing light can show at the rounded corners. -->
   <div v-if="current" ref="root" :style="{ width: `${alertWidth}px` }" class="relative flex flex-col overflow-hidden rounded-2xl font-sans text-slate-900 after:pointer-events-none after:absolute after:inset-0 after:rounded-2xl after:border after:border-slate-300">
     <!-- Header: same bar style as the chat header, emerald for an incoming alert -->
-    <header class="on-dark flex shrink-0 items-center justify-between bg-brand-bar px-4 py-2.5 text-white">
+    <header class="on-dark flex shrink-0 items-center justify-between border-b-4 border-amber-400 bg-brand-bar px-4 py-2.5 text-white">
       <span class="text-sm font-semibold uppercase tracking-wider">Incoming shout</span>
       <span class="flex items-center gap-2 text-2xs text-white/95">
         {{ ago(current.n.created_at) }}

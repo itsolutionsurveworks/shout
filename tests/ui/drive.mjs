@@ -987,6 +987,7 @@ try {
   const head = [await fontOf("document.querySelector('#app-main h2')"), await fontOf("document.querySelector('html')"), await fontOf("document.body")];
   check(`the chat header name is a 16px title; the rest scales from 18px (${head.join(", ")})`, head.join() === "16px,18px,14px");
   await shot("49-chat-sizes");
+  check("the top bar is quiet and the open tab green", await js("getComputedStyle(document.querySelector('header')).backgroundColor === 'rgb(233, 237, 242)' && getComputedStyle(document.querySelector('.app-tab[aria-current=page]')).color === 'rgb(4, 120, 87)'"));
   check("the info button sits level with the middle of its bubble", await js("(() => { const all = [...document.querySelectorAll('[data-thread] [aria-label=\"Message info\"]')].filter((e) => e.offsetParent); return all.length > 0 && all.every((i) => { const a = i.getBoundingClientRect(), b = i.parentElement.getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) <= 1; }); })()"));
   const pattern = (selector) => js(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.offsetParent); return el ? getComputedStyle(el).backgroundImage : ""; })()`);
   check("the chat has a pattern behind it", (await pattern("[data-thread]")).includes("doodles-ink.svg"));

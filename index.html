@@ -8,7 +8,7 @@
         const chosen = localStorage.getItem("oas-appearance");
         if (chosen === "dark" || (chosen !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
           document.documentElement.classList.add("dark");
-          if (window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label !== "alert") document.documentElement.style.background = "#101828";
+          if (window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label !== "alert") document.documentElement.style.background = "#111a1e";
         }
       } catch {}
       // The popup window has no start-up screen.

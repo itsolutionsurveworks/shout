@@ -68,22 +68,22 @@
    background: for that use black or neutral. */
 html.dark {
   color-scheme: dark;
-  --color-surface: #172033;      /* panels, cards, bars */
-  --color-wallpaper: #0d1422;
-  --color-bubble: #263450;
+  --color-surface: #182227;      /* panels, cards, bars: neutral charcoal, so green and yellow sit cleanly */
+  --color-wallpaper: #0c1317;
+  --color-bubble: #243239;
   --color-brand-bar: #064e3b;
   --color-brand-panel: #052c21;
-  --color-ink-faint: #8391ad;
-  --color-slate-50: #101828;     /* page behind the panels */
-  --color-slate-100: #222d43;    /* soft fills, hover */
-  --color-slate-200: #2e3a54;    /* borders */
-  --color-slate-300: #40506e;
-  --color-slate-400: #8391ad;    /* faint text */
-  --color-slate-500: #9fadc2;    /* muted text */
-  --color-slate-600: #b4c0d3;
-  --color-slate-700: #ccd5e3;
-  --color-slate-800: #e2e8f0;    /* text */
-  --color-slate-900: #f1f5f9;    /* strong text */
+  --color-ink-faint: #8999a1;
+  --color-slate-50: #111a1e;     /* page behind the panels */
+  --color-slate-100: #222e34;    /* soft fills, hover */
+  --color-slate-200: #2d3b42;    /* borders */
+  --color-slate-300: #43545c;
+  --color-slate-400: #8999a1;    /* faint text */
+  --color-slate-500: #a2b0b7;    /* muted text */
+  --color-slate-600: #b8c4ca;
+  --color-slate-700: #d0d9dd;
+  --color-slate-800: #e4eaec;    /* text */
+  --color-slate-900: #f2f5f6;    /* strong text */
   --color-emerald-50: #10302a;
   --color-emerald-100: #134239;  /* sent bubbles, selected chips */
   --color-red-50: #361b23;
@@ -126,15 +126,10 @@ body { font-size: var(--text-sm); }
 /* App theme colors (see src/lib/themes.ts). These defaults match the original slate look
    and are overwritten at runtime when a theme is applied. */
 :root {
-  --theme-header: #047857;
+  --theme-header: #e9edf2;
   --theme-bg: #f8fafc;
   --theme-accent: #047857;
 }
-
-/* The default theme's header is dark green, so header text and buttons turn white there. */
-html[data-theme="default"] .hdr-fg,
-html[data-theme="default"] .hdr-fg-text { color: #fff; }
-html[data-theme="default"] .hdr-fg:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
 /* A pinned table heading keeps its line: a row border scrolls away in a collapsed table, a shadow stays. */
 thead.sticky th { box-shadow: inset 0 -1px 0 var(--color-line); }
@@ -144,7 +139,7 @@ thead.sticky th { box-shadow: inset 0 -1px 0 var(--color-line); }
 .fold-enter-active, .fold-leave-active { transition: grid-template-rows 0.24s ease, opacity 0.24s ease; }
 .fold-enter-from, .fold-leave-to { grid-template-rows: 0fr; opacity: 0; }
 
-/* The top bar's message pill and refresh button: the same soft shape, dark on the green bar. */
+/* The top bar's message pill and refresh button: the same soft shape. */
 .notice-pill,
 .refresh-btn {
   height: var(--spacing-control);
@@ -159,10 +154,11 @@ html.dark .notice-pill,
 html.dark .refresh-btn { background: rgb(0 0 0 / 0.3); }
 html.dark .notice-pill:hover,
 html.dark .refresh-btn:hover:enabled { background: rgb(0 0 0 / 0.5); }
-html[data-theme="default"] .notice-pill,
-html[data-theme="default"] .refresh-btn { background: rgb(0 0 0 / 0.18); color: #fff; }
-html[data-theme="default"] .notice-pill:hover,
-html[data-theme="default"] .refresh-btn:hover:enabled { background: rgb(0 0 0 / 0.3); }
+/* The default theme's bar is a quiet gray: its buttons have no fill until pointed at, and the message
+   sits on a card of its own. */
+html[data-theme="default"] .refresh-btn { background: transparent; color: var(--color-ink-muted); }
+html[data-theme="default"] .refresh-btn:hover:enabled { background: var(--color-surface); color: var(--color-ink); }
+html[data-theme="default"] .notice-pill { background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-line); }
 .refresh-btn { display: flex; width: var(--spacing-control); flex-shrink: 0; align-items: center; justify-content: center; }
 .refresh-btn:active:enabled { transform: scale(0.9); }
 
@@ -219,7 +215,7 @@ html.mode-switching::view-transition-new(root) { animation: none; mix-blend-mode
 .app-tab::after,
 .app-tab-slider::after { left: 100%; background: radial-gradient(circle at 100% 0, transparent 0.5rem, var(--tab-fill) calc(0.5rem + 0.5px)); }
 .app-tab {
-  --tab-fill: rgb(148 163 184 / 0.2);
+  --tab-fill: rgb(100 116 139 / 0.12);
   position: relative;
   display: flex;
   flex: 1;
@@ -234,13 +230,15 @@ html.mode-switching::view-transition-new(root) { animation: none; mix-blend-mode
   white-space: nowrap;
   transition: color 0.18s;
 }
-.app-tab:hover { --tab-fill: rgb(148 163 184 / 0.4); }
-html[data-theme="default"] .app-tab { --tab-fill: rgb(255 255 255 / 0.09); color: #fff; }
-html[data-theme="default"] .app-tab:hover { --tab-fill: rgb(255 255 255 / 0.18); }
+.app-tab:hover { --tab-fill: rgb(100 116 139 / 0.24); }
 /* The label sits above the slider. */
 .app-tab > span { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.375rem; }
-.app-tab[aria-current="page"],
-html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-ink); }
+.app-tab[aria-current="page"] { color: var(--color-ink); }
+/* The open tab is where the green is: its label, and a line along its top. */
+html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-emerald-700); }
+html[data-theme="default"] .app-tab-slider { box-shadow: inset 0 3px 0 var(--color-emerald-600); }
+html.dark[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-emerald-400); }
+html.dark[data-theme="default"] .app-tab-slider { box-shadow: inset 0 3px 0 var(--color-emerald-400); }
 .app-tab-slider {
   --tab-fill: var(--color-surface);
   position: absolute;
@@ -316,10 +314,6 @@ html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-in
     outline-offset: 2px;
   }
   /* The ring is green, so it turns white on the green bars. */
-  html[data-theme="default"] header .hdr-fg:focus-visible,
-  html[data-theme="default"] header nav button:focus-visible,
-  html[data-theme="default"] header .refresh-btn:focus-visible,
-  html[data-theme="default"] header .notice-pill:focus-visible,
   .on-dark :focus-visible { outline-color: #fff; }
   html.dark :focus-visible { outline-color: var(--color-emerald-400); }
 }

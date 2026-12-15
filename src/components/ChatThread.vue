@@ -396,13 +396,13 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         </Transition>
         <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="choosePhoto" />
         <button type="button" aria-label="Send photo" title="Send photo. Chat photos are cleared every Friday night" :disabled="uploading || !canSend"
-          class="flex h-control w-8 shrink-0 items-center justify-center rounded-full text-emerald-600 dark:text-emerald-400 transition-colors hover:bg-surface disabled:opacity-40"
+          class="flex h-control w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
           @click="showPicker = false; fileInput?.click()">
           <ImagePlus class="h-4 w-4" />
         </button>
         <button ref="pickerToggle" type="button" aria-label="Emoji and GIFs" title="Emoji and GIFs" :disabled="!canSend" :aria-expanded="showPicker"
           class="flex h-control w-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40"
-          :class="showPicker ? 'bg-emerald-600 text-white' : 'text-emerald-600 dark:text-emerald-400 hover:bg-surface'"
+          :class="showPicker ? 'bg-slate-200 text-ink' : 'text-ink-muted hover:bg-surface hover:text-ink'"
           @click="showPicker = !showPicker">
           <Smile class="h-4 w-4" />
         </button>

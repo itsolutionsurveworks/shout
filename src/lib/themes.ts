@@ -18,12 +18,12 @@ export interface ThemeDef {
 export const THEMES: Record<ThemeKey, ThemeDef> = {
   default: {
     label: "Default",
-    header: "#047857",
+    header: "#e9edf2", // a quiet gray: green marks actions and the open tab, not whole bars
     background: "#f8fafc",
     accent: "#047857",
     overlay: "none",
     preview: "The standard look",
-    dark: { header: "#064e3b", background: "#101828" },
+    dark: { header: "#0f171a", background: "#111a1e" },
   },
   christmas: {
     label: "Christmas",

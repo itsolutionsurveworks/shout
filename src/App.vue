@@ -397,7 +397,8 @@ async function logout() {
   </div>
   <LoginView v-else-if="!me" key="login" :notice="signInNotice" />
   <div v-else key="app" class="app-screen flex min-h-0 flex-1 flex-col">
-    <header ref="header" class="relative z-30 flex h-bar shrink-0 items-center gap-2 [background:var(--theme-header)] px-3">
+    <header ref="header" class="relative z-30 flex h-bar shrink-0 items-center gap-2 [background:var(--theme-header)] px-3"
+      :class="me.role === 'receiver' ? 'border-b border-line' : ''">
       <div ref="headerStart" class="flex shrink-0 items-center gap-2 self-stretch">
       <span v-if="themeBadge" class="text-base leading-none" aria-hidden="true">{{ themeBadge }}</span>
       <p v-if="me.role === 'receiver'" class="hdr-fg-text flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-700">

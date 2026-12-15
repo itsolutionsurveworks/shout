@@ -28,6 +28,7 @@ export const CHANGELOG: Release[] = [
       "A tidier search box everywhere",
       "A quiet pattern behind your conversations and on the sign-in page",
       "Shout has its own logo: a new app icon, a new megaphone and a new start-up screen",
+      "A calmer look: a quiet top bar, green for what you can act on, and neutral dark mode",
     ],
     fixed: [
       "A photo now reaches the person you picked it for, even if you open another chat while it uploads",
