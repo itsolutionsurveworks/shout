@@ -58,6 +58,12 @@ function makeWorld(o) {
   }
   if (o.unanswered) world.notes.push(note(91, BEN, ME, "Please sign the form at the counter", 5, { status: "delivered", acknowledged_at: null }));
   world.users.find((u) => u.id === BEN).avatar_url = "https://mock.local/gone.png"; // a photo that no longer exists
+  const asked = (id, user_id, message, minsAgo, done = false) => ({ id, user_id, message, done, app_version: VERSION, created_at: iso(minsAgo) });
+  world.requests = [
+    asked("f1", BEN, "Please let me choose a louder sound for shouts.", 90),
+    asked("f2", ANA, "A button to copy a message would help at the front desk, because we often type the same names into other programs.", 30),
+    asked("f3", CARA, "Dark mode please", 3000, true),
+  ];
   return world;
 }
 
@@ -88,6 +94,13 @@ function api(method, url, headers, body) {
   }
   if (p === "/rest/v1/rpc/report_app_version") return reply(null);
   if (p === "/auth/v1/user") return reply({ id: ME, user_metadata: {} });
+  if (p === "/rest/v1/feature_requests") {
+    if (scenario.noRequests) return reply({ code: "PGRST205", message: "Could not find the table" }, 404);
+    if (method === "POST") return reply(null, 201);
+    if (method === "PATCH") { for (const r of eq(world.requests)) Object.assign(r, body); return reply(null, 204); }
+    if (method === "DELETE") { const gone = eq(world.requests); world.requests = world.requests.filter((r) => !gone.includes(r)); return reply(null, 204); }
+    return reply(eq(world.requests).slice().sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)));
+  }
   const named = (n) => ({ ...n, sender: world.users.find((u) => u.id === n.sender_id), recipient: world.users.find((u) => u.id === n.recipient_id) });
   if (p === "/rest/v1/notifications") {
     if (method === "POST") {
@@ -396,6 +409,58 @@ try {
     check("the Manage screen leaves pasting alone", !(await paste()));
     await clickText("button", "People");
     check("and pasting works again on return", (await paste()) && (await attached()));
+  }
+
+  // suggesting a feature, and reading what was suggested
+  {
+    const sentRequests = () => calls.filter((c) => c.method === "POST" && c.path === "/rest/v1/feature_requests");
+    const reads = () => calls.filter((c) => c.method === "GET" && c.path === "/rest/v1/feature_requests").length;
+    const openForm = async () => { await js(`document.querySelector('header [title="Account menu"]').click()`); await sleep(300); await clickText("[role=menuitem]", "Suggest a feature"); };
+    const sendDisabled = () => js(`[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === "Send").disabled`);
+
+    await open({ role: "receiver" }, 450, 620);
+    await openForm();
+    check("a receiver can suggest a feature, with the cursor in the box", await js("document.activeElement.id === 'feature-text'"));
+    check("an empty request cannot be sent", await sendDisabled());
+    await type("#feature-text", "A louder sound please");
+    await shot("63-request-form");
+    await key("Escape");
+    await openForm();
+    check("closing by accident keeps the text", (await js("document.querySelector('#feature-text').value")) === "A louder sound please");
+    await clickText("[role=dialog] button", "Send");
+    check("it is sent once with the app version", sentRequests().length === 1 && sentRequests()[0].body.message === "A louder sound please" && sentRequests()[0].body.app_version === VERSION);
+    check("and says thanks without reading anything back", (await text()).includes("Thanks, your request was sent.") && reads() === 0);
+    await shot("64-request-sent");
+    await clickText("[role=dialog] button", "Done");
+    scenario.noRequests = true;
+    await openForm();
+    await type("#feature-text", "Another one");
+    await clickText("[role=dialog] button", "Send");
+    check("before the database script is run it says so and keeps the text", (await text()).includes("aren't set up yet") && (await js("document.querySelector('#feature-text').value")) === "Another one");
+    scenario.noRequests = false;
+
+    await open({}, 1040, 619);
+    await clickText("button", "Manage");
+    await clickText("aside button", "Dev");
+    check("requests are not read until that tool is opened", reads() === 0);
+    await clickText("[role=tab]", "Requests");
+    const rows = () => js("[...document.querySelectorAll('[data-request]')].map((r) => r.innerText)");
+    const first = await rows();
+    check("open requests are listed newest first with names", first.length === 2 && first[0].includes("Ana Cruz") && first[1].includes("Ben Reyes"));
+    await shot("65-dev-requests");
+    await windowsMode("dark"); await sleep(200);
+    await shot("66-dev-requests-dark");
+    check("the list reads well in dark mode", (await faint()).length === 0);
+    await windowsMode("light"); await sleep(200);
+    await clickText("[data-request] button", "Mark done");
+    check("marking done takes it off the list", (await rows()).length === 1 && calls.filter((c) => c.method === "PATCH" && c.path === "/rest/v1/feature_requests").length === 1);
+    await clickText(".console label", "Show done");
+    check("done ones can be shown again", (await rows()).length === 3);
+    const deletes = () => calls.filter((c) => c.method === "DELETE" && c.path === "/rest/v1/feature_requests").length;
+    await js("document.querySelector('[data-request] [title=Delete]').click()"); await sleep(400);
+    check("delete asks first", deletes() === 0 && await js("!!document.querySelector('[role=dialog]')"));
+    await clickText("[role=dialog] button", "Delete");
+    check("then deletes", deletes() === 1 && (await rows()).length === 2);
   }
 
   // sender chat (developer account)

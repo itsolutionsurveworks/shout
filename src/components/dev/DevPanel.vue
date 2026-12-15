@@ -8,6 +8,7 @@ import { devPrefs, type Tool } from "./prefs";
 import { kb } from "./format";
 import { useLive } from "./live";
 import ReleasesTool from "./ReleasesTool.vue";
+import RequestsTool from "./RequestsTool.vue";
 import BroadcastTool from "./BroadcastTool.vue";
 import TestTool from "./TestTool.vue";
 import ConnectionTool from "./ConnectionTool.vue";
@@ -22,6 +23,7 @@ const VERSION = __APP_VERSION__;
 const TOOLS: { key: Tool; label: string }[] = [
   { key: "releases", label: "Releases" },
   { key: "broadcast", label: "Broadcast" },
+  { key: "requests", label: "Requests" },
   { key: "test", label: "Test" },
   { key: "connection", label: "Connection" },
   { key: "device", label: "Device" },
@@ -71,6 +73,7 @@ function onTabKey(e: KeyboardEvent) {
       <BroadcastTool v-show="devPrefs.tool === 'broadcast'" :header-message="headerMessage" :theme-key="themeKey"
         @header-saved="emit('headerSaved', $event)" @theme-saved="emit('themeSaved', $event)" />
       <TestTool v-show="devPrefs.tool === 'test'" :users="users" :me-id="meId" />
+      <RequestsTool v-if="devPrefs.tool === 'requests'" :users="users" />
       <ConnectionTool v-if="devPrefs.tool === 'connection'" :users="users" :live="live" />
       <DeviceTool v-if="devPrefs.tool === 'device'" :users="users" :me-id="meId" :live="live" />
     </div>

@@ -2,7 +2,7 @@
 // signing out does not reset it.
 import { reactive, watch } from "vue";
 
-export type Tool = "releases" | "broadcast" | "test" | "connection" | "device";
+export type Tool = "releases" | "broadcast" | "requests" | "test" | "connection" | "device";
 interface Prefs { tool: Tool; logOpen: boolean; logHeight: number }
 
 const KEY = "oas-dev";

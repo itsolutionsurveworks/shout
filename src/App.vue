@@ -21,8 +21,9 @@ import UserAvatar from "./components/UserAvatar.vue";
 import WhatsNew from "./components/WhatsNew.vue";
 import VersionLine from "./components/VersionLine.vue";
 import HeaderNotice from "./components/HeaderNotice.vue";
+import FeatureRequestDialog from "./components/FeatureRequestDialog.vue";
 import AppButton from "./components/ui/AppButton.vue";
-import { Check, ChevronDown, LogOut, RotateCw, Settings, Sparkles, UserRoundPen, Users, Moon, Sun } from "lucide-vue-next";
+import { Check, ChevronDown, Lightbulb, LogOut, RotateCw, Settings, Sparkles, UserRoundPen, Users, Moon, Sun } from "lucide-vue-next";
 import { isDark, toggleAppearance } from "./lib/appearance";
 
 // The "alert" window is a small frameless popup that shows only the shout modal.
@@ -148,6 +149,7 @@ watch([viewKey, loading], () => nextTick(() => {
 
 const menuButton = ref<HTMLButtonElement | null>(null);
 const showWhatsNew = ref(false);
+const showRequest = ref(false);
 // Closing the menu would drop keyboard focus, so it goes back to the button that opened it.
 function fromMenu(open: () => void) {
   menuOpen.value = false;
@@ -402,6 +404,10 @@ async function logout() {
             @click="fromMenu(() => (showWhatsNew = true))">
             <Sparkles class="h-4 w-4 text-ink-muted" /> What's new
           </button>
+          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-100"
+            @click="fromMenu(() => (showRequest = true))">
+            <Lightbulb class="h-4 w-4 text-ink-muted" /> Suggest a feature
+          </button>
           <div class="my-1 border-t border-line-soft" />
           <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-red-50"
             @click="menuOpen = false; logout()">
@@ -430,6 +436,7 @@ async function logout() {
       </Transition>
     </main>
     <WhatsNew v-model:open="showWhatsNew" />
+    <FeatureRequestDialog :open="showRequest" @close="showRequest = false" />
     <ProfileModal :open="showProfile" :me="me" @close="showProfile = false" @saved="onAvatarSaved" />
   </div>
   </div>
