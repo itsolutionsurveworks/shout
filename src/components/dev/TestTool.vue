@@ -10,8 +10,8 @@ const props = defineProps<{ users: Profile[]; meId: string }>();
 
 const PRESETS = [
   { label: "Short", text: "Test shout from Dev panel" },
-  { label: `${SHOUT_MAX} characters`, text: "This test shout is as long as a message can be. ".repeat(3).slice(0, SHOUT_MAX) },
-  { label: "Long link", text: `https://example.com/${"a-very-long-path/".repeat(12)}end` },
+  { label: `${SHOUT_MAX} characters`, text: "This test shout is as long as a message can be. ".repeat(6).slice(0, SHOUT_MAX) },
+  { label: "Long link", text: `https://example.com/${"a-very-long-path/".repeat(20)}end` },
 ];
 
 const recipient = ref(props.meId);

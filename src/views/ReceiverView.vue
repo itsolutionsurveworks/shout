@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
-import { CheckCheck, Clock, Megaphone } from "lucide-vue-next";
+import { CheckCheck, Clock } from "lucide-vue-next";
 import EmptyState from "../components/ui/EmptyState.vue";
+import MegaphoneIcon from "../components/ui/MegaphoneIcon.vue";
 import LoadingRows from "../components/ui/LoadingRows.vue";
 import { listen, supabase, type Notification, type Profile } from "../lib/supabase";
 import { onRefresh } from "../lib/refresh";
@@ -9,6 +10,7 @@ import { onActive } from "../lib/active";
 import { cached, isFresh, markFetched, MINUTES } from "../lib/cache";
 import { dayLabel } from "../lib/thread";
 import MessageContent from "../components/MessageContent.vue";
+import { captionOf, gifUrl } from "../lib/media";
 import UserAvatar from "../components/UserAvatar.vue";
 
 // Receiver's home: the same chat look as the sender, but showing only incoming shouts.
@@ -214,7 +216,7 @@ onUnmounted(() => {
       </div>
       <LoadingRows v-if="!loaded && !items.length" />
       <div v-else-if="!items.length" class="flex h-full items-center justify-center">
-        <EmptyState :icon="Megaphone" title="No shouts yet" hint="You'll see them here when someone reaches you." />
+        <EmptyState :icon="MegaphoneIcon" title="No shouts yet" hint="You'll see them here when someone reaches you." />
       </div>
       <template v-for="g in groups" :key="g.id">
         <div v-if="g.sep" class="flex justify-center py-1">
@@ -222,13 +224,16 @@ onUnmounted(() => {
         </div>
         <div class="flex items-start gap-2 pt-1">
           <UserAvatar :user="senders[g.senderId] ?? { id: g.senderId }" size-class="h-8 w-8" />
-          <div class="flex min-w-0 flex-1 flex-col items-start gap-1">
-            <p class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ nameOf(g.senderId) }}</p>
+          <div class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+            <p class="mb-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ nameOf(g.senderId) }}</p>
             <!-- Unanswered shouts stand out; answered ones only carry a small tick. -->
-            <div v-for="n in g.list" :key="n.id" class="max-w-[min(100%,28rem)] rounded-lg px-2.5 py-1.5 shadow-sm"
-              :class="n.status === 'acknowledged' ? 'bg-surface' : 'border-l-4 border-amber-500 bg-amber-50'">
+            <div v-for="(n, i) in g.list" :key="n.id" class="relative max-w-[min(100%,28rem)] rounded-2xl px-2.5 pb-1.5 shadow-sm"
+              :class="[gifUrl(n.message) ? 'pt-2.5' : 'pt-1.5', i ? 'rounded-tl-md' : 'rounded-tl-none', i < g.list.length - 1 ? 'rounded-bl-md' : '', n.status === 'acknowledged' ? 'bg-bubble' : 'border-l-4 border-amber-500 bg-amber-50']">
+              <!-- The tail takes the color of the edge it continues. -->
+              <span v-if="!i" data-tail aria-hidden="true" class="absolute top-0 h-3 w-2 [clip-path:polygon(0_0,100%_0,100%_100%)]"
+                :class="n.status === 'acknowledged' ? '-left-2 bg-bubble' : '-left-[13px] bg-amber-500'" />
               <MessageContent :text="n.message" text-class="text-sm text-slate-900" />
-              <div class="mt-0.5 flex items-center justify-end gap-1 text-2xs text-ink-muted">
+              <div class="flex items-center justify-end gap-1 text-2xs text-ink-muted" :class="gifUrl(n.message) && !captionOf(n.message) ? 'mt-1.5' : 'mt-0.5'">
                 <span v-if="n.status !== 'acknowledged'" class="mr-1 flex items-center gap-1 font-semibold text-amber-800 dark:text-amber-300">
                   <Clock class="h-3 w-3" />Waiting for you
                 </span>

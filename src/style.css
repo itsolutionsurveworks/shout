@@ -36,6 +36,7 @@
      (bg-surface, bg-surface-muted, border-line, border-line-soft, text-ink, text-ink-muted, text-ink-faint) */
   --color-surface: var(--color-white);
   --color-surface-muted: var(--color-slate-50);
+  --color-bubble: var(--color-white); /* what the other person said (bg-bubble) */
   --color-line: var(--color-slate-200);
   --color-line-soft: var(--color-slate-100);
   --color-ink: var(--color-slate-800);
@@ -68,6 +69,7 @@ html.dark {
   color-scheme: dark;
   --color-surface: #172033;      /* panels, cards, bars */
   --color-wallpaper: #0d1422;
+  --color-bubble: #263450;
   --color-brand-bar: #064e3b;
   --color-ink-faint: #8391ad;
   --color-slate-50: #101828;     /* page behind the panels */
@@ -170,7 +172,7 @@ html[data-theme="default"] .refresh-btn:hover:enabled { background: rgb(0 0 0 / 
 /* A problem stands out on any theme. */
 html .notice-pill[data-tone="error"] { background: var(--color-surface); color: #b91c1c; }
 html.dark .notice-pill[data-tone="error"] { color: #f87171; }
-.notice-strip { width: 100%; text-align: left; align-items: flex-start; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-ink); }
+.notice-strip { width: 100%; justify-content: center; text-align: center; align-items: flex-start; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--color-line); background: var(--color-surface); color: var(--color-ink); }
 .notice-strip > span:last-child { padding-top: 0.125rem; }
 .notice-strip[data-tone="error"] { color: #b91c1c; }
 html.dark .notice-strip[data-tone="error"] { color: #f87171; }

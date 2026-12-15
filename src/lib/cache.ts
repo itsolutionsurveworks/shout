@@ -4,7 +4,9 @@ import { ref, watch, type Ref } from "vue";
 // so screens paint immediately; the normal loaders then replace it when fresh data arrives.
 // Bump CACHE_VERSION if a stored shape changes, or stored data has to be fetched again: older entries
 // are then deleted at startup.
-const CACHE_VERSION = "v2"; // v2: messages copied to the new database were garbled and then repaired
+// v2 and v3: messages copied to the new database were garbled and repaired there; a PC that saved them
+// before the repair has to fetch them again.
+const CACHE_VERSION = "v3";
 const PREFIX = `oas-cache:${CACHE_VERSION}:`;
 const SAVE_DELAY_MS = 300;
 

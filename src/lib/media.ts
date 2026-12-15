@@ -4,10 +4,26 @@ const GIF_RE = /^https:\/\/\S+$/i;
 const GIF_HOSTS = /(^|\.)(giphy\.com|tenor\.com|tenor\.googleapis\.com)$/i;
 
 // Photos are sent as `<url>#<w>x<h>`; the size lets the bubble reserve the right space before the image loads.
-export function imageSize(text: string): { w: number; h: number } | null {
-  const m = /#(\d{1,5})x(\d{1,5})$/.exec(text.trim());
+function sizeOf(link: string): { w: number; h: number } | null {
+  const m = /#(\d{1,5})x(\d{1,5})$/.exec(link);
   return m && +m[1] > 0 && +m[2] > 0 ? { w: +m[1], h: +m[2] } : null;
 }
+
+// A photo can carry words: its link on the first line, what was typed below. Anything else is all one piece.
+function parts(text: string): { head: string; words: string } {
+  const cut = text.indexOf("\n");
+  const head = text.slice(0, cut).trim();
+  return cut > 0 && GIF_RE.test(head) && sizeOf(head) ? { head, words: text.slice(cut + 1).trim() } : { head: text.trim(), words: "" };
+}
+
+export const imageSize = (text: string) => sizeOf(parts(text).head);
+export const captionOf = (text: string) => parts(text).words;
+export const withCaption = (link: string, words: string) => (words ? `${link}\n${words}` : link);
+// The database takes 500 characters per message, and a photo's link uses some of them.
+export const CAPTION_MAX = 300;
+
+// Pictures uploaded from this computer, by message text: shown from memory instead of downloaded again.
+export const localCopies = new Map<string, string>();
 
 // Box that fits w×h inside `maxH` px tall and the available width, keeping the aspect ratio.
 export function photoBox(w: number, h: number, maxH = 224): Record<string, string> {
@@ -15,10 +31,15 @@ export function photoBox(w: number, h: number, maxH = 224): Record<string, strin
 }
 
 // One-line preview of a message. Photos carry their size in the link, GIFs do not.
-export const previewText = (text: string) => (!gifUrl(text) ? text : imageSize(text) ? "Photo" : "GIF");
+export function previewText(text: string) {
+  if (!gifUrl(text)) return text;
+  if (!imageSize(text)) return "GIF";
+  const words = captionOf(text);
+  return words ? `Photo: ${words}` : "Photo";
+}
 
 export function gifUrl(text: string): string | null {
-  const t = text.trim();
+  const t = parts(text).head;
   if (!GIF_RE.test(t)) return null;
   try {
     const u = new URL(t);

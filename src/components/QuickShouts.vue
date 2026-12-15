@@ -4,7 +4,7 @@ import { Check, Pencil, Plus, Trash2, X } from "lucide-vue-next";
 import { supabase, type Profile, type QuickShout } from "../lib/supabase";
 import { onRefresh } from "../lib/refresh";
 import { cached, isFresh, markFetched, MINUTES } from "../lib/cache";
-import { SHOUT_MAX } from "../lib/limits";
+import { QUICK_MAX } from "../lib/limits";
 import { useEscape } from "../lib/dismiss";
 
 // One row of one-tap shouts above the message box, plus the card for editing them.
@@ -167,7 +167,7 @@ onUnmounted(() => {
         <ul class="flex max-h-40 flex-col gap-1 overflow-auto">
           <li v-for="q in items" :key="q.id" class="flex items-center gap-1.5">
             <template v-if="editingId === q.id">
-              <input v-model="editText" :maxlength="SHOUT_MAX" autofocus aria-label="Quick shout text"
+              <input v-model="editText" :maxlength="QUICK_MAX" autofocus aria-label="Quick shout text"
                 class="min-w-0 flex-1 rounded-md border border-emerald-500 bg-surface px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 @keydown.enter.prevent="saveEdit(q)" @keydown.esc.stop="editingId = null" />
               <button type="button" :disabled="!editText.trim()" title="Save" aria-label="Save"
@@ -189,7 +189,7 @@ onUnmounted(() => {
           </li>
         </ul>
         <form class="mt-2 flex gap-1.5" @submit.prevent="add">
-          <input v-model="draft" :maxlength="SHOUT_MAX" placeholder="New quick shout…" aria-label="New quick shout"
+          <input v-model="draft" :maxlength="QUICK_MAX" placeholder="New quick shout…" aria-label="New quick shout"
             class="min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm placeholder:text-ink-faint focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
           <button :disabled="!draft.trim()" title="Add" aria-label="Add"
             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40">

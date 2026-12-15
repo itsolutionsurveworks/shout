@@ -139,6 +139,23 @@ const viewKey = computed<ViewKey>(() => {
   return isAdminRole(me.value.role) ? "admin" : "main";
 });
 const header = ref<HTMLElement | null>(null);
+// The banner is centred on the window, so it keeps the room the wider side of the bar takes on both.
+// When a long name would leave too little, the narrower side gives some back.
+const headerStart = ref<HTMLElement | null>(null);
+const headerEnd = ref<HTMLElement | null>(null);
+const BANNER_MIN = 200;
+const bannerRoom = ref({ left: "0px", right: "0px" });
+const sides = new ResizeObserver(() => {
+  const start = (headerStart.value?.offsetWidth ?? 0) + 22; // plus edge and gap
+  const end = (headerEnd.value?.offsetWidth ?? 0) + 22;
+  const wide = Math.max(start, end);
+  const other = Math.min(wide, (header.value?.clientWidth ?? 0) - wide - BANNER_MIN);
+  bannerRoom.value = { left: `${Math.max(start, other)}px`, right: `${Math.max(end, other)}px` };
+});
+watch([header, headerStart, headerEnd], (els) => {
+  sides.disconnect();
+  for (const el of els) if (el) sides.observe(el);
+});
 const band = ref<HTMLElement | null>(null);
 
 // Sized once the screen is really there: while loading there is no top bar to measure yet.
@@ -282,6 +299,7 @@ onUnmounted(() => {
   sub?.unsubscribe();
   offActive?.();
   offResize?.();
+  sides.disconnect();
   if (themeChannel) void supabase.removeChannel(themeChannel);
   if (headerChannel) void supabase.removeChannel(headerChannel);
   if (profileChannel) void supabase.removeChannel(profileChannel);
@@ -353,6 +371,7 @@ async function logout() {
   <LoginView v-else-if="!me" />
   <div v-else class="flex min-h-0 flex-1 flex-col">
     <header ref="header" class="relative z-30 flex h-bar shrink-0 items-center gap-2 [background:var(--theme-header)] px-3">
+      <div ref="headerStart" class="flex shrink-0 items-center gap-2 self-stretch">
       <span v-if="themeBadge" class="text-base leading-none" aria-hidden="true">{{ themeBadge }}</span>
       <p v-if="me.role === 'receiver'" class="hdr-fg-text flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-700">
         <span class="h-2 w-2 rounded-full bg-emerald-300 ring-1 ring-emerald-700" />{{ onlineIds.size }} online
@@ -368,8 +387,14 @@ async function logout() {
           @click="tab = 'admin'">
           <span><Settings class="h-3.5 w-3.5 shrink-0" />Manage</span></button>
       </nav>
-      <HeaderNotice v-if="me.role !== 'receiver'" :notice="notice" />
-      <div v-else class="flex-1" />
+      </div>
+      <div v-if="me.role !== 'receiver'" class="absolute inset-y-0 flex items-center" :style="bannerRoom">
+        <HeaderNotice :notice="notice" />
+      </div>
+      <div ref="headerEnd" class="ml-auto flex shrink-0 items-center gap-2">
+      <button type="button" class="refresh-btn" title="Suggest a feature" aria-label="Suggest a feature" @click="showRequest = true">
+        <Lightbulb class="h-4 w-4" />
+      </button>
       <!-- Follows Windows until pressed; the icon is what you switch to. -->
       <button type="button" class="refresh-btn" :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
         aria-label="Dark mode" :aria-pressed="isDark" @click="toggleAppearance($event.currentTarget as Element)">
@@ -384,7 +409,7 @@ async function logout() {
         <button ref="menuButton" type="button" class="hdr-fg flex h-9 items-center gap-2 rounded-md px-1.5 text-slate-800 hover:bg-slate-100"
           title="Account menu" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
           <UserAvatar :user="me" size-class="h-7 w-7" />
-          <span class="max-w-[190px] truncate text-sm font-medium">{{ me.full_name }}</span>
+          <span class="truncate text-sm font-medium" :class="me.role === 'receiver' ? 'max-w-[120px]' : 'max-w-[190px]'">{{ me.full_name }}</span>
           <ChevronDown class="h-3.5 w-3.5 opacity-70" />
         </button>
         <div v-if="menuOpen" class="fixed inset-0 z-10" @click="menuOpen = false" />
@@ -404,10 +429,6 @@ async function logout() {
             @click="fromMenu(() => (showWhatsNew = true))">
             <Sparkles class="h-4 w-4 text-ink-muted" /> What's new
           </button>
-          <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-100"
-            @click="fromMenu(() => (showRequest = true))">
-            <Lightbulb class="h-4 w-4 text-ink-muted" /> Suggest a feature
-          </button>
           <div class="my-1 border-t border-line-soft" />
           <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-red-50"
             @click="menuOpen = false; logout()">
@@ -416,6 +437,7 @@ async function logout() {
           <VersionLine class="border-t border-line-soft px-3 pb-1 pt-2" />
         </div>
         </Transition>
+      </div>
       </div>
     </header>
     <!-- A strip below the tabs, like a browser's toolbar: the open tab runs into it, not into the page. -->

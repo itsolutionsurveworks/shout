@@ -1,5 +1,7 @@
-// Longest shout a user can compose: custom messages, quick shouts and replies.
-export const SHOUT_MAX = 100;
+// Longest message a user can compose: typed messages and replies.
+export const SHOUT_MAX = 250;
+// Quick shouts are one-tap buttons, so they stay short.
+export const QUICK_MAX = 100;
 
 // Messages containing a link may be longer, up to the database limit (500), so URLs can be pasted whole.
 export const LINK_MAX = 500;

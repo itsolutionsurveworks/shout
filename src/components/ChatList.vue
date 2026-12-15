@@ -6,7 +6,7 @@ import SearchBox from "./ui/SearchBox.vue";
 import type { Profile } from "../lib/supabase";
 import EmptyState from "./ui/EmptyState.vue";
 import LoadingRows from "./ui/LoadingRows.vue";
-import { CloudOff, MessageCircle, SearchX } from "lucide-vue-next";
+import { CloudOff, SearchX, Users } from "lucide-vue-next";
 import { chatTime, type ChatGroup, type ChatMessage, type ChatTarget } from "../lib/thread";
 import UserAvatar from "./UserAvatar.vue";
 import ReceiptIcon from "./ReceiptIcon.vue";
@@ -134,7 +134,7 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
         <LoadingRows v-if="loading" />
         <EmptyState v-else-if="failed" :icon="CloudOff" title="Couldn't load the list" hint="Press the refresh button to try again." />
         <EmptyState v-else-if="query.trim()" :icon="SearchX" title="No chats match" />
-        <EmptyState v-else :icon="MessageCircle"
+        <EmptyState v-else :icon="Users"
           :title="filter === 'online' ? 'No one is online' : 'No chats yet'" />
       </template>
     </div>

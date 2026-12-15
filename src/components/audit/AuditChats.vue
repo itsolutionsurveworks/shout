@@ -68,7 +68,7 @@ const RUN_MS = 10 * 60_000;
 const items = computed(() => {
   const c = current.value;
   if (!c) return [];
-  return c.entries.map((e, i) => {
+  const list = c.entries.map((e, i) => {
     const before = c.entries[i - 1];
     const sep = !before || dayLabel(before.created_at) !== dayLabel(e.created_at) ? dayLabel(e.created_at) : null;
     const first = !!sep || before.senderId !== e.senderId || Date.parse(e.created_at) - Date.parse(before.created_at) > RUN_MS;
@@ -79,6 +79,7 @@ const items = computed(() => {
     };
     return { entry: e, sep, first, msg };
   });
+  return list.map((item, i) => ({ ...item, last: list[i + 1]?.first ?? true }));
 });
 function note(e: Entry) {
   if (e.rows.length > 1 || e.rows[0].group_id) return `seen ${e.rows.filter((r) => r.acknowledged_at).length} of ${e.rows.length}`;
@@ -205,7 +206,7 @@ function moveFocus(e: KeyboardEvent, step: number) {
           <div v-if="it.sep" class="my-2 flex justify-center">
             <span class="rounded-lg bg-surface/90 px-3 py-1 text-2xs font-medium uppercase text-ink-muted shadow-sm">{{ it.sep }}</span>
           </div>
-          <MessageBubble :msg="it.msg" :first="it.first" :sender-name="person(it.entry.senderId).full_name"
+          <MessageBubble :msg="it.msg" :first="it.first" :last="it.last" :sender-name="person(it.entry.senderId).full_name"
             plain :note="note(it.entry)" :note-action="current.kind === 'group'" :mark="isMatch(it.entry)"
             @note="infoKey = it.entry.key" />
         </template>

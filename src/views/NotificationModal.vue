@@ -7,7 +7,7 @@ import MessageContent from "../components/MessageContent.vue";
 import { clampShout, maxFor, SHOUT_MAX } from "../lib/limits";
 import { Check } from "lucide-vue-next";
 import { onActive } from "../lib/active";
-import { gifUrl, imageSize } from "../lib/media";
+import { captionOf, gifUrl, imageSize } from "../lib/media";
 import { useEscape } from "../lib/dismiss";
 import { syncAppearance } from "../lib/appearance";
 import { SHOUT_OPEN_KEY } from "../lib/updater";
@@ -22,6 +22,12 @@ const replyError = ref("");
 const win = "__TAURI_INTERNALS__" in window ? getCurrentWindow() : null;
 
 const current = computed(() => queue.value[0] ?? null);
+// Big letters for a short shout, smaller as it gets longer, so the buttons stay on screen.
+const textSize = computed(() => {
+  const message = current.value?.n.message ?? "";
+  const length = (captionOf(message) || message).length;
+  return length > SHOUT_MAX ? "text-sm" : length > 100 ? "text-base" : "text-shout";
+});
 
 // The popup has a fixed width but its height follows the content (text length, GIF size),
 // so the alert window is resized to fit whatever is showing.
@@ -320,15 +326,17 @@ onUnmounted(() => {
     <!-- Message: an incoming bubble on the chat wallpaper -->
     <div class="flex items-center bg-wallpaper px-4 py-3">
       <!-- As wide as what it says, with the tail pointing up to whoever sent it. -->
-      <div data-bubble class="relative w-fit min-w-[11rem] max-w-full rounded-2xl rounded-tl-none bg-surface px-4 py-2.5 shadow-sm">
-        <span class="absolute -left-2 top-0 h-3 w-2 bg-surface [clip-path:polygon(0_0,100%_0,100%_100%)]" aria-hidden="true" />
+      <div data-bubble class="relative w-fit min-w-[11rem] max-w-full rounded-2xl rounded-tl-none bg-bubble px-4 pb-2.5 shadow-sm"
+        :class="gifUrl(current.n.message) ? 'pt-4' : 'pt-2.5'">
+        <span class="absolute -left-2 top-0 h-3 w-2 bg-bubble [clip-path:polygon(0_0,100%_0,100%_100%)]" aria-hidden="true" />
         <!-- Images show whole (never cropped): the window grows to fit, capped to what the screen can hold.
              Long pasted links use smaller text so the buttons stay on screen. The time shares the last
              line when there is room, as in the chats. -->
         <div :class="gifUrl(current.n.message) ? 'flex flex-col' : 'flex flex-wrap items-end justify-end gap-x-3'">
           <MessageContent :text="current.n.message" img-class="mx-auto block max-w-full" :max-h="imgMaxH" :zoomable="false"
-            :text-class="`mr-auto min-w-0 font-semibold text-ink ${current.n.message.length > SHOUT_MAX ? 'text-sm' : 'text-shout'}`" />
-          <span class="ml-auto shrink-0 text-2xs text-ink-muted">{{ sentAt(current.n.created_at) }}</span>
+            :text-class="`mr-auto min-w-0 font-semibold text-ink ${textSize}`">
+            <span class="ml-auto shrink-0 text-2xs text-ink-muted">{{ sentAt(current.n.created_at) }}</span>
+          </MessageContent>
         </div>
       </div>
     </div>

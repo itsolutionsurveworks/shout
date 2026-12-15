@@ -383,23 +383,64 @@ try {
     check("a paste with the cursor nowhere goes to the open chat", (await paste()) && (await attached()));
     await enter();
     const sent = posted();
-    check("Enter sends the screenshot once, at readable size", uploads() === 1 && sent.length === 1 && /\/chat-images\/.*#1920x1080$/.test(sent[0].message));
-    check("the preview goes and the typed text stays", !(await attached()) && (await value()) === "see this");
+    check("Enter sends the screenshot once, at readable size", uploads() === 1 && sent.length === 1 && /\/chat-images\/.*#1920x1080\n/.test(sent[0].message));
+    check("the typed words go with it, and the box is cleared", !(await attached()) && /#1920x1080\nsee this$/.test(sent[0].message) && (await value()) === "");
+    const bubble = () => js(`(() => { const img = [...document.querySelectorAll('[data-thread] img[alt="Image"]')].pop(); return img.closest(".rounded-2xl").innerText; })()`);
+    check("they show in the same bubble as the picture", (await bubble()).includes("see this") && (await js("document.querySelector('[data-chat] .truncate') && document.body.innerText.includes('Photo: see this')")));
+    const photo = () => js(`(() => {
+      const img = [...document.querySelectorAll('[data-thread] img[alt="Image"]')].pop();
+      const box = img.parentElement, time = box.nextElementSibling;
+      return { pictures: document.querySelectorAll('[data-thread] img[alt="Image"]').length, src: img.src.slice(0, 5), gap: time.getBoundingClientRect().top - box.getBoundingClientRect().bottom };
+    })()`);
+    const sentPhoto = await photo();
+    check("a sent picture shows once, with no placeholder left behind", sentPhoto.pictures === 1 && !(await text()).includes("Uploading"));
+    check("it is shown from memory, not downloaded again", sentPhoto.src === "blob:");
+    check("the time has room under the picture", sentPhoto.gap >= 6);
+    check("a run has one tail, and the rest are stacked under it", await js(`(() => {
+      const all = [...document.querySelectorAll('[data-thread] .rounded-2xl')].map((b) => { const s = getComputedStyle(b); return { tail: !!b.querySelector('[data-tail]'), top: parseFloat(b.classList.contains("bg-bubble") ? s.borderTopLeftRadius : s.borderTopRightRadius) }; });
+      return all.some((b) => b.tail) && all.some((b) => !b.tail) && all.every((b) => (b.tail ? b.top === 0 : b.top > 0 && b.top < 10));
+    })()`));
+    check("the frame above the picture matches the sides", await js(`(() => { const box = [...document.querySelectorAll('[data-thread] img[alt="Image"]')].pop().parentElement; const bubble = box.closest(".rounded-2xl").getBoundingClientRect(), r = box.getBoundingClientRect(); return Math.abs((r.top - bubble.top) - (r.left - bubble.left)) <= 1; })()`));
+    await shot("67-photo-sent");
 
     scenario.failUpload = true;
-    await paste(composer); await enter();
+    await paste(composer); await type(composer, "with words"); await enter();
     check("a failed upload keeps the screenshot to try again", (await attached()) && (await text()).includes("upload refused") && posted().length === 1);
     scenario.failUpload = false; scenario.failSend = true;
     await enter();
     check("so does a failed send", (await attached()) && (await text()).includes("Failed: boom"));
+    check("and no placeholder stays after it", !(await text()).includes("Uploading"));
+    check("the words come back to the box too", (await value()) === "with words");
     scenario.failSend = false; scenario.slowUpload = 1500;
     const before = posted().length;
     await enter();
     await clickText("button", "Ben Reyes");
     check("the uploading picture is not shown in another chat", !(await text()).includes("Uploading"));
     await sleep(1500);
-    check("switching chats during an upload does not change who gets it", posted().length === before + 1 && posted()[before].recipient_id === ANA);
+    check("switching chats during an upload does not change who gets it", posted().length === before + 1 && posted()[before].recipient_id === ANA && posted()[before].message.endsWith("\nwith words"));
     scenario.slowUpload = 0;
+
+    // the photo button stages the picture the same way
+    await clickText("button", "Ana Cruz");
+    const choose = () => js(`(async () => {
+      const c = document.createElement("canvas"); c.width = 1600; c.height = 1200;
+      const g = c.getContext("2d"); g.fillStyle = "#15803d"; g.fillRect(0, 0, 1600, 1200);
+      const data = new DataTransfer();
+      data.items.add(new File([await new Promise((r) => c.toBlob(r, "image/png"))], "photo.png", { type: "image/png" }));
+      const input = document.querySelector('input[type=file][accept="image/*"]');
+      input.files = data.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 250));
+    })()`);
+    const sofar = posted().length;
+    await choose();
+    check("a chosen photo waits for Enter too", (await attached()) && posted().length === sofar);
+    await type(composer, "a".repeat(100));
+    await enter();
+    check("it sends with its words, at photo size", posted().length === sofar + 1 && posted()[sofar].message.endsWith("#1280x960\n" + "a".repeat(100)));
+    await shot("70-photo-with-words");
+    await choose(); await enter();
+    check("or on its own", posted().length === sofar + 2 && /#1280x960$/.test(posted()[sofar + 1].message));
 
     await clickText("button", "Cara Lim");
     await paste();
@@ -411,14 +452,52 @@ try {
     check("and pasting works again on return", (await paste()) && (await attached()));
   }
 
+  // one mark for a shout: the megaphone, on the welcome pane and in empty chats
+  {
+    const mark = () => js("!!document.querySelector('[data-empty] svg[data-megaphone]')");
+    await open({}, 900, 639);
+    check("the welcome pane shows the megaphone", await mark());
+    await shot("71-welcome-mark");
+    await windowsMode("dark"); await sleep(200);
+    await shot("72-welcome-mark-dark");
+    await windowsMode("light"); await sleep(200);
+    await clickText("button", "Cara Lim");
+    check("and so does an empty chat", await mark());
+  }
+
+  // the banner sits in the middle of the window, whoever is signed in and however long it is
+  {
+    const place = () => js(`(() => {
+      const pill = document.querySelector('header .notice-pill').getBoundingClientRect();
+      const [start, , end] = [...document.querySelector('header').children].filter((c) => c.tagName === "DIV");
+      return { off: Math.abs((pill.left + pill.right) / 2 - innerWidth / 2), clear: pill.left >= start.getBoundingClientRect().right && pill.right <= end.getBoundingClientRect().left };
+    })()`);
+    const long = "Fire drill this afternoon at three: please leave by the back stairs and gather at the parking lot";
+    for (const [who, role, width] of [["developer", "developer", 1040], ["admin", "admin", 900], ["sender", "sender", 900]]) {
+      for (const [size, header] of [["short", "Try dark mode >>>"], ["long", long]]) {
+        await open({ role, header }, width, 639);
+        const at = await place();
+        check(`a ${size} banner is centred and clear of the sides for a ${who}`, at.off <= 1 && at.clear);
+      }
+    }
+    await open({ header: "Try dark mode >>>" }, 900, 639);
+    check("the banner carries the megaphone", await js("!!document.querySelector('header .notice-icon svg[data-megaphone]')"));
+    await shot("68-banner-centred");
+    await open({ role: "receiver", header: "Try dark mode >>>" }, 450, 620);
+    check("the receiver's bar holds its buttons without spilling", await js(`(() => { const h = document.querySelector('header'); h.querySelector('[title="Account menu"] span.truncate').textContent = "Maria Cristina Dela Cruz-Santos"; return h.scrollWidth <= h.clientWidth; })()`));
+    check("and centred in the receiver's strip", await js(`(() => { const r = [...document.querySelector('.notice-strip').children].map((c) => c.getBoundingClientRect()); return Math.abs((r[0].left + r[r.length - 1].right) / 2 - innerWidth / 2) <= 1; })()`));
+    await shot("69-banner-receiver");
+  }
+
   // suggesting a feature, and reading what was suggested
   {
     const sentRequests = () => calls.filter((c) => c.method === "POST" && c.path === "/rest/v1/feature_requests");
     const reads = () => calls.filter((c) => c.method === "GET" && c.path === "/rest/v1/feature_requests").length;
-    const openForm = async () => { await js(`document.querySelector('header [title="Account menu"]').click()`); await sleep(300); await clickText("[role=menuitem]", "Suggest a feature"); };
+    const openForm = async () => { await js(`document.querySelector('header [aria-label="Suggest a feature"]').click()`); await sleep(400); };
     const sendDisabled = () => js(`[...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent.trim() === "Send").disabled`);
 
     await open({ role: "receiver" }, 450, 620);
+    check("the button sits left of light and dark", await js(`document.querySelector('header [aria-label="Dark mode"]').previousElementSibling.getAttribute("aria-label") === "Suggest a feature"`));
     await openForm();
     check("a receiver can suggest a feature, with the cursor in the box", await js("document.activeElement.id === 'feature-text'"));
     check("an empty request cannot be sent", await sendDisabled());
@@ -570,7 +649,7 @@ try {
   check("the seasonal header shows its gradient", await js("getComputedStyle(document.querySelector('header')).backgroundImage.startsWith('linear-gradient')"));
   await clickText("[role=tab]", "Test");
   await clickText(".console button", "Long link");
-  check("presets can go past the plain limit when they are links", await js("document.querySelector('#test-text').value.length > 100"));
+  check("presets can go past the plain limit when they are links", await js("document.querySelector('#test-text').value.length > 250"));
   await clickText(".console button", "Send test shout");
   check("the test shout sends once and says how long it took", writes("notifications", "POST") === 1 && /sent to Riza Santos in \d+ ms/.test(await text()));
   await shot("37-dev-test");
@@ -901,9 +980,11 @@ try {
   await clickText("button", "Ana Cruz");
   const chip = 'button[title="Please come to my desk"]';
   check("quick shouts are on screen without opening anything", await js(`!!document.querySelector('${chip}').offsetParent`));
-  check("the counter stays away while the box is empty", !(await text()).includes("/100"));
-  await type(composer, "x".repeat(85));
-  check("and appears near the limit", (await text()).includes("85/100"));
+  check("the counter stays away while the box is empty", !(await text()).includes("/250"));
+  await type(composer, "x".repeat(210));
+  check("and appears near the limit", (await text()).includes("210/250"));
+  await type(composer, "y".repeat(400));
+  check("a message stops at 250 characters", (await js(`document.querySelector('${composer}').value.length`)) === 250);
   await type(composer, "");
   const posts = () => calls.filter((c) => c.method === "POST" && c.path === "/rest/v1/notifications").length;
   await clickText("button", "Please come to my desk");

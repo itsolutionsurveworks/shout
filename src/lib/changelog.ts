@@ -15,11 +15,18 @@ export const CHANGELOG: Release[] = [
     version: "0.1.20",
     date: "2026-12-15",
     added: [
-      "Paste a screenshot into a chat with Ctrl+V, check the preview, then press Enter to send it",
-      "Suggest a feature from the menu under your name",
+      "Paste a screenshot into a chat with Ctrl+V: check the preview, then press Enter to send it",
+      "Add a message to a photo or screenshot, and both arrive together",
+      "Suggest a feature with the light bulb button at the top",
+    ],
+    changed: [
+      "Messages can be up to 250 characters (links still up to 500)",
+      "A clearer megaphone on the welcome screen, empty chats and the message at the top",
     ],
     fixed: [
       "A photo now reaches the person you picked it for, even if you open another chat while it uploads",
+      "A sent photo no longer shows twice for a few seconds, and its time has room below it",
+      "The message at the top of the app sits in the middle of the window",
     ],
   },
   {
