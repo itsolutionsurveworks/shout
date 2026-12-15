@@ -12,6 +12,17 @@ export const SIGNATURE = "Regards, [SE/DEV] Vince";
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.1.20",
+    date: "2026-12-15",
+    added: [
+      "Paste a screenshot into a chat with Ctrl+V, check the preview, then press Enter to send it",
+      "Suggest a feature from the menu under your name",
+    ],
+    fixed: [
+      "A photo now reaches the person you picked it for, even if you open another chat while it uploads",
+    ],
+  },
+  {
     version: "0.1.19",
     date: "2026-12-14",
     added: [
