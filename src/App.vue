@@ -5,6 +5,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { isAdminRole, listen, supabase, type HeaderMessage, type Profile } from "./lib/supabase";
 import { onlineIds, startPresence, stopPresence } from "./lib/presence";
+import { startDirectory, stopDirectory } from "./lib/directory";
+import { room, org, startOrgLive, stopOrgLive } from "./lib/org";
 import { checkForUpdates, checkIfStale, installUpdate, startUpdateChecks, stopUpdateChecks, updateActivity, updateNotice, updateWaiting } from "./lib/updater";
 import { applyTheme, isThemeKey, THEMES, type ThemeKey } from "./lib/themes";
 import { onRefresh, refreshAll, refreshedAt, refreshing, refreshState, refreshStep } from "./lib/refresh";
@@ -53,6 +55,8 @@ const menuOpen = ref(false);
 useEscape(() => menuOpen.value, () => { menuOpen.value = false; });
 // A stored session exists but the server could not be reached to load it.
 const unreachable = ref(false);
+// Why the app signed this person out by itself (deactivated or deleted), shown on the sign-in page.
+const signedOutReason = ref("");
 const reload = () => location.reload();
 // Cached so the header message is still shown on launch while the fresh copy loads.
 const headerMessage = cached<HeaderMessage | null>("header", null);
@@ -72,6 +76,7 @@ async function loadHeaderMessage() {
 // A routine update check and a routine refresh show only as the spinning refresh button.
 const notice = computed<{ text: string; tone: "message" | "busy" | "error"; action?: () => void } | null>(() => {
   if (unreachable.value) return { text: "Can't reach the server. Showing saved data.", tone: "error" };
+  if (signedOutReason.value && !me.value) return { text: signedOutReason.value, tone: "error" };
   const activity = updateActivity.value;
   if (activity && !activity.startsWith("Checking")) return { text: activity, tone: "busy" };
   const update = updateNotice.value;
@@ -80,9 +85,20 @@ const notice = computed<{ text: string; tone: "message" | "busy" | "error"; acti
   if (waiting?.asks) return { text: "Update ready. Click to install, then choose Yes.", tone: "message", action: () => void installUpdate() };
   if (waiting) return { text: "Update ready. It installs when you're done.", tone: "message" };
   if (refreshState.value === "error") return { text: "Refresh failed. Try again.", tone: "error" };
+  const plan = planNotice();
+  if (plan) return plan;
   if (headerMessage.value?.enabled && headerMessage.value.message) return { text: headerMessage.value.message, tone: "message" };
   return null;
 });
+// Everyone in an organization hears about a plan problem, not only its admins.
+function planNotice(): { text: string; tone: "error" } | null {
+  const o = org.value;
+  if (!o || me.value?.role === "developer") return null;
+  if (o.status === "canceled") return { text: "Your organization's plan was canceled. Shouting is off.", tone: "error" };
+  if (room.value.shoutingBlocked) return { text: "Your organization's payment is overdue. Shouting is paused.", tone: "error" };
+  if (o.status === "past_due") return { text: "Your organization's payment is overdue. Tell your administrator.", tone: "error" };
+  return null;
+}
 // The sign-in page has no use for the shared message, only for updates and problems.
 const signInNotice = computed(() => (notice.value?.text === headerMessage.value?.message ? null : notice.value));
 
@@ -130,6 +146,8 @@ async function loadProfile(userId: string | null) {
     return error;
   }
   unreachable.value = false;
+  if ((data as Profile | null)?.disabled) { await signOutBecause("Your account was deactivated. Ask your administrator."); return null; }
+  signedOutReason.value = "";
   me.value = data as Profile | null;
   cachedProfile.value = me.value;
   markFetched("profile");
@@ -213,10 +231,24 @@ watch(() => me.value?.id, (id) => {
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${id}` },
       (payload) => {
         if (me.value?.id !== id) return;
+        if ((payload.new as Profile).disabled) { void signOutBecause("Your account was deactivated. Ask your administrator."); return; }
         me.value = { ...me.value, ...(payload.new as Profile) };
         cachedProfile.value = me.value;
+      })
+    // A DELETE cannot be filtered by the database, so every delete arrives and only mine is acted on.
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "profiles" },
+      (payload) => {
+        if (me.value?.id === id && (payload.old as { id?: string }).id === id) void signOutBecause("Your account was removed. Ask your administrator.");
       });
   listen(profileChannel);
+}, { immediate: true });
+// The people and groups lists, and the organization's plan, stay live for as long as this account is signed in.
+watch(() => [me.value?.id, me.value?.role, me.value?.org_id, me.value?.disabled] as const, () => {
+  const m = me.value;
+  if (!m || isAlertWindow || m.disabled) { stopDirectory(!m); stopOrgLive(!m); return; }
+  // Receivers have no people list to keep.
+  if (m.role === "receiver") stopDirectory(false); else startDirectory(m);
+  startOrgLive(m.org_id);
 }, { immediate: true });
 // An account that stops being an admin must not be left on a tab it can no longer see.
 watch(() => me.value?.role, (role) => { if (!isAdminRole(role)) tab.value = "people"; });
@@ -350,7 +382,14 @@ function onAvatarSaved(url: string | null) {
   if (me.value) me.value.avatar_url = url;
 }
 
+async function signOutBecause(reason: string) {
+  signedOutReason.value = reason;
+  await logout();
+}
+
 async function logout() {
+  stopDirectory(true);
+  stopOrgLive(true);
   // Leave presence first so others see us go offline immediately.
   stopPresence();
   try {
@@ -478,7 +517,7 @@ async function logout() {
         <KeepAlive>
           <ReceiverView v-if="me.role === 'receiver'" :me="me" />
           <SenderView v-else-if="tab === 'people'" :me="me" />
-          <AdminView v-else-if="isAdminRole(me.role) && tab === 'admin'" :is-dev="me.role === 'developer'" :me-id="me.id"
+          <AdminView v-else-if="isAdminRole(me.role) && tab === 'admin'" :is-dev="me.role === 'developer'" :is-owner="me.role === 'owner'" :me-id="me.id"
             :header-message="headerMessage" :theme-key="themeKey" @header-saved="headerMessage = $event" @theme-saved="setTheme" />
         </KeepAlive>
       </Transition>

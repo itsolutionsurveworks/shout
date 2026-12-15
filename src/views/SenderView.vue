@@ -5,8 +5,7 @@ import ShoutMark from "../components/ui/ShoutMark.vue";
 import { supabase, type Notification, type Profile } from "../lib/supabase";
 import { onlineIds } from "../lib/presence";
 import { onRefresh } from "../lib/refresh";
-import { cached, isFresh, markFetched, MINUTES } from "../lib/cache";
-import { onActive } from "../lib/active";
+import { directoryFailed, directoryLoading, groups as directoryGroups, mergeGroup, people as directoryPeople } from "../lib/directory";
 import { PAGE, useThread, type ChatGroup, type ChatTarget } from "../lib/thread";
 import ChatList from "../components/ChatList.vue";
 import ChatThread from "../components/ChatThread.vue";
@@ -22,40 +21,26 @@ const LIST_KEY = "oas-list-width";
 const listWidth = ref(Math.min(LIST.max, Math.max(LIST.min, Number(localStorage.getItem(LIST_KEY)) || LIST.start)));
 watch(listWidth, (width) => localStorage.setItem(LIST_KEY, String(width)));
 
-// People and groups are cached per user: the list shows at once, then fresh data replaces it.
-const people = cached<Profile[]>(`people:${props.me.id}`, []);
-const groups = cached<ChatGroup[]>(`groups:${props.me.id}`, []);
+// People and groups come from the shared live directory (src/lib/directory.ts): they change on screen the
+// moment someone is added, removed, renamed or deactivated, with no refresh. You never appear in your own list.
 // Plain senders can message people 1:1 but have no access to groups or group shouts.
 const canUseGroups = computed(() => props.me.role !== "sender");
+const people = computed(() => directoryPeople.value.filter((u) => u.id !== props.me.id && !u.disabled));
+const groups = computed<ChatGroup[]>(() => directoryGroups.value.map((g) => ({
+  id: g.id,
+  name: g.name,
+  avatar_url: g.avatar_url,
+  // The creator or a member may change the photo.
+  can_edit_photo: g.created_by === props.me.id || g.members.includes(props.me.id),
+  // You can't shout yourself, so you're never a recipient of your own group shout.
+  members: g.members.filter((id) => id !== props.me.id),
+})));
 const target = ref<ChatTarget | null>(null);
-// Only until the first fetch ends, and only when nothing is saved yet.
-const peopleLoading = ref(!people.value.length);
-const peopleFailed = ref(false);
+// Placeholders show only until the first load ends, and only when nothing is saved yet.
+const peopleLoading = directoryLoading;
+const peopleFailed = directoryFailed;
 const { toast, show: showToast } = useToast();
 const thread = useThread(toRef(() => props.me.id), () => canUseGroups.value);
-
-async function load() {
-  const [p, g] = await Promise.all([
-    supabase.from("profiles").select("*").neq("id", props.me.id).order("full_name"),
-    canUseGroups.value ? supabase.from("groups").select("id, name, avatar_url, created_by, group_members(user_id)") : Promise.resolve({ data: [], error: null }),
-  ]);
-  peopleLoading.value = false;
-  peopleFailed.value = !!(p.error || g.error);
-  // A failed request keeps the last known list on screen; the error goes to the caller.
-  if (p.error) throw p.error;
-  if (g.error) throw g.error;
-  markFetched(`people:${props.me.id}`);
-  people.value = (p.data ?? []) as Profile[];
-  groups.value = (g.data ?? []).map((x: any) => ({
-    id: x.id,
-    name: x.name,
-    avatar_url: x.avatar_url,
-    // Creator or member (checked before filtering myself out below) may change the photo.
-    can_edit_photo: x.created_by === props.me.id || x.group_members.some((m: any) => m.user_id === props.me.id),
-    // You can't shout yourself, so you're never a recipient of your own group shout.
-    members: x.group_members.map((m: any) => m.user_id).filter((id: string) => id !== props.me.id),
-  }));
-}
 
 const user = computed(() => (target.value?.kind === "user" ? people.value.find((u) => u.id === target.value!.id) ?? null : null));
 const group = computed(() => (target.value?.kind === "group" ? groups.value.find((g) => g.id === target.value!.id) ?? null : null));
@@ -114,27 +99,15 @@ async function deliver(list: Profile[], group_id: string | null, message: string
   return true;
 }
 
-// Refresh button: reload people, groups and sent history (KeepAlive: only while shown).
+// Refresh button: reload sent history (KeepAlive: only while shown). People and groups are reloaded by the
+// shared directory, which also keeps them live between refreshes.
 let offRefresh: (() => void) | null = null;
-onActivated(() => { offRefresh = onRefresh(() => Promise.all([load(), thread.load()])); });
+onActivated(() => { offRefresh = onRefresh(() => thread.load()); });
 onDeactivated(() => offRefresh?.());
 
-// People and groups change rarely: while the cached copy is under 10 minutes old, opening or returning to
-// the app does not refetch them (the Refresh button always does).
-const PEOPLE_TTL = 10 * MINUTES;
-const loadPeopleIfStale = () => {
-  if (people.value.length && isFresh(`people:${props.me.id}`, PEOPLE_TTL)) return;
-  load().catch((e) => console.error("Load failed", e)); // keep showing cached data
-};
-let offActive: (() => void) | undefined;
-onMounted(() => {
-  loadPeopleIfStale();
-  offActive = onActive(loadPeopleIfStale, PEOPLE_TTL);
-  thread.start();
-});
+onMounted(() => { thread.start(); });
 onUnmounted(() => {
   offRefresh?.();
-  offActive?.();
   thread.stop();
 });
 </script>
@@ -151,8 +124,8 @@ onUnmounted(() => {
     <ChatThread v-if="user || group" :me="me" :user="user" :group="group" :people="people" :online="onlineIds"
       :messages="messages" :can-send="canSend" :can-earlier="canEarlier" :loading-earlier="thread.loadingEarlier.value" :loading="!thread.loaded.value" :send="send" :addressed="addressed"
       @earlier="showEarlier" @error="showToast"
-      @group-photo="(id, url) => { const g = groups.find((x) => x.id === id); if (g) g.avatar_url = url; }"
-      @group-rename="(id, name) => { const g = groups.find((x) => x.id === id); if (g) g.name = name; }" />
+      @group-photo="(id, url) => mergeGroup({ id, avatar_url: url })"
+      @group-rename="(id, name) => mergeGroup({ id, name })" />
     <section v-else class="flex flex-1 flex-col items-center justify-center bg-slate-50">
       <EmptyState :icon="ShoutMark" large title="Shout"
         :hint="`Pick a person${canUseGroups ? ' or group' : ''} to send a shout and see when it's delivered and seen.`" />

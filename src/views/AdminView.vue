@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
-import { ChevronDown, ChevronLeft, ChevronRight, Code, PanelLeftClose, PanelLeftOpen, Plus, ScrollText, UserRound, UsersRound, CloudOff, SearchX } from "lucide-vue-next";
+import { ChevronDown, ChevronLeft, ChevronRight, Code, PanelLeftClose, PanelLeftOpen, Plus, ScrollText, UserPlus, UserRound, UsersRound, CloudOff, SearchX } from "lucide-vue-next";
 import EmptyState from "../components/ui/EmptyState.vue";
 import LoadingRows from "../components/ui/LoadingRows.vue";
 import { listen, supabase, type HeaderMessage, type Profile, type Role } from "../lib/supabase";
@@ -11,8 +11,8 @@ import { shortDate } from "../lib/thread";
 import type { ThemeKey } from "../lib/themes";
 import { onlineIds } from "../lib/presence";
 import { onRefresh } from "../lib/refresh";
-import { onActive } from "../lib/active";
 import { cached, isFresh, markFetched, MINUTES } from "../lib/cache";
+import { people as users, groups, directoryLoading, directoryFailed, loadDirectory, patchPerson, mergeGroup } from "../lib/directory";
 import { aggregateReceipt, receiptLabel, type Receipt } from "../lib/receipts";
 import ReceiptIcon from "../components/ReceiptIcon.vue";
 import UserAvatar from "../components/UserAvatar.vue";
@@ -26,25 +26,31 @@ import { GROUP_NAME_MAX } from "../lib/limits";
 import GroupAvatar from "../components/GroupAvatar.vue";
 import AppButton from "../components/ui/AppButton.vue";
 import SearchBox from "../components/ui/SearchBox.vue";
+import PlanCard from "../components/PlanCard.vue";
+import MembersView from "./MembersView.vue";
 
 // isDev: the signed-in user has the developer role, so the Dev section is listed.
-const props = defineProps<{ isDev: boolean; headerMessage: HeaderMessage | null; themeKey: ThemeKey; meId: string }>();
+// isOwner: the creator of the organization, who adds Members and the audit log (but not Dev).
+const props = defineProps<{ isDev: boolean; isOwner?: boolean; headerMessage: HeaderMessage | null; themeKey: ThemeKey; meId: string }>();
+const canAudit = computed(() => props.isDev || !!props.isOwner);
+const canManage = computed(() => props.isDev || !!props.isOwner);
 const emit = defineEmits<{ headerSaved: [value: HeaderMessage]; themeSaved: [value: ThemeKey] }>();
 
-// Cached so the admin lists show instantly; a failed reload leaves the cached copy on screen.
-const users = cached<Profile[]>("admin:users", []);
-const groups = cached<{ id: string; name: string; avatar_url?: string | null; members: string[] }[]>("admin:groups", []);
+// People and groups come from the shared live directory (lib/directory.ts); only the audit log is loaded here.
 // The default audit log is cached. A search result is kept separately so it is never saved as "last known".
 const logs = cached<any[]>("admin:logs", []);
 const searchLogs = ref<any[] | null>(null);
 const shownLogs = computed(() => searchLogs.value ?? logs.value);
+// The signed-in admin's organization and how many people it holds (developers see every organization's people).
+const myOrgId = computed(() => users.value.find((u) => u.id === props.meId)?.org_id ?? null);
+const seatsUsed = computed(() => users.value.filter((u) => myOrgId.value && u.org_id === myOrgId.value).length);
 const newGroup = ref("");
 const err = ref("");
 const selectedGroupId = ref<string | null>(null);
 const memberQuery = ref("");
 
 // Same frame as the People tab: a list on the left, the selected section on the right.
-const section = ref<"users" | "groups" | "audit" | "dev">("users");
+const section = ref<"users" | "groups" | "members" | "audit" | "dev">("users");
 // Each section has its own search box, so a term typed in one never filters another.
 const userQuery = ref("");
 const groupQuery = ref("");
@@ -61,40 +67,22 @@ const statusOptions: { key: StatusFilter; label: string }[] = [
 ];
 const { toast, show: showToast } = useToast();
 // Placeholders show only until the first fetch ends, and only when nothing is saved yet.
-const peopleLoading = ref(!users.value.length);
-const peopleFailed = ref(false);
-
-// Throws when a request fails (the refresh button reports it); the cached lists stay on screen.
-async function load(withLogs = true) {
-  const [u, g] = await Promise.all([
-    supabase.from("profiles").select("*").order("full_name"),
-    supabase.from("groups").select("id, name, avatar_url, group_members(user_id)").order("name"),
-  ]);
-  peopleLoading.value = false;
-  peopleFailed.value = !!(u.error || g.error);
-  if (u.error) throw u.error;
-  if (g.error) throw g.error;
-  markFetched("admin:people");
-  users.value = (u.data ?? []) as Profile[];
-  groups.value = (g.data ?? []).map((x: any) => ({
-    id: x.id, name: x.name, avatar_url: x.avatar_url, members: x.group_members.map((m: any) => m.user_id),
-  }));
-  if (!groups.value.some((g) => g.id === selectedGroupId.value)) {
-    selectedGroupId.value = groups.value[0]?.id ?? null;
-  }
-  if (withLogs && auditShown()) await loadLogs();
-}
-// The audit log is fetched only for developers, and only while its tab is open.
-const auditShown = () => props.isDev && section.value === "audit";
+const peopleLoading = directoryLoading;
+const peopleFailed = directoryFailed;
+// Keep a group selected: the first one, until another is picked or the picked one disappears.
+watch(groups, (list) => {
+  if (!list.some((g) => g.id === selectedGroupId.value)) selectedGroupId.value = list[0]?.id ?? null;
+}, { immediate: true });
+// The audit log is fetched only for developers and creators (the database limits creators to their own
+// organization), and only while its tab is open.
+const auditShown = () => canAudit.value && section.value === "audit";
 // New shouts arrive live, so reopening the tab refetches only when the log has aged.
 watch(section, (v) => {
   err.value = "";
-  if (v === "audit" && props.isDev && !isFresh("admin:logs", ADMIN_TTL)) void loadLogs();
+  if (v === "audit" && canAudit.value && !isFresh("admin:logs", ADMIN_TTL)) void loadLogs();
 });
-// For background triggers (timers, realtime, focus): failures are logged, not thrown.
-function quietLoad() {
-  return load().catch((e) => console.error("Load failed", e));
-}
+// For background triggers: failures are logged, not thrown.
+const quietLoad = () => loadDirectory().catch((e) => console.error("Load failed", e));
 
 // Audit log: the newest LOG_LIMIT rows when nothing is searched; otherwise a database-wide
 // search over every message (plus people and group names), capped at SEARCH_LIMIT rows.
@@ -176,10 +164,9 @@ async function updateUser(u: Profile, patch: Partial<{ full_name: string; role: 
   const { error } = await supabase.from("profiles").update(patch).eq("id", u.id);
   err.value = error?.message ?? "";
   if (!error) {
-    Object.assign(u, patch);
+    patchPerson(u.id, patch);
     showToast(`Saved ${u.full_name}`, { ms: 2000 });
-  }
-  quietLoad(); // on failure this also puts the stored value back in the field
+  } else void quietLoad(); // puts the stored value back in the field
 }
 
 function changeDepartment(u: Profile, e: Event) {
@@ -205,10 +192,11 @@ function renameUser(u: Profile, e: Event) {
 
 async function addGroup() {
   if (!newGroup.value.trim()) return;
-  const { error } = await supabase.from("groups").insert({ name: newGroup.value.trim() });
+  const { data, error } = await supabase.from("groups").insert({ name: newGroup.value.trim() })
+    .select("id, name, avatar_url, created_by").single();
   err.value = error?.message ?? "";
   newGroup.value = "";
-  quietLoad();
+  if (data) { mergeGroup({ ...data, members: [] }); selectedGroupId.value = data.id; }
 }
 
 // Ticks change at once; the server is told afterwards, and a failure reloads the true state.
@@ -225,7 +213,7 @@ async function setMembers(groupId: string, userIds: string[], add: boolean) {
     ? await req.insert(userIds.map((user_id) => ({ group_id: groupId, user_id })))
     : await req.delete().eq("group_id", groupId).in("user_id", userIds);
   err.value = error?.message ?? "";
-  if (error) quietLoad();
+  if (error) void quietLoad();
 }
 const toggleMember = (groupId: string, userId: string, isMember: boolean) => setMembers(groupId, [userId], !isMember);
 
@@ -234,7 +222,7 @@ const shownUsers = computed(() => {
   return users.value.filter((u) => {
     if (statusFilter.value === "online" && !onlineIds.value.has(u.id)) return false;
     if (statusFilter.value === "offline" && onlineIds.value.has(u.id)) return false;
-    return !q || u.full_name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (u.department ?? "").toLowerCase().includes(q);
+    return !q || u.full_name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || (u.username ?? "").includes(q) || (u.department ?? "").toLowerCase().includes(q);
   });
 });
 const shownGroups = computed(() => {
@@ -244,7 +232,10 @@ const shownGroups = computed(() => {
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 // Why a role can't be edited here, if it can't.
 const roleLock = (u: Profile) =>
-  u.role === "developer" ? "Developer roles are changed in the Supabase dashboard" : u.id === props.meId ? "You can't change your own role" : "";
+  u.role === "developer" ? "Developer roles are changed in the Supabase dashboard"
+    : u.role === "owner" ? "The creator's role can't be changed"
+    : u.id === props.meId ? "You can't change your own role"
+    : u.role === "admin" && !canManage.value ? "Only the creator can change an admin's role" : "";
 const selectedGroup = computed(() => groups.value.find((g) => g.id === selectedGroupId.value) ?? null);
 const allShownSelected = computed(() => {
   const g = selectedGroup.value;
@@ -383,11 +374,12 @@ watch(usersPageCount, (c) => { if (usersPage.value > c - 1) usersPage.value = c 
 const nav = computed(() => [
   { key: "users" as const, label: "Users", icon: UserRound, count: users.value.length },
   { key: "groups" as const, label: "Groups", icon: UsersRound, count: groups.value.length },
-  // Developers only: the audit log and the Dev panel. Admins never fetch notifications of other people.
-  ...(props.isDev ? [
-    { key: "audit" as const, label: "Audit log", icon: ScrollText, count: null },
-    { key: "dev" as const, label: "Dev", icon: Code, count: null },
-  ] : []),
+  // Creators and developers: add and manage people. Admins keep the tools they have always had.
+  ...(canManage.value ? [{ key: "members" as const, label: "Members", icon: UserPlus, count: null }] : []),
+  // The audit log is for creators (their organization) and developers; the Dev panel for developers only.
+  // Admins never fetch notifications of other people.
+  ...(canAudit.value ? [{ key: "audit" as const, label: "Audit log", icon: ScrollText, count: null }] : []),
+  ...(props.isDev ? [{ key: "dev" as const, label: "Dev", icon: Code, count: null }] : []),
 ]);
 
 // The side menu shows only its icons until it is opened. Kept on this computer, outside the data cache.
@@ -395,41 +387,23 @@ const MENU_KEY = "oas-menu";
 const collapsed = ref(localStorage.getItem(MENU_KEY) !== "open");
 watch(collapsed, (value) => localStorage.setItem(MENU_KEY, value ? "collapsed" : "open"));
 
-// Runs on first show and on every return to the tab (KeepAlive). Existing rows stay until new data arrives.
-// Re-capturing the member order happens here, not in load(), so toggling a member never reshuffles the list.
-// Refresh button: reload users, groups and the audit log while this tab is shown.
+// Runs on every return to the tab (KeepAlive). Re-capturing the member order happens here, not on data
+// changes, so toggling a member never reshuffles the list.
+// Refresh button: reloads people and groups (the shared directory) and the audit log while this tab is shown.
 let offRefresh: (() => void) | null = null;
-onActivated(async () => {
-  active = true;
-  offRefresh = onRefresh(load);
-  // Switching tabs refetches only if something changed while away, or the cached lists have aged.
-  if (missed || !(users.value.length && isFresh("admin:people", ADMIN_TTL))) {
-    missed = false;
-    await quietLoad();
-  }
+onActivated(() => {
+  offRefresh = onRefresh(async () => { await loadDirectory(); if (auditShown()) await loadLogs(); });
+  if (auditShown() && !isFresh("admin:logs", ADMIN_TTL)) void loadLogs();
   snapshotMemberOrder();
 });
 onDeactivated(() => {
-  active = false;
   offRefresh?.();
   // The member panel is teleported outside this view, so it has to be closed by hand.
   auditInfoKey.value = null;
 });
 watch(selectedGroupId, snapshotMemberOrder);
 
-// Live updates: any change to people, groups or memberships refetches the lists while this tab is
-// visible (changes seen while away are picked up on return). The frozen member order is left alone.
-let active = false;
-let missed = false;
 const ADMIN_TTL = 10 * MINUTES;
-// Egress: a burst of changes becomes one fetch. The timer is not restarted by later events, so a
-// steady stream of them cannot postpone the refresh forever.
-const BATCH_MS = 5_000;
-let pending: ReturnType<typeof setTimeout> | undefined;
-function refresh() {
-  if (!active) { missed = true; return; }
-  pending ??= setTimeout(() => { pending = undefined; quietLoad(); }, BATCH_MS);
-}
 // Egress: a shout used to make every admin refetch the whole audit log. The pushed row is merged
 // into the list instead (names come from the people already loaded).
 function mergeLog(n: any) {
@@ -443,37 +417,15 @@ function mergeLog(n: any) {
     logs.value = [row, ...logs.value].slice(0, logLimit.value * 3); // keeps the cache bounded
   }
 }
-// Profile changes (e.g. an app reporting its version on launch) only need the people list, not the log.
-let pendingPeople: ReturnType<typeof setTimeout> | undefined;
-function refreshPeople() {
-  if (!active) { missed = true; return; }
-  pendingPeople ??= setTimeout(() => {
-    pendingPeople = undefined;
-    load(false).catch((e) => console.error("Load failed", e));
-  }, BATCH_MS);
-}
-const channel = supabase
-  .channel("admin-live")
-  .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, refreshPeople)
-  .on("postgres_changes", { event: "*", schema: "public", table: "groups" }, refresh)
-  .on("postgres_changes", { event: "*", schema: "public", table: "group_members" }, refresh);
-// Only developers listen to every shout (for the live audit log); the database now refuses admins anyway.
-if (props.isDev) channel.on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, (p) => mergeLog(p.new));
-
-// Safety net for dropped realtime events and for returning to the window.
-let offActive: (() => void) | undefined;
-onMounted(() => {
-  listen(channel);
-  // Egress: no polling timer. Returning to the app refetches only when the cached lists are older than ADMIN_TTL;
-  // live edits (people, groups, memberships) arrive through Realtime and always reload.
-  offActive = onActive(() => { if (!(users.value.length && isFresh("admin:people", ADMIN_TTL))) refresh(); });
-});
+// People, groups and memberships are live in the shared directory. This view listens only to new
+// shouts, and only for developers and creators (the database refuses admins anyway).
+const channel = canAudit.value
+  ? supabase.channel("admin-live").on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, (p) => mergeLog(p.new))
+  : null;
+onMounted(() => { if (channel) listen(channel); });
 onUnmounted(() => {
   offRefresh?.();
-  offActive?.();
-  clearTimeout(pending);
-  clearTimeout(pendingPeople);
-  supabase.removeChannel(channel);
+  if (channel) supabase.removeChannel(channel);
 });
 </script>
 
@@ -522,6 +474,7 @@ onUnmounted(() => {
         <!-- Users -->
         <template v-if="section === 'users'">
           <div class="view-in flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <PlanCard :org-id="myOrgId" :seats-used="seatsUsed" :is-owner="canManage" />
           <div class="flex shrink-0 items-center gap-2 border-b border-line p-2">
             <SearchBox v-model="userQuery" placeholder="Search people" class="w-[271px]" />
             <div class="flex shrink-0 gap-1" role="group" aria-label="Status">
@@ -553,7 +506,7 @@ onUnmounted(() => {
                         <input :value="u.full_name" title="Edit name" aria-label="Edit name"
                           class="-mx-1 block w-[calc(100%+0.5rem)] truncate rounded border border-transparent bg-transparent px-1 text-sm font-medium text-slate-900 hover:border-line hover:bg-surface focus:border-emerald-500 focus:bg-surface focus:outline-none"
                           @change="renameUser(u, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
-                        <span class="block truncate px-px text-xs text-ink-muted">{{ u.email }}</span>
+                        <span class="block truncate px-px text-xs text-ink-muted">{{ u.username || u.email }}</span>
                       </span>
                     </span>
                   </td>
@@ -571,7 +524,8 @@ onUnmounted(() => {
                         class="h-control w-full appearance-none rounded-md border border-transparent bg-transparent pl-2 pr-7 text-sm enabled:cursor-pointer enabled:hover:border-line enabled:hover:bg-surface focus:border-emerald-500 focus:bg-surface focus:outline-none disabled:text-ink-muted"
                         @change="updateUser(u, { role: ($event.target as HTMLSelectElement).value as Role })">
                         <option v-if="u.role === 'developer'" value="developer">dev</option>
-                        <option value="admin">admin</option><option value="sender">sender</option><option value="receiver">receiver</option>
+                        <option v-if="u.role === 'owner'" value="owner">creator</option>
+                        <option v-if="canManage || u.role === 'admin'" value="admin">admin</option><option value="sender">sender</option><option value="receiver">receiver</option>
                       </select>
                       <ChevronDown v-if="!roleLock(u)" class="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted opacity-0 group-focus-within/role:opacity-100 group-hover/role:opacity-100" />
                     </div>
@@ -660,7 +614,7 @@ onUnmounted(() => {
                   <UserAvatar :user="u" size-class="h-8 w-8" />
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-sm font-medium text-slate-900">{{ u.full_name }}</span>
-                    <span class="block truncate text-xs text-ink-muted">{{ u.department || u.email }}</span>
+                    <span class="block truncate text-xs text-ink-muted">{{ u.department || u.username || u.email }}</span>
                   </span>
                   <input type="checkbox" class="h-4 w-4 shrink-0 accent-emerald-600"
                     :checked="selectedGroup.members.includes(u.id)"
@@ -676,6 +630,11 @@ onUnmounted(() => {
           </div>
         </template>
 
+        <!-- Members (creators and developers) -->
+        <template v-if="section === 'members' && canManage">
+          <MembersView :users="users" :me-id="meId" :seats-used="seatsUsed" />
+        </template>
+
         <!-- Dev (developers only) -->
         <template v-if="section === 'dev' && isDev">
           <DevPanel class="view-in" :header-message="headerMessage" :theme-key="themeKey" :users="users" :me-id="meId"
@@ -683,7 +642,7 @@ onUnmounted(() => {
         </template>
 
         <!-- Audit log -->
-        <template v-if="section === 'audit' && isDev">
+        <template v-if="section === 'audit' && canAudit">
           <div class="view-in flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <form class="flex shrink-0 items-center gap-2 border-b border-line p-2" @submit.prevent="runSearch">
             <SearchBox v-model="auditQuery" placeholder="Search messages or names" action="Search" :busy="searching" class="w-[271px]" />

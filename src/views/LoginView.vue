@@ -3,7 +3,7 @@
 // (see .screen-* in style.css).
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { Eye, EyeOff, Moon, Sun, TriangleAlert } from "lucide-vue-next";
-import { REMEMBERED_EMAIL_KEY, supabase } from "../lib/supabase";
+import { REMEMBERED_EMAIL_KEY, loginEmail, supabase, usernameOf } from "../lib/supabase";
 import { isDark, toggleAppearance } from "../lib/appearance";
 import HeaderNotice from "../components/HeaderNotice.vue";
 import VersionLine from "../components/VersionLine.vue";
@@ -12,7 +12,7 @@ import ShoutMark from "../components/ui/ShoutMark.vue";
 // Only what matters before signing in: an update, or a problem reaching the server.
 defineProps<{ notice: { text: string; tone: "message" | "busy" | "error"; action?: () => void } | null }>();
 
-const email = ref(localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? "");
+const email = ref(usernameOf(localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? "")); // holds the username
 const returning = !!email.value; // someone has signed in on this computer before
 const password = ref("");
 const error = ref("");
@@ -37,7 +37,8 @@ function checkCapsLock(e: KeyboardEvent | MouseEvent) {
 
 // Plain words for the errors people actually hit.
 function explain(message: string, status?: number) {
-  if (/invalid login credentials/i.test(message)) return "Wrong email or password.";
+  if (/invalid login credentials/i.test(message)) return "Wrong username or password.";
+  if (/banned/i.test(message)) return "This account has been deactivated. Ask your administrator.";
   if (status === 0 || /failed to fetch/i.test(message)) return "Can't reach the server. Check your connection.";
   if (status === 429) return "Too many attempts. Wait a minute and try again.";
   return message;
@@ -48,12 +49,12 @@ async function login() {
   error.value = "";
   showPassword.value = false;
   const { error: e } = await supabase.auth.signInWithPassword({
-    email: email.value,
+    email: loginEmail(email.value),
     password: password.value,
   });
   if (!e) {
-    // Save the email only after a successful sign-in, to pre-fill the form next time.
-    localStorage.setItem(REMEMBERED_EMAIL_KEY, email.value);
+    // Save the username only after a successful sign-in, to pre-fill the form next time.
+    localStorage.setItem(REMEMBERED_EMAIL_KEY, usernameOf(email.value.trim().toLowerCase()));
     return; // the button stays busy until the app has taken this page's place
   }
   busy.value = false;
@@ -92,7 +93,7 @@ async function login() {
             <h1 class="text-2xl font-semibold leading-tight">{{ returning ? "Welcome back" : "Welcome to Shout" }}</h1>
             <p class="mt-1 text-sm text-ink-muted">Sign in to continue</p>
           </div>
-          <input ref="emailInput" v-model="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required
+          <input ref="emailInput" v-model="email" type="text" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required
             class="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm placeholder:text-slate-500 focus:bg-surface focus:outline-none focus:ring-1 focus:ring-emerald-500" />
           <div class="relative">
             <input ref="passwordInput" v-model="password" :type="showPassword ? 'text' : 'password'" placeholder="Password"

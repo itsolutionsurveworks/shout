@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test:ui": "node tests/ui/run.mjs",
     "test:backoff": "node tests/backoff.mjs",
+    "test:directory": "node tests/directory.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

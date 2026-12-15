@@ -14,7 +14,7 @@ useEscape(() => true, () => emit("close"));
 const details = computed(() => [
   ["Department", props.user.department],
   ["Role", roleLabel(props.user.role)],
-  ["Email", props.user.email],
+  ["Username", props.user.username ?? props.user.email],
 ].filter(([, value]) => value));
 </script>
 

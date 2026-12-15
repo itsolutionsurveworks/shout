@@ -4,21 +4,24 @@ import { supabase, type Profile } from "./supabase";
 type RealtimeChannel = ReturnType<typeof supabase.channel>;
 
 // Live "who is online" set, driven by Supabase Realtime Presence.
-// Every signed-in client joins one shared channel and tracks itself. The server
+// Every signed-in client joins its organization's channel and tracks itself. The server
 // pushes joins/leaves to everyone instantly, and drops a user as soon as their
 // socket closes (app quit, network lost, sign-out). No DB writes are needed.
 export const onlineIds = ref<Set<string>>(new Set());
 
 let channel: RealtimeChannel | null = null;
-let trackedUserId: string | null = null;
+let trackedKey: string | null = null;
 
 export function startPresence(me: Profile) {
   // Token refreshes re-fire auth events; don't tear down a live channel for the same user.
-  if (channel && trackedUserId === me.id) return;
+  const key = `${me.id}|${me.org_id ?? ""}`;
+  if (channel && trackedKey === key) return;
   stopPresence();
 
-  trackedUserId = me.id;
-  const ch = supabase.channel("office-presence", {
+  trackedKey = key;
+  // One channel per organization, so people only see and count their own organization.
+  // An account with no organization yet keeps the old shared name.
+  const ch = supabase.channel(me.org_id ? `office-presence:${me.org_id}` : "office-presence", {
     config: { presence: { key: me.id } },
   });
   channel = ch;
@@ -39,6 +42,6 @@ export function stopPresence() {
     supabase.removeChannel(channel);
     channel = null;
   }
-  trackedUserId = null;
+  trackedKey = null;
   onlineIds.value = new Set();
 }

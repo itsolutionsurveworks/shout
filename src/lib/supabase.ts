@@ -1,12 +1,25 @@
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 import { backoffFetch } from "./backoff";
 
-export type Role = "admin" | "sender" | "receiver" | "developer";
+// "owner" is the creator of an organization: the person who paid for it (shown as "creator").
+export type Role = "owner" | "admin" | "sender" | "receiver" | "developer";
 
-// Developers get everything admins get, plus the Dev section.
-export const isAdminRole = (r: Role | undefined) => r === "admin" || r === "developer";
-// The developer role is shown as "dev" everywhere in the UI.
-export const roleLabel = (r: Role) => (r === "developer" ? "dev" : r);
+// Creators and developers get everything admins get. Creators add the Members tool and their audit log;
+// developers add the Dev section.
+export const isAdminRole = (r: Role | undefined) => r === "admin" || r === "owner" || r === "developer";
+export const isOwnerRole = (r: Role | undefined) => r === "owner";
+// The developer role is shown as "dev" and the owner role as "creator" everywhere in the UI.
+export const roleLabel = (r: Role) => (r === "developer" ? "dev" : r === "owner" ? "creator" : r);
+
+// People sign in with a username. Supabase Auth wants an email, so a hidden one is made from it
+// (nobody sees or types it). It must match the domain the accounts were created with.
+const INTERNAL_DOMAIN = (import.meta.env.VITE_INTERNAL_DOMAIN as string | undefined) || "shout.com";
+export const loginEmail = (username: string) => {
+  const u = username.trim().toLowerCase();
+  return u.includes("@") ? u : `${u}@${INTERNAL_DOMAIN}`; // an address typed in full is used as it is
+};
+// What to show for a remembered sign-in: older versions saved the whole address.
+export const usernameOf = (saved: string) => saved.split("@")[0];
 
 export interface HeaderMessage {
   message: string;
@@ -17,14 +30,42 @@ export type NotifStatus = "sent" | "delivered" | "acknowledged";
 export interface Profile {
   id: string;
   email: string;
+  // What the person types to sign in. Optional only for data cached before usernames existed.
+  username?: string | null;
+  // Deactivated by the creator: cannot sign in and sees nothing.
+  disabled?: boolean;
   full_name: string;
   department: string;
   role: Role;
   avatar_url: string | null;
   is_online: boolean;
+  // Organization the account belongs to; null until one is assigned (or before organizations.sql is applied).
+  org_id?: string | null;
   // Build the account last ran (reported by report_app_version); null if never reported.
   app_version?: string | null;
   app_version_at?: string | null;
+}
+
+// Plans and organizations (supabase/organizations.sql). A null limit means "no limit".
+export interface Plan {
+  key: string;
+  name: string;
+  seat_limit: number | null;
+  history_days: number | null;
+  max_groups: number | null;
+  max_upload_mb: number;
+  features: Record<string, boolean>;
+}
+export type OrgStatus = "active" | "past_due" | "canceled";
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+  plan_key: string;
+  seat_limit_override: number | null;
+  status: OrgStatus;
+  grace_ends_at: string | null;
+  trial_ends_at: string | null;
 }
 
 export interface QuickShout {
