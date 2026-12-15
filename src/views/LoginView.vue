@@ -13,6 +13,7 @@ import ShoutMark from "../components/ui/ShoutMark.vue";
 defineProps<{ notice: { text: string; tone: "message" | "busy" | "error"; action?: () => void } | null }>();
 
 const email = ref(localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? "");
+const returning = !!email.value; // someone has signed in on this computer before
 const password = ref("");
 const error = ref("");
 const busy = ref(false);
@@ -72,19 +73,25 @@ async function login() {
       <VersionLine class="absolute inset-x-0 bottom-3 text-white/90!" />
     </aside>
 
-    <div class="login-side relative flex min-w-0 flex-1 flex-col bg-surface">
+    <div class="login-side wallpaper relative flex min-w-0 flex-1 flex-col">
       <div class="flex min-h-14 items-center gap-2 px-3">
         <div class="min-w-0 flex-1 [&_.notice-strip]:rounded-lg [&_.notice-strip]:border [&_.notice-strip]:border-line"><HeaderNotice :notice="notice" strip /></div>
-        <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-slate-100"
+        <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-ink-muted shadow-sm hover:text-ink"
           :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'" aria-label="Dark mode" :aria-pressed="isDark"
           @click="toggleAppearance($event.currentTarget as Element)">
           <component :is="isDark ? Sun : Moon" :key="String(isDark)" class="mode-icon h-4 w-4" />
         </button>
       </div>
 
-      <div class="flex min-h-0 flex-1 overflow-y-auto px-6">
-        <form class="m-auto w-full max-w-[320px] space-y-3 pb-14" @submit.prevent="login">
-          <h1 class="pb-2 text-2xl font-semibold leading-tight">Sign in</h1>
+      <div class="flex min-h-0 flex-1 overflow-y-auto px-8 py-3 [@media(min-height:620px)]:pb-14">
+        <!-- A card shaped like one of the app's bubbles, its tail toward the logo. -->
+        <form class="relative m-auto w-full max-w-[360px] space-y-3 rounded-2xl bg-surface p-7 shadow-lg min-[720px]:rounded-tl-none min-[720px]:shadow-xl" @submit.prevent="login">
+          <span aria-hidden="true" class="absolute -left-3 top-0 h-4 w-3 bg-surface [clip-path:polygon(0_0,100%_0,100%_100%)] max-[719px]:hidden" />
+          <ShoutMark class="mx-auto h-16 w-16 min-[720px]:hidden" />
+          <div class="pb-2 max-[719px]:text-center">
+            <h1 class="text-2xl font-semibold leading-tight">{{ returning ? "Welcome back" : "Welcome to Shout" }}</h1>
+            <p class="mt-1 text-sm text-ink-muted">Sign in to continue</p>
+          </div>
           <input ref="emailInput" v-model="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username" required
             class="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm placeholder:text-slate-500 focus:bg-surface focus:outline-none focus:ring-1 focus:ring-emerald-500" />
           <div class="relative">

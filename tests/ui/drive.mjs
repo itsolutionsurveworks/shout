@@ -343,11 +343,14 @@ try {
   check("sign-in page shows the form", (await text()).includes("Sign in") && await js("!!document.querySelector('form [aria-label=Password]')"));
   check("beside a panel with the megaphone and the name", await js("(() => { const a = document.querySelector('.login-brand'); return !!a.querySelector('img[data-mark]')?.naturalWidth && a.textContent.includes('Shout') && a.getBoundingClientRect().left === 0 && a.getBoundingClientRect().width > 350 && a.getBoundingClientRect().height === innerHeight; })()"));
   check("with the cursor in the email box", await js("document.activeElement.type === 'email'"));
+  check("the form is a card on the chat pattern", await js("(() => { const side = document.querySelector('.login-side'), s = side.getBoundingClientRect(), c = document.querySelector('form').getBoundingClientRect(); return getComputedStyle(side).backgroundImage.includes('doodles-ink.svg') && getComputedStyle(document.querySelector('form')).boxShadow !== 'none' && Math.abs((c.left + c.right) / 2 - (s.left + s.right) / 2) < 2 && c.width === 360; })()"));
+  check("which welcomes a first visit", await js("document.querySelector('form h1').textContent === 'Welcome to Shout'"));
   check("and the start-up screen out of the way", !(await js("!!document.getElementById('boot')")));
   check("What's new stays out of the sign-in window", !(await js("!!document.querySelector('[role=dialog]')")));
   await cdp("Emulation.setDeviceMetricsOverride", { width: 600, height: 560, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
   check("on a narrow screen the panel goes and the form stays whole", await js("(() => { const f = document.querySelector('form').getBoundingClientRect(); return getComputedStyle(document.querySelector('.login-brand')).display === 'none' && f.left >= 0 && f.right <= innerWidth && f.top >= 0 && f.bottom <= innerHeight; })()"));
+  check("and the logo moves into the card", await js("document.querySelector('form img[data-mark]').getBoundingClientRect().height > 40"));
   await shot("01-signin-narrow");
 
   // pasting a screenshot (the clipboard is made up here: the real one is left alone)
@@ -855,6 +858,7 @@ try {
   await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
   await watchCrossing(`[...document.querySelectorAll('[role=menuitem]')].find((e) => e.textContent.includes('Sign out')).click()`);
   await sleep(1800);
+  check("and welcomes them back", await js("document.querySelector('form h1').textContent === 'Welcome back'"));
   check("signing out runs it the other way", await js("window.__seen.crossed && !document.querySelector('.app-screen') && !!document.querySelector('.login-screen form')"));
 
   // first start with nothing saved: placeholders while loading, not "nothing here"
