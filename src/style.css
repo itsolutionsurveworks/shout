@@ -315,6 +315,20 @@ html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-in
   html.dark :focus-visible { outline-color: var(--color-emerald-400); }
 }
 
+/* Signing in and out: the two screens cross in the same window. The sign-in page's green panel slides
+   away to the left and its form fades, while the app rises into place underneath. Signing out runs it
+   the other way. */
+.screen-enter-active, .screen-leave-active { transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.screen-enter-active { position: relative; z-index: 1; }
+.screen-leave-active { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.screen-enter-from { opacity: 0; transform: translateY(16px); }
+.screen-leave-to { opacity: 0; }
+.login-screen.screen-leave-active { z-index: 2; }
+.login-screen.screen-enter-from, .login-screen.screen-leave-to { opacity: 1; transform: none; }
+.login-brand, .login-side { transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.65, 0, 0.35, 1); }
+.login-screen.screen-enter-from .login-brand, .login-screen.screen-leave-to .login-brand { transform: translateX(-100%); }
+.login-screen.screen-enter-from .login-side, .login-screen.screen-leave-to .login-side { opacity: 0; transform: scale(1.03); }
+
 /* Reduce motion (OS setting): decoration and transitions stop. Loading spinners keep turning, because
    a frozen spinner reads as a frozen app. */
 @media (prefers-reduced-motion: reduce) {

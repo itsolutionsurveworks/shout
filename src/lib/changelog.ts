@@ -18,15 +18,20 @@ export const CHANGELOG: Release[] = [
       "Paste a screenshot into a chat with Ctrl+V: check the preview, then press Enter to send it",
       "Add a message to a photo or screenshot, and both arrive together",
       "Suggest a feature with the light bulb button at the top",
+      "A full-size sign-in page, with a warning when Caps Lock is on",
     ],
     changed: [
       "Messages can be up to 250 characters (links still up to 500)",
       "A clearer megaphone on the welcome screen, empty chats and the message at the top",
+      "The app opens once, at one size, straight to the right screen, and signing in or out glides between the two",
+      "Receivers use the same size of window as everyone else",
+      "A tidier search box everywhere",
     ],
     fixed: [
       "A photo now reaches the person you picked it for, even if you open another chat while it uploads",
       "A sent photo no longer shows twice for a few seconds, and its time has room below it",
       "The message at the top of the app sits in the middle of the window",
+      "Chat bubbles no longer crowd the edges of the window, and names have room below them",
     ],
   },
   {

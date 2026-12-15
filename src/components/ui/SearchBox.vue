@@ -11,18 +11,18 @@ defineProps<{ placeholder: string; action?: string; busy?: boolean }>();
 </script>
 
 <template>
-  <div class="relative min-w-0 shrink-0">
-    <Search class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
+  <div class="group/search relative min-w-0 shrink-0">
     <input v-model="model" :placeholder="placeholder" :aria-label="placeholder"
-      class="h-control w-full rounded-md border border-line bg-surface pl-8 text-sm placeholder:text-ink-faint focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-      :class="model && action ? 'pr-24' : 'pr-7'" />
+      class="h-control w-full rounded-full border border-transparent bg-slate-100 pl-9 text-sm transition placeholder:text-slate-500 hover:border-line focus:border-emerald-500 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-emerald-500/20"
+      :class="model && action ? 'pr-28' : 'pr-9'" />
+    <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint transition-colors group-focus-within/search:text-emerald-600 dark:group-focus-within/search:text-emerald-400" />
     <span v-if="model" class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1">
       <button type="button" title="Clear" aria-label="Clear search" @click="model = ''"
-        class="rounded p-0.5 text-ink-faint hover:bg-surface-muted hover:text-ink">
+        class="rounded-full p-1 text-ink-faint hover:bg-slate-200 hover:text-ink">
         <X class="h-3.5 w-3.5" />
       </button>
       <button v-if="action" type="submit" :disabled="busy" :aria-busy="busy || undefined"
-        class="flex h-6 items-center gap-1 rounded bg-emerald-600 px-2 text-xs font-semibold text-white hover:brightness-110">
+        class="flex h-6 items-center gap-1 rounded-full bg-emerald-600 px-2.5 text-xs font-semibold text-white hover:brightness-110">
         <span v-if="busy" class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
         {{ action }}
       </button>

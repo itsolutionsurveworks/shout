@@ -205,8 +205,10 @@ onUnmounted(() => {
 <template>
   <div class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
     <!-- Chat wallpaper -->
-    <div ref="scroller" data-thread class="min-h-0 flex-1 space-y-1.5 overflow-auto bg-wallpaper px-4 py-3"
+    <div ref="scroller" data-thread class="min-h-0 flex-1 overflow-auto bg-wallpaper px-[clamp(1.75rem,5%,4rem)] py-3"
       @scroll="onScroll" @load.capture="onMediaLoad">
+      <!-- A centred column, so the history stays readable in the full-size window. -->
+      <div data-column class="mx-auto flex min-h-full w-full max-w-[640px] flex-col space-y-1.5">
       <p v-if="earlierError" class="text-center text-xs text-red-600 dark:text-red-400" role="alert">{{ earlierError }}</p>
       <div v-if="canEarlier && items.length" class="flex justify-center pb-1">
         <button type="button" :disabled="loadingEarlier" @click="pressEarlier"
@@ -215,7 +217,7 @@ onUnmounted(() => {
         </button>
       </div>
       <LoadingRows v-if="!loaded && !items.length" />
-      <div v-else-if="!items.length" class="flex h-full items-center justify-center">
+      <div v-else-if="!items.length" class="flex flex-1 items-center justify-center">
         <EmptyState :icon="MegaphoneIcon" title="No shouts yet" hint="You'll see them here when someone reaches you." />
       </div>
       <template v-for="g in groups" :key="g.id">
@@ -225,7 +227,7 @@ onUnmounted(() => {
         <div class="flex items-start gap-2 pt-1">
           <UserAvatar :user="senders[g.senderId] ?? { id: g.senderId }" size-class="h-8 w-8" />
           <div class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-            <p class="mb-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ nameOf(g.senderId) }}</p>
+            <p class="mb-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ nameOf(g.senderId) }}</p>
             <!-- Unanswered shouts stand out; answered ones only carry a small tick. -->
             <div v-for="(n, i) in g.list" :key="n.id" class="relative max-w-[min(100%,28rem)] rounded-2xl px-2.5 pb-1.5 shadow-sm"
               :class="[gifUrl(n.message) ? 'pt-2.5' : 'pt-1.5', i ? 'rounded-tl-md' : 'rounded-tl-none', i < g.list.length - 1 ? 'rounded-bl-md' : '', n.status === 'acknowledged' ? 'bg-bubble' : 'border-l-4 border-amber-500 bg-amber-50']">
@@ -246,6 +248,7 @@ onUnmounted(() => {
           </div>
         </div>
       </template>
+      </div>
     </div>
   </div>
 </template>

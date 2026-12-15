@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { isAdminRole, listen, supabase, type HeaderMessage, type Profile } from "./lib/supabase";
 import { onlineIds, startPresence, stopPresence } from "./lib/presence";
 import { checkForUpdates, checkIfStale, installUpdate, startUpdateChecks, stopUpdateChecks, updateActivity, updateNotice, updateWaiting } from "./lib/updater";
 import { applyTheme, isThemeKey, THEMES, type ThemeKey } from "./lib/themes";
 import { onRefresh, refreshAll, refreshedAt, refreshing, refreshState, refreshStep } from "./lib/refresh";
-import { fitWindow, rememberWindowSize, type ViewKey } from "./lib/windowSize";
+import { fitWindow, rememberWindowSize } from "./lib/windowSize";
 import { cached, clearCache, isFresh, markFetched, MINUTES } from "./lib/cache";
 import { onActive } from "./lib/active";
 import { useEscape } from "./lib/dismiss";
@@ -35,7 +36,17 @@ if (isAlertWindow) document.documentElement.style.background = "transparent";
 const me = ref<Profile | null>(null);
 // Last known profile of the signed-in user. Used at startup to show the app before the network answers.
 const cachedProfile = cached<Profile | null>("profile", null);
-const loading = ref(true);
+// Which screen comes first is decided from what is on this computer, before anything is drawn and without
+// the network. No stored sign-in means the sign-in page, and a profile left behind must not flash the app
+// before it.
+const signedIn = Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
+if (!signedIn) cachedProfile.value = null;
+// The saved profile (cleared on sign-out) is shown at once. Confirming the session can take half a minute
+// with no network, and nobody should stare at a spinner for that.
+const me0 = cachedProfile.value;
+if (me0) me.value = me0;
+// Only a sign-in with nothing saved yet has to wait.
+const loading = ref(signedIn && !me0);
 const tab = ref<"people" | "admin">("people");
 const showProfile = ref(false);
 const menuOpen = ref(false);
@@ -72,6 +83,8 @@ const notice = computed<{ text: string; tone: "message" | "busy" | "error"; acti
   if (headerMessage.value?.enabled && headerMessage.value.message) return { text: headerMessage.value.message, tone: "message" };
   return null;
 });
+// The sign-in page has no use for the shared message, only for updates and problems.
+const signInNotice = computed(() => (notice.value?.text === headerMessage.value?.message ? null : notice.value));
 
 const timeFormat: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" };
 const refreshTitle = computed(() => {
@@ -133,11 +146,6 @@ async function loadProfile(userId: string | null) {
   return null;
 }
 
-const viewKey = computed<ViewKey>(() => {
-  if (!me.value) return "login";
-  if (me.value.role === "receiver") return "receiver";
-  return isAdminRole(me.value.role) ? "admin" : "main";
-});
 const header = ref<HTMLElement | null>(null);
 // The banner is centred on the window, so it keeps the room the wider side of the bar takes on both.
 // When a long name would leave too little, the narrower side gives some back.
@@ -156,13 +164,35 @@ watch([header, headerStart, headerEnd], (els) => {
   sides.disconnect();
   for (const el of els) if (el) sides.observe(el);
 });
-const band = ref<HTMLElement | null>(null);
 
-// Sized once the screen is really there: while loading there is no top bar to measure yet.
-watch([viewKey, loading], () => nextTick(() => {
-  if (isAlertWindow || loading.value || !("__TAURI_INTERNALS__" in window)) return;
-  void fitWindow(viewKey.value, (header.value?.offsetHeight ?? 0) + (band.value?.offsetHeight ?? 0));
-}));
+// Start-up. The window is still hidden: give it its size, then show it, with the first screen already
+// drawn. The start-up screen (index.html) stays over it only while there is nothing to draw yet.
+const boot = document.getElementById("boot");
+function endBoot(fade: boolean) {
+  if (!boot) return;
+  if (!fade) return boot.remove();
+  boot.classList.add("gone");
+  setTimeout(() => boot.remove(), 250);
+}
+let shown = false;
+async function present() {
+  await nextTick();
+  if (!("__TAURI_INTERNALS__" in window)) {
+    shown = true;
+    if (!loading.value) endBoot(false);
+    return;
+  }
+  const maximize = await fitWindow().catch((e) => { console.warn("Window sizing failed", e); return false; });
+  // So the text does not change shape after it appears. Never wait long for it.
+  await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 500))]);
+  if (!loading.value) endBoot(false);
+  shown = true;
+  await invoke("app_ready").catch((e) => console.warn("Could not show the window", e));
+  if (maximize) await getCurrentWindow().maximize().catch((e) => console.warn("Could not maximize", e));
+  void rememberWindowSize().then((stop) => (offResize = stop)).catch((e) => console.warn("Window size is not remembered", e));
+}
+// Nothing was saved to draw, so the start-up screen was left up: fade it now that there is.
+watch(loading, (still) => { if (!still && shown) void nextTick(() => endBoot(true)); });
 
 const menuButton = ref<HTMLButtonElement | null>(null);
 const showWhatsNew = ref(false);
@@ -197,7 +227,6 @@ let offActive: (() => void) | undefined;
 let offResize: (() => void) | undefined;
 onMounted(async () => {
   if ("__TAURI_INTERNALS__" in window && !isAlertWindow) {
-    void rememberWindowSize().then((stop) => (offResize = stop)).catch((e) => console.warn("Window size is not remembered", e));
     // Only the main window checks for updates; the alert popup is short-lived.
     startUpdateChecks();
   }
@@ -245,12 +274,7 @@ onMounted(async () => {
   // Paint from the cache first: the saved theme, and the saved profile when it belongs to the stored session.
   // Fresh data then replaces these values as soon as the requests finish.
   setTheme(themeKey.value);
-  // The saved profile (cleared on sign-out) is shown at once. Confirming the session can take half a
-  // minute with no network, and nobody should stare at a spinner for that.
-  if (cachedProfile.value) {
-    me.value = cachedProfile.value;
-    loading.value = false;
-  }
+  if (!isAlertWindow) void present();
   const { data, error: sessionError } = await supabase.auth.getSession();
   const userId = data.session?.user.id ?? null;
   // The session could not be renewed because the server is unreachable. That is not a sign-out:
@@ -269,11 +293,12 @@ onMounted(async () => {
   // A new build always reloads the profile once, because that is what reports the app version.
   const profileFresh = !!userId && cachedProfile.value?.id === userId && isFresh("profile", 30 * MINUTES)
     && cachedProfile.value.app_version === __APP_VERSION__;
-  await Promise.all([
-    profileFresh || offline ? null : loadProfile(userId),
+  const shared = Promise.all([
     isFresh("header", 30 * MINUTES) && headerMessage.value ? null : loadHeaderMessage(),
     isFresh("theme", 60 * MINUTES) ? null : loadTheme(),
   ]);
+  // Signed out, the sign-in page is already in use: listen for the sign-in without waiting for these.
+  await Promise.all([profileFresh || offline ? null : loadProfile(userId), userId ? shared : null]);
   refreshState.value = offline ? "error" : "ok";
   refreshedAt.value = new Date();
   loading.value = false;
@@ -356,20 +381,22 @@ async function logout() {
   <div v-else class="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--theme-bg)] text-slate-900">
   <!-- Decorative theme layer: sits behind the header and content (those are raised with z-10) -->
   <div v-if="themeOverlay !== 'none'" :class="`theme-overlay theme-overlay--${themeOverlay}`" aria-hidden="true" />
-  <div v-if="loading" class="flex flex-1 flex-col items-center justify-center gap-3 bg-surface" role="status" aria-label="Loading">
+  <!-- Screens cross over each other: the window itself never changes. -->
+  <Transition name="screen" :duration="500">
+  <div v-if="loading" key="loading" class="flex flex-1 flex-col items-center justify-center gap-3 bg-surface" role="status" aria-label="Loading">
     <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-600/20 border-t-emerald-600" />
     <div class="flex items-center gap-1" aria-hidden="true">
       <span v-for="i in 3" :key="i" class="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-600" :style="{ animationDelay: `${(i - 1) * 150}ms` }" />
     </div>
   </div>
-  <div v-else-if="!me && unreachable" class="flex flex-1 flex-col items-center justify-center gap-3 bg-surface px-6 text-center">
+  <div v-else-if="!me && unreachable" key="offline" class="flex flex-1 flex-col items-center justify-center gap-3 bg-surface px-6 text-center">
     <p class="text-base font-semibold">Can't reach the server</p>
     <p class="text-xs text-slate-500">You are still signed in. Check the connection, then try again.</p>
     <AppButton @click="reload">Try again</AppButton>
     <AppButton variant="ghost" size="sm" @click="logout">Sign out</AppButton>
   </div>
-  <LoginView v-else-if="!me" />
-  <div v-else class="flex min-h-0 flex-1 flex-col">
+  <LoginView v-else-if="!me" key="login" :notice="signInNotice" />
+  <div v-else key="app" class="app-screen flex min-h-0 flex-1 flex-col">
     <header ref="header" class="relative z-30 flex h-bar shrink-0 items-center gap-2 [background:var(--theme-header)] px-3">
       <div ref="headerStart" class="flex shrink-0 items-center gap-2 self-stretch">
       <span v-if="themeBadge" class="text-base leading-none" aria-hidden="true">{{ themeBadge }}</span>
@@ -388,7 +415,7 @@ async function logout() {
           <span><Settings class="h-3.5 w-3.5 shrink-0" />Manage</span></button>
       </nav>
       </div>
-      <div v-if="me.role !== 'receiver'" class="absolute inset-y-0 flex items-center" :style="bannerRoom">
+      <div class="absolute inset-y-0 flex items-center" :style="bannerRoom">
         <HeaderNotice :notice="notice" />
       </div>
       <div ref="headerEnd" class="ml-auto flex shrink-0 items-center gap-2">
@@ -409,7 +436,7 @@ async function logout() {
         <button ref="menuButton" type="button" class="hdr-fg flex h-9 items-center gap-2 rounded-md px-1.5 text-slate-800 hover:bg-slate-100"
           title="Account menu" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
           <UserAvatar :user="me" size-class="h-7 w-7" />
-          <span class="truncate text-sm font-medium" :class="me.role === 'receiver' ? 'max-w-[120px]' : 'max-w-[190px]'">{{ me.full_name }}</span>
+          <span class="max-w-[190px] truncate text-sm font-medium">{{ me.full_name }}</span>
           <ChevronDown class="h-3.5 w-3.5 opacity-70" />
         </button>
         <div v-if="menuOpen" class="fixed inset-0 z-10" @click="menuOpen = false" />
@@ -442,8 +469,6 @@ async function logout() {
     </header>
     <!-- A strip below the tabs, like a browser's toolbar: the open tab runs into it, not into the page. -->
     <div v-if="me.role !== 'receiver'" ref="band" class="app-band relative z-20 h-2 shrink-0 border-b border-line bg-surface" aria-hidden="true" />
-    <!-- The receiver window is too narrow to fit a message in the bar, so it gets its own line. -->
-    <HeaderNotice v-if="me.role === 'receiver'" :notice="notice" strip />
 
     <main id="app-main" class="relative z-10 flex min-h-0 flex-1">
       <!-- Receivers see their shout history here; new shouts still arrive in their popup window. -->
@@ -461,5 +486,6 @@ async function logout() {
     <FeatureRequestDialog :open="showRequest" @close="showRequest = false" />
     <ProfileModal :open="showProfile" :me="me" @close="showProfile = false" @saved="onAvatarSaved" />
   </div>
+  </Transition>
   </div>
 </template>

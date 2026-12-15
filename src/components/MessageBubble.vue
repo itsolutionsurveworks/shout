@@ -26,9 +26,9 @@ const isImage = computed(() => !!gifUrl(props.msg.message));
       <!-- The tail points to whoever is speaking, as in the shout pop-up. -->
       <span v-if="first" data-tail aria-hidden="true" class="absolute top-0 h-3 w-2"
         :class="msg.mine ? '-right-2 bg-emerald-100 [clip-path:polygon(0_0,100%_0,0_100%)]' : '-left-2 bg-bubble [clip-path:polygon(0_0,100%_0,100%_100%)]'" />
-      <p v-if="senderName && first" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ senderName }}</p>
+      <p v-if="senderName && first" class="mb-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ senderName }}</p>
       <button v-if="msg.mine && !plain" type="button"
-        class="absolute -left-6 top-1 rounded-full p-0.5 text-slate-500 opacity-0 transition-opacity hover:bg-slate-200 hover:text-slate-800 focus-visible:opacity-100 group-hover:opacity-100"
+        class="absolute -left-6 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-500 opacity-0 transition-opacity hover:bg-slate-200 hover:text-slate-800 focus-visible:opacity-100 group-hover:opacity-100"
         title="Message info" aria-label="Message info" @click="$emit('info')"><Info class="h-4 w-4" /></button>
       <!-- The time shares the last line when there is room, and drops below when there isn't. -->
       <div :class="isImage ? 'flex flex-col' : 'flex flex-wrap items-end justify-end gap-x-2'">

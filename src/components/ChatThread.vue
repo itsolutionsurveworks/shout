@@ -332,7 +332,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         </button>
       </header>
 
-      <div ref="scroller" data-thread class="min-h-0 flex-1 overflow-auto bg-wallpaper px-4 pb-3 pt-1"
+      <div ref="scroller" data-thread class="min-h-0 flex-1 overflow-auto bg-wallpaper px-[clamp(1.75rem,5%,4rem)] pb-3 pt-1"
         @scroll="updateAtBottom" @load.capture="onMediaLoad">
         <div v-if="canEarlier" class="flex justify-center pt-2">
           <button type="button" :disabled="loadingEarlier" @click="loadEarlier"

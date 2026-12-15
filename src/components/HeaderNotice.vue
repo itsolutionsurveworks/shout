@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What the top bar has to say: the shared message, an update in progress, or a problem. In the bar it
-// is a pill that opens to the whole text; in the narrow receiver window it is a strip that wraps.
+// is a pill that opens to the whole text; on the sign-in page it is a box that wraps.
 import { computed, ref, watch } from "vue";
 import { LoaderCircle, TriangleAlert } from "lucide-vue-next";
 import MegaphoneIcon from "./ui/MegaphoneIcon.vue";

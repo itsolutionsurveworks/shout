@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -9,6 +11,29 @@ use tauri_plugin_autostart::ManagerExt;
 
 // Passed by the Windows startup entry so the app starts quietly in the tray.
 const HIDDEN_ARG: &str = "--hidden";
+// The window shows by then even if the page never says it is ready, so it can't stay invisible.
+const SHOW_ANYWAY: Duration = Duration::from_secs(4);
+
+// The window starts hidden, so it never appears blank or changes size in front of the user.
+#[derive(Default)]
+struct Revealed(AtomicBool);
+
+// Shows the window once per run, unless the app was started quietly.
+fn reveal(app: &tauri::AppHandle) {
+    if std::env::args().any(|a| a == HIDDEN_ARG) || app.state::<Revealed>().0.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+// The page has its first screen ready.
+#[tauri::command]
+fn app_ready(app: tauri::AppHandle) {
+    reveal(&app);
+}
 
 fn show_main(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -32,6 +57,8 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec![HIDDEN_ARG]),
         ))
+        .manage(Revealed::default())
+        .invoke_handler(tauri::generate_handler![app_ready])
         .setup(|app| {
             // Start with Windows sign-in so the app is already listening when the PC is on.
             // Re-enabled on every launch so the startup entry follows the installed location.
@@ -40,11 +67,11 @@ pub fn run() {
             {
                 let _ = app.autolaunch().enable();
             }
-            if std::env::args().any(|a| a == HIDDEN_ARG) {
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.hide();
-                }
-            }
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(SHOW_ANYWAY);
+                reveal(&handle);
+            });
             let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;

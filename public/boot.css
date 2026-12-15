@@ -1,0 +1,10 @@
+/* The start-up screen in index.html. A plain file, so it is there before any of the app has loaded. */
+#boot { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #fff; color: #047857; font: 600 24px/1.2 Inter, "Segoe UI", sans-serif; transition: opacity 0.2s ease; }
+html.dark #boot { background: #101828; color: #34d399; }
+#boot svg { width: 72px; height: 72px; }
+#boot i { width: 22px; height: 22px; margin-top: 8px; border: 3px solid currentColor; border-top-color: transparent; border-radius: 50%; opacity: 0; animation: boot-spin 0.8s linear infinite, boot-late 0.3s ease 0.8s forwards; }
+#boot.gone { opacity: 0; pointer-events: none; }
+html.is-alert #boot { display: none; }
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+@keyframes boot-late { to { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { #boot { transition: none; } }

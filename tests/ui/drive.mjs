@@ -94,6 +94,11 @@ function api(method, url, headers, body) {
   }
   if (p === "/rest/v1/rpc/report_app_version") return reply(null);
   if (p === "/auth/v1/user") return reply({ id: ME, user_metadata: {} });
+  if (p === "/auth/v1/token") {
+    if (scenario.badPassword) return reply({ code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }, 400);
+    return reply({ access_token: "x.y.z", refresh_token: "r", token_type: "bearer", expires_in: 86400,
+      expires_at: Math.floor(Date.now() / 1000) + 86400, user: { id: ME, aud: "authenticated", email: "riza@example.test", user_metadata: {} } });
+  }
   if (p === "/rest/v1/feature_requests") {
     if (scenario.noRequests) return reply({ code: "PGRST205", message: "Could not find the table" }, 404);
     if (method === "POST") return reply(null, 201);
@@ -182,8 +187,8 @@ const boot = (o) => `(() => {
     if (${!o.whatsNew}) localStorage.setItem("oas-changelog-seen", "${VERSION}");
     if (${!!o.appearance}) localStorage.setItem("oas-appearance", "${o.appearance}");
     if (${!!o.shoutOpen}) localStorage.setItem("oas-shout-open", "1");
-    const size = ${JSON.stringify(o.savedSize ?? null)};
-    if (size) localStorage.setItem("oas-window:" + size.view, JSON.stringify({ width: size.width, height: size.height, maximized: false }));
+    // A profile left behind with no sign-in.
+    if (${!!o.staleProfile}) localStorage.setItem("oas-cache:v3:profile", JSON.stringify({ id: "${ME}", full_name: "Riza Santos", role: "developer", department: "IT" }));
   }
   const online = ${JSON.stringify([ME, ANA, BEN])};
   window.WebSocket = class {
@@ -217,6 +222,8 @@ const boot = (o) => `(() => {
         const value = args && args.value !== undefined ? JSON.parse(JSON.stringify(args.value)) : undefined;
         const logical = value && value.Logical;
         switch (cmd) {
+          // What is on screen at the moment the window is shown.
+          case "app_ready": window.__atReady = { header: !!document.querySelector("header"), form: !!document.querySelector("form"), boot: !!document.getElementById("boot"), width: win.width }; return null;
           case "plugin:updater|check": return ${!!o.update} ? { rid: 1, currentVersion: "${VERSION}", version: "9.9.9", rawJson: {} } : null;
           case "plugin:updater|download": return 2;
           case "plugin:app|bundle_type": return "${o.bundle ?? "nsis"}";
@@ -331,11 +338,17 @@ const composer = 'input[aria-label="Message"]';
 
 try {
   // sign-in
-  await open({ signedOut: true, whatsNew: true }, 340, 340);
+  await open({ signedOut: true, whatsNew: true }, 1040, 640);
   await shot("01-signin");
-  check("sign-in window shows the form", (await text()).includes("Sign In to Shout"));
+  check("sign-in page shows the form", (await text()).includes("Sign in") && await js("!!document.querySelector('form [aria-label=Password]')"));
+  check("beside a panel with the megaphone and the name", await js("(() => { const a = document.querySelector('.login-brand'); return !!a.querySelector('svg[data-megaphone]') && a.textContent.includes('Shout') && a.getBoundingClientRect().left === 0 && a.getBoundingClientRect().width > 350 && a.getBoundingClientRect().height === innerHeight; })()"));
+  check("with the cursor in the email box", await js("document.activeElement.type === 'email'"));
+  check("and the start-up screen out of the way", !(await js("!!document.getElementById('boot')")));
   check("What's new stays out of the sign-in window", !(await js("!!document.querySelector('[role=dialog]')")));
-  check("sign-in form fits 340x340", await js("document.querySelector('form').getBoundingClientRect().bottom <= 340"));
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 600, height: 560, deviceScaleFactor: 1, mobile: false });
+  await sleep(300);
+  check("on a narrow screen the panel goes and the form stays whole", await js("(() => { const f = document.querySelector('form').getBoundingClientRect(); return getComputedStyle(document.querySelector('.login-brand')).display === 'none' && f.left >= 0 && f.right <= innerWidth && f.top >= 0 && f.bottom <= innerHeight; })()"));
+  await shot("01-signin-narrow");
 
   // pasting a screenshot (the clipboard is made up here: the real one is left alone)
   {
@@ -483,9 +496,9 @@ try {
     await open({ header: "Try dark mode >>>" }, 900, 639);
     check("the banner carries the megaphone", await js("!!document.querySelector('header .notice-icon svg[data-megaphone]')"));
     await shot("68-banner-centred");
-    await open({ role: "receiver", header: "Try dark mode >>>" }, 450, 620);
-    check("the receiver's bar holds its buttons without spilling", await js(`(() => { const h = document.querySelector('header'); h.querySelector('[title="Account menu"] span.truncate').textContent = "Maria Cristina Dela Cruz-Santos"; return h.scrollWidth <= h.clientWidth; })()`));
-    check("and centred in the receiver's strip", await js(`(() => { const r = [...document.querySelector('.notice-strip').children].map((c) => c.getBoundingClientRect()); return Math.abs((r[0].left + r[r.length - 1].right) / 2 - innerWidth / 2) <= 1; })()`));
+    await open({ role: "receiver", header: long }, 1040, 639);
+    const theirs = await place();
+    check("and for a receiver", theirs.off <= 1 && theirs.clear);
     await shot("69-banner-receiver");
   }
 
@@ -790,7 +803,7 @@ try {
   await joinedAs("the receiver window");
 
   // sign-in: show the password, and a spinner while signing in
-  await open({ signedOut: true, stall: "/auth/v1/token" }, 340, 340);
+  await open({ signedOut: true, stall: "/auth/v1/token" }, 1040, 640);
   const passwordType = () => js("document.querySelector('[aria-label=Password]').type");
   check("the password is hidden to start with", (await passwordType()) === "password");
   await js(`document.querySelector('[aria-label="Show password"]').click()`); await sleep(100);
@@ -801,12 +814,53 @@ try {
   await type('[aria-label="Password"]', "secret");
   await js("document.querySelector('form').requestSubmit()"); await sleep(300);
   check("signing in shows a spinner", await js("(() => { const b = document.querySelector('form button[aria-busy]'); return !!b && b.disabled && !!b.querySelector('.animate-spin') && b.textContent.includes('Signing in'); })()"));
-  check("and the form still fits the window", await js("document.querySelector('form').getBoundingClientRect().bottom <= 340"));
+  check("and the form still fits the window", await js("document.querySelector('form').getBoundingClientRect().bottom <= 640"));
   await shot("50-signing-in");
+
+  await open({ signedOut: true, badPassword: true }, 1040, 640);
+  await type('input[type="email"]', "riza@example.test");
+  await type('[aria-label="Password"]', "wrong");
+  await js("document.querySelector('form').requestSubmit()"); await sleep(600);
+  check("a wrong password is explained under the form", await js("document.querySelector('form [role=alert]')?.textContent === 'Wrong email or password.'"));
+  check("and is selected, ready to type again", await js("(() => { const i = document.querySelector('[aria-label=Password]'); return document.activeElement === i && i.selectionStart === 0 && i.selectionEnd === i.value.length; })()"));
+  await shot("50-wrong-password");
+  await type('[aria-label="Password"]', "w");
+  check("typing clears the message", !(await js("!!document.querySelector('form [role=alert]')")));
+  const capsKey = (on) => js(`document.querySelector('[aria-label=Password]').dispatchEvent(new KeyboardEvent("keydown", { key: "a", modifierCapsLock: ${on}, bubbles: true }))`);
+  await capsKey(true); await sleep(100);
+  check("Caps Lock is pointed out", await js("!!document.querySelector('[data-caps]')"));
+  await capsKey(false); await sleep(100);
+  check("until it is off", !(await js("!!document.querySelector('[data-caps]')")));
+
+  // the two screens cross over each other, both ways
+  const watchCrossing = (act) => js(`(() => {
+    const seen = window.__seen = { crossed: false, idle: false };
+    ${act};
+    new MutationObserver(() => {
+      const login = document.querySelector('.login-screen'), app = document.querySelector('.app-screen');
+      if (login && app && /screen-(enter|leave)-active/.test(login.className) && /screen-(enter|leave)-active/.test(app.className)) seen.crossed = true;
+      const button = login && login.querySelector('form button[aria-busy]');
+      if (login && !app && !button) seen.idle = true;
+    }).observe(document.body, { subtree: true, childList: true, attributes: true });
+  })()`);
+  await open({ signedOut: true }, 1040, 640);
+  await type('input[type="email"]', "riza@example.test");
+  await type('[aria-label="Password"]', "secret");
+  await watchCrossing("document.querySelector('form').requestSubmit()");
+  await sleep(1800);
+  check("signing in keeps the button busy until the app is there", await js("!window.__seen.idle && !!document.querySelector('header [title=\"Account menu\"]')"));
+  check("the sign-in page slides away as the app comes in", await js("window.__seen.crossed"));
+  check("and is gone afterwards", !(await js("!!document.querySelector('.login-screen')")));
+  await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
+  await watchCrossing(`[...document.querySelectorAll('[role=menuitem]')].find((e) => e.textContent.includes('Sign out')).click()`);
+  await sleep(1800);
+  check("signing out runs it the other way", await js("window.__seen.crossed && !document.querySelector('.app-screen') && !!document.querySelector('.login-screen form')"));
 
   // first start with nothing saved: placeholders while loading, not "nothing here"
   const loading = () => js("document.querySelectorAll('[role=status][aria-label=Loading]').length");
-  await open({ stall: "/rest/v1/profiles?" }, 900, 639);
+  await open({ stall: "/rest/v1/profiles" }, 900, 639);
+  check("with nothing saved the start-up screen waits for the profile", await js("(() => { const b = document.getElementById('boot'); return !!b && !b.classList.contains('gone') && !!b.querySelector('svg'); })()"));
+  await shot("51-starting");
   await open({ stall: "/rest/v1/groups" }, 900, 639);
   check("placeholders while the chat list is on its way", (await loading()) > 0 && !(await text()).includes("No chats"));
   await shot("51-loading");
@@ -932,6 +986,8 @@ try {
   const head = [await fontOf("document.querySelector('#app-main h2')"), await fontOf("document.querySelector('html')"), await fontOf("document.body")];
   check(`the chat header name is a 16px title; the rest scales from 18px (${head.join(", ")})`, head.join() === "16px,18px,14px");
   await shot("49-chat-sizes");
+  check("the info button sits level with the middle of its bubble", await js("(() => { const all = [...document.querySelectorAll('[data-thread] [aria-label=\"Message info\"]')].filter((e) => e.offsetParent); return all.length > 0 && all.every((i) => { const a = i.getBoundingClientRect(), b = i.parentElement.getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) <= 1; }); })()"));
+  check("bubbles keep their distance from both sides", await js("(() => { const t = [...document.querySelectorAll('[data-thread]')].find((e) => e.offsetParent).getBoundingClientRect(); const all = [...document.querySelectorAll('[data-thread] .rounded-2xl')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()); return all.length > 3 && all.every((r) => r.left - t.left >= 28 && t.right - r.right >= 28); })()"));
 
   // window size, against the stand-in desktop shell (the real window still needs trying by hand)
   const win = (expr) => js(`(() => { const w = window.__win; return ${expr}; })()`);
@@ -941,28 +997,43 @@ try {
       w.callbacks[w.listeners["tauri://resize"]]({ event: "tauri://resize", id: 1, payload: { width: ${width}, height: ${height} } }); })()`);
     await sleep(900);
   };
-  await open({ signedOut: true, desktop: true }, 340, 340);
-  check("the sign-in window is fixed at 340x340", await win("!w.resizable && w.width === 340 && w.height === 340"));
-  await open({ desktop: true }, 900, 639);
-  check("signed in: resizable, never below its normal size for a developer", (await sized(1040, 639)) && (await win("w.resizable && w.min.width === 1040 && w.min.height === 639")));
-  await js("localStorage.setItem('test-area', JSON.stringify({ width: 1280, height: 640 }))");
-  await js("window.__old = 1");
-  await cdp("Page.reload");
-  for (let i = 0; i < 100 && !(await js("!window.__old && !!document.querySelector('header')").catch(() => false)); i++) await sleep(100);
-  await sleep(900);
-  check("on a small screen the window never asks for more than fits", await win("w.min.height === 600 && w.height <= 640 && w.width <= 1280"));
-  await open({ desktop: true }, 900, 639);
-  await resize(1200, 800);
-  check("a new size is remembered", (await js("JSON.parse(localStorage.getItem('oas-window:admin')).width")) === 1200);
-  await resize(1920, 1040, true);
-  check("maximizing keeps the size to restore to", await js("(() => { const s = JSON.parse(localStorage.getItem('oas-window:admin')); return s.maximized && s.width === 1200; })()"));
+  const called = (cmd) => js(`window.__tauriCalls.filter((c) => c === "${cmd}").length`);
+  const inOrder = (first, then) => js(`(() => { const c = window.__tauriCalls; return c.indexOf("${first}") >= 0 && c.indexOf("${first}") < c.indexOf("${then}"); })()`);
+  const relaunch = async () => {
+    await js("window.__old = 1");
+    await cdp("Page.reload");
+    for (let i = 0; i < 100 && !(await js("!window.__old && !!window.__atReady").catch(() => false)); i++) await sleep(100);
+    await sleep(900);
+  };
+  await open({ signedOut: true, desktop: true, staleProfile: true }, 1040, 640);
+  check("the window is sized before it is shown", await inOrder("plugin:window|set_size", "app_ready"));
+  check("signed out, it first shows the sign-in page at the full size", (await sized(1040, 640)) && await js("window.__atReady.form && !window.__atReady.header && !window.__atReady.boot"));
+  check("a profile left behind is dropped", await js("JSON.parse(localStorage.getItem('oas-cache:v3:profile') || 'null') === null"));
+  await type('input[type="email"]', "riza@example.test");
+  await type('[aria-label="Password"]', "secret");
+  await js("document.querySelector('form').requestSubmit()"); await sleep(1800);
+  check("signing in leaves the window as it is", await js("!!document.querySelector('header')") && (await called("plugin:window|set_size")) === 1 && await sized(1040, 640));
   await js(`document.querySelector('[title="Account menu"]').click()`); await sleep(300);
   await clickText("[role=menuitem]", "Sign out");
-  await sleep(700);
-  check("signing out restores and locks the small window", await win("!w.maximized && !w.resizable && w.width === 340 && w.height === 340"));
-  check("and keeps the remembered size for next time", await js("!!localStorage.getItem('oas-window:admin')"));
-  await open({ desktop: true, role: "receiver", savedSize: { view: "receiver", width: 520, height: 700 } }, 520, 700);
-  check("the remembered size comes back on the next start", await sized(520, 700));
+  await sleep(1200);
+  check("and so does signing out", (await called("plugin:window|set_size")) === 1 && (await called("plugin:window|set_min_size")) === 1 && await sized(1040, 640));
+  await open({ desktop: true }, 1040, 640);
+  check("it never goes below its normal size", await win("w.min.width === 1040 && w.min.height === 640"));
+  await relaunch();
+  check("with saved data the app is what first appears", await js("window.__atReady.header && !window.__atReady.boot && !window.__atReady.form"));
+  await resize(1200, 800);
+  check("a new size is remembered", (await js("JSON.parse(localStorage.getItem('oas-window')).width")) === 1200);
+  await resize(1920, 1040, true);
+  check("maximizing keeps the size to restore to", await js("(() => { const s = JSON.parse(localStorage.getItem('oas-window')); return s.maximized && s.width === 1200; })()"));
+  await js("localStorage.setItem('oas-window:admin', '{}')");
+  await relaunch();
+  check("the size comes back on the next start, maximized once shown", (await sized(1200, 800)) && await win("w.maximized") && await inOrder("app_ready", "plugin:window|maximize"));
+  check("and the sizes older versions kept per screen are dropped", await js("localStorage.getItem('oas-window:admin') === null"));
+  await js("localStorage.removeItem('oas-window'); localStorage.setItem('test-area', JSON.stringify({ width: 1280, height: 640 }))");
+  await relaunch();
+  check("on a small screen the window never asks for more than fits", await win("w.min.height === 600 && w.height <= 640 && w.width <= 1280"));
+  await open({ desktop: true, role: "receiver" }, 1040, 640);
+  check("a receiver gets the same window", await sized(1040, 640));
 
   // how the screens stretch when the window is made bigger
   await open({}, 1280, 800);
@@ -970,7 +1041,8 @@ try {
   await shot("20-chat-large");
   await clickText("header button", "Manage");
   await shot("21-manage-large");
-  await open({ role: "receiver" }, 900, 800);
+  await open({ role: "receiver" }, 1040, 640);
+  check("with the history in a centred column", await js("(() => { const c = document.querySelector('[data-column]'), r = c.getBoundingClientRect(), t = c.parentElement.getBoundingClientRect(); return r.width === 640 && Math.abs((r.left + r.right) / 2 - (t.left + t.right) / 2) < 8; })()"));
   await shot("22-receiver-large");
 
   // panels, popovers and the profile dialog
@@ -1073,7 +1145,7 @@ try {
     && (await js(`document.querySelectorAll('[aria-label="Acknowledged"]').length`)) === fromAna);
   check("receiver history opens at the newest shout", await atBottom());
   check("receiver sees the header message", (await text()).includes("Fire drill at 3 PM"));
-  check("in a strip of its own under the bar", await js("!!document.querySelector('.notice-strip') && !document.querySelector('header .notice')"));
+  check("in the bar, like everyone else", await js("!!document.querySelector('header .notice-pill')"));
 
   // What's new, after sign-in only
   await open({ role: "receiver", whatsNew: true }, 450, 679);
@@ -1245,7 +1317,7 @@ try {
       if (label) await clickText("[role=menuitem]", label);
     };
     const a = { appearance: mode };
-    await open({ ...a, signedOut: true }, 340, 340); await look("signin");
+    await open({ ...a, signedOut: true }, 1040, 640); await look("signin");
     await open({ ...a, manyQuick: true }, 900, 639);
     await clickText("button", "Ana Cruz"); await look("chat");
     await js(`document.querySelector('[aria-label="Emoji and GIFs"]').click()`); await sleep(500); await look("emoji"); await key("Escape");

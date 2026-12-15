@@ -14,11 +14,10 @@
       {
         "label": "main",
         "title": "Shout",
-        "width": 340,
-        "height": 340,
-        "visible": true,
-        "center": true,
-        "resizable": false
+        "width": 1040,
+        "height": 640,
+        "visible": false,
+        "center": true
       },
       {
         "label": "alert",
