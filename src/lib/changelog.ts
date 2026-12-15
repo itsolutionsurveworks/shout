@@ -26,6 +26,7 @@ export const CHANGELOG: Release[] = [
       "The app opens once, at one size, straight to the right screen, and signing in or out glides between the two",
       "Receivers use the same size of window as everyone else",
       "A tidier search box everywhere",
+      "A quiet pattern behind your conversations and on the sign-in page",
     ],
     fixed: [
       "A photo now reaches the person you picked it for, even if you open another chat while it uploads",

@@ -164,6 +164,13 @@ html[data-theme="default"] .refresh-btn:hover:enabled { background: rgb(0 0 0 / 
 .refresh-btn { display: flex; width: var(--spacing-control); flex-shrink: 0; align-items: center; justify-content: center; }
 .refresh-btn:active:enabled { transform: scale(0.9); }
 
+/* Behind every conversation: the wallpaper color with a faint pattern of small shout drawings. On a
+   scrolling element the pattern stays still while the messages move over it. The sign-in panel lays
+   the light tile twice, to show a little more on its green. */
+.wallpaper { background: var(--color-wallpaper) url("/doodles-ink.svg"); }
+html.dark .wallpaper { background-image: url("/doodles-light.svg"); }
+.panel-texture { background-image: url("/doodles-light.svg"), url("/doodles-light.svg"); }
+
 .notice { display: flex; min-width: 0; gap: 0.5rem; font-size: var(--text-sm); }
 .notice-pill { max-width: 100%; align-items: center; padding: 0 0.875rem 0 0.25rem; }
 .notice-icon { display: flex; height: 1.5rem; width: 1.5rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; }

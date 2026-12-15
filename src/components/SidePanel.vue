@@ -24,7 +24,7 @@ const time = (iso: string | null) =>
       <button class="rounded p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900" title="Close" aria-label="Close" @click="$emit('close')"><X class="h-4 w-4" /></button>
     </header>
     <div class="min-h-0 flex-1 overflow-auto">
-      <div class="bg-wallpaper px-3 py-3">
+      <div class="wallpaper px-3 py-3">
         <div class="ml-auto w-fit max-w-full break-words rounded-lg rounded-tr-none bg-emerald-100 px-2.5 py-1.5 text-sm shadow-sm">
           <MessageContent :text="message" text-class="text-sm" img-class="max-h-56 max-w-full rounded-md" />
         </div>

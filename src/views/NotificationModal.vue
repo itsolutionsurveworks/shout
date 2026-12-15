@@ -324,7 +324,7 @@ onUnmounted(() => {
     </div>
 
     <!-- Message: an incoming bubble on the chat wallpaper -->
-    <div class="flex items-center bg-wallpaper px-4 py-3">
+    <div class="wallpaper flex items-center px-4 py-3">
       <!-- As wide as what it says, with the tail pointing up to whoever sent it. -->
       <div data-bubble class="relative w-fit min-w-[11rem] max-w-full rounded-2xl rounded-tl-none bg-bubble px-4 pb-2.5 shadow-sm"
         :class="gifUrl(current.n.message) ? 'pt-4' : 'pt-2.5'">

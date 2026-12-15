@@ -8,7 +8,6 @@ import { isDark, toggleAppearance } from "../lib/appearance";
 import HeaderNotice from "../components/HeaderNotice.vue";
 import VersionLine from "../components/VersionLine.vue";
 import MegaphoneIcon from "../components/ui/MegaphoneIcon.vue";
-import ShoutTexture from "../components/ui/ShoutTexture.vue";
 
 // Only what matters before signing in: an update, or a problem reaching the server.
 defineProps<{ notice: { text: string; tone: "message" | "busy" | "error"; action?: () => void } | null }>();
@@ -66,8 +65,7 @@ async function login() {
 
 <template>
   <div class="login-screen relative flex min-h-0 flex-1">
-    <aside class="login-brand relative isolate overflow-hidden flex w-[42%] shrink-0 flex-col items-center justify-center gap-3 bg-brand-bar px-8 text-center text-white max-[719px]:hidden">
-      <ShoutTexture />
+    <aside class="login-brand panel-texture relative flex overflow-hidden w-[42%] shrink-0 flex-col items-center justify-center gap-3 bg-brand-bar px-8 text-center text-white max-[719px]:hidden">
       <span class="relative mb-2 flex h-32 w-32 items-center justify-center rounded-full bg-white/20">
         <!-- Sound waves to each side, clear of the words below. -->
         <svg class="pointer-events-none absolute left-1/2 top-1/2 h-[200px] w-[360px] -translate-x-1/2 -translate-y-1/2" viewBox="-180 -100 360 200"

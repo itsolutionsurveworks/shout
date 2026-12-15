@@ -131,7 +131,7 @@ function api(method, url, headers, body) {
 }
 
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".mp3": "audio/mpeg" };
+const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".mp3": "audio/mpeg", ".svg": "image/svg+xml" };
 const errors = [];
 ws.onmessage = async (ev) => {
   const m = JSON.parse(ev.data);
@@ -987,6 +987,9 @@ try {
   check(`the chat header name is a 16px title; the rest scales from 18px (${head.join(", ")})`, head.join() === "16px,18px,14px");
   await shot("49-chat-sizes");
   check("the info button sits level with the middle of its bubble", await js("(() => { const all = [...document.querySelectorAll('[data-thread] [aria-label=\"Message info\"]')].filter((e) => e.offsetParent); return all.length > 0 && all.every((i) => { const a = i.getBoundingClientRect(), b = i.parentElement.getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) <= 1; }); })()"));
+  const pattern = (selector) => js(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.offsetParent); return el ? getComputedStyle(el).backgroundImage : ""; })()`);
+  check("the chat has a pattern behind it", (await pattern("[data-thread]")).includes("doodles-ink.svg"));
+  check("and the tile loads", await js("new Promise((done) => { const i = new Image(); i.onload = () => done(i.width === 190); i.onerror = () => done(false); i.src = '/doodles-ink.svg'; })"));
   check("bubbles keep their distance from both sides", await js("(() => { const t = [...document.querySelectorAll('[data-thread]')].find((e) => e.offsetParent).getBoundingClientRect(); const all = [...document.querySelectorAll('[data-thread] .rounded-2xl')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()); return all.length > 3 && all.every((r) => r.left - t.left >= 28 && t.right - r.right >= 28); })()"));
 
   // window size, against the stand-in desktop shell (the real window still needs trying by hand)
@@ -1144,6 +1147,7 @@ try {
   check("only the unanswered shout is marked as waiting", (await text()).split("Waiting for you").length === 2
     && (await js(`document.querySelectorAll('[aria-label="Acknowledged"]').length`)) === fromAna);
   check("receiver history opens at the newest shout", await atBottom());
+  check("with the pattern behind it", await js("getComputedStyle(document.querySelector('[data-thread]')).backgroundImage.includes('doodles-ink.svg')"));
   check("receiver sees the header message", (await text()).includes("Fire drill at 3 PM"));
   check("in the bar, like everyone else", await js("!!document.querySelector('header .notice-pill')"));
 
@@ -1318,8 +1322,10 @@ try {
     };
     const a = { appearance: mode };
     await open({ ...a, signedOut: true }, 1040, 640); await look("signin");
+    check(`the sign-in panel has the pattern, ${mode} mode`, await js("getComputedStyle(document.querySelector('.login-brand')).backgroundImage.includes('doodles-light.svg')"));
     await open({ ...a, manyQuick: true }, 900, 639);
     await clickText("button", "Ana Cruz"); await look("chat");
+    check(`the chat pattern suits ${mode} mode`, await js(`getComputedStyle([...document.querySelectorAll('[data-thread]')].find((e) => e.offsetParent)).backgroundImage.includes("doodles-${mode === "dark" ? "light" : "ink"}.svg")`));
     await js(`document.querySelector('[aria-label="Emoji and GIFs"]').click()`); await sleep(500); await look("emoji"); await key("Escape");
     await js(`document.querySelector('[aria-label="Edit quick shouts"]').click()`); await sleep(500); await look("quick-edit"); await key("Escape");
     await js(`[...document.querySelectorAll('[aria-label="Message info"]')].at(-1).click()`); await sleep(500); await look("info"); await key("Escape");
@@ -1334,6 +1340,7 @@ try {
     await clickText("header button", "Manage"); await look("users");
     await clickText("aside button", "Groups"); await look("groups");
     await clickText("aside button", "Audit log"); await sleep(600); await look("audit");
+    check(`and the audit log's, ${mode} mode`, await js("getComputedStyle(document.querySelector('[data-audit-thread]')).backgroundImage.includes('doodles-')"));
     await clickText('[aria-label="View"] button', "table"); await look("audit-table");
     await clickText("aside button", "Dev");
     for (const tool of ["Releases", "Broadcast", "Test", "Connection", "Device"]) {
