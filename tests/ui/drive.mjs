@@ -112,6 +112,7 @@ function api(method, url, headers, body) {
   return reply({ message: "unknown " + p }, 404);
 }
 
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".mp3": "audio/mpeg" };
 const errors = [];
 ws.onmessage = async (ev) => {
@@ -130,6 +131,15 @@ ws.onmessage = async (ev) => {
   const url = new URL(request.url);
   const fulfill = (status, type, buf) => cdp("Fetch.fulfillRequest", { requestId, responseCode: status, responseHeaders: [{ name: "Content-Type", value: type }], body: buf.toString("base64") }).catch(() => {});
   if (url.host !== "mock.local") return cdp("Fetch.failRequest", { requestId, errorReason: "Failed" }).catch(() => {});
+  // Chat photos: an upload is accepted (or refused, or slow), and every stored picture is one blank pixel.
+  if (url.pathname.startsWith("/storage/")) {
+    if (request.method !== "POST") return fulfill(200, "image/png", PIXEL);
+    calls.push({ method: request.method, path: url.pathname, query: url.search });
+    const answer = () => (scenario.failUpload
+      ? fulfill(400, "application/json", Buffer.from('{"statusCode":"400","error":"x","message":"upload refused"}'))
+      : fulfill(200, "application/json", Buffer.from('{"Key":"chat-images/x.webp"}')));
+    return scenario.slowUpload ? setTimeout(answer, scenario.slowUpload) : answer();
+  }
   if (url.pathname.startsWith("/rest/") || url.pathname.startsWith("/auth/")) {
     if (scenario.offline) return cdp("Fetch.failRequest", { requestId, errorReason: "ConnectionFailed" }).catch(() => {});
     if (scenario.stall && url.pathname.startsWith(scenario.stall)) return; // never answered
@@ -313,6 +323,80 @@ try {
   check("sign-in window shows the form", (await text()).includes("Sign In to Shout"));
   check("What's new stays out of the sign-in window", !(await js("!!document.querySelector('[role=dialog]')")));
   check("sign-in form fits 340x340", await js("document.querySelector('form').getBoundingClientRect().bottom <= 340"));
+
+  // pasting a screenshot (the clipboard is made up here: the real one is left alone)
+  {
+    // Resolves to true when the app took the paste for itself.
+    const paste = (selector, words) => js(`(async () => {
+      const c = document.createElement("canvas"); c.width = 2400; c.height = 1350;
+      const g = c.getContext("2d"); g.fillStyle = "#2563eb"; g.fillRect(0, 0, 2400, 1350); g.fillStyle = "#ffffff"; g.font = "120px sans-serif"; g.fillText("Screenshot", 120, 240);
+      const data = new DataTransfer();
+      data.items.add(new File([await new Promise((r) => c.toBlob(r, "image/png"))], "image.png", { type: "image/png" }));
+      if (${!!words}) data.setData("text/plain", "words");
+      const e = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+      (${JSON.stringify(selector ?? null)} ? document.querySelector(${JSON.stringify(selector ?? null)}) : document.body).dispatchEvent(e);
+      await new Promise((r) => setTimeout(r, 250));
+      return e.defaultPrevented;
+    })()`);
+    const enter = async () => {
+      await js(`document.querySelector('${composer}').focus()`);
+      await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+      await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+      await sleep(900);
+    };
+    const attached = () => js("!!document.querySelector('[data-attachment]')");
+    const uploads = () => calls.filter((c) => c.method === "POST" && c.path.startsWith("/storage/")).length;
+    const posted = () => calls.filter((c) => c.method === "POST" && c.path === "/rest/v1/notifications").map((c) => [].concat(c.body)[0]);
+    const value = () => js(`document.querySelector('${composer}').value`);
+
+    await open({}, 900, 639);
+    await clickText("button", "Ana Cruz");
+    await type(composer, "see this");
+    check("a pasted screenshot is previewed", (await paste(composer)) && (await attached()));
+    check("and nothing goes out yet", uploads() === 0 && posted().length === 0);
+    await shot("61-paste-preview");
+    await windowsMode("dark"); await sleep(200);
+    await shot("62-paste-preview-dark");
+    check("the preview reads well in dark mode", (await faint()).length === 0);
+    await windowsMode("light"); await sleep(200);
+    await clickText("button", "Ben Reyes");
+    check("a screenshot does not follow you to another chat", !(await attached()));
+    await clickText("button", "Ana Cruz");
+    check("it is still there on return", await attached());
+    await key("Escape");
+    check("Escape removes it", !(await attached()));
+    check("copied text that carries a picture pastes as text", !(await paste(composer, true)) && !(await attached()));
+    check("a paste into the search box is left alone", !(await paste('input[placeholder^="Search"]')) && !(await attached()));
+    check("a paste with the cursor nowhere goes to the open chat", (await paste()) && (await attached()));
+    await enter();
+    const sent = posted();
+    check("Enter sends the screenshot once, at readable size", uploads() === 1 && sent.length === 1 && /\/chat-images\/.*#1920x1080$/.test(sent[0].message));
+    check("the preview goes and the typed text stays", !(await attached()) && (await value()) === "see this");
+
+    scenario.failUpload = true;
+    await paste(composer); await enter();
+    check("a failed upload keeps the screenshot to try again", (await attached()) && (await text()).includes("upload refused") && posted().length === 1);
+    scenario.failUpload = false; scenario.failSend = true;
+    await enter();
+    check("so does a failed send", (await attached()) && (await text()).includes("Failed: boom"));
+    scenario.failSend = false; scenario.slowUpload = 1500;
+    const before = posted().length;
+    await enter();
+    await clickText("button", "Ben Reyes");
+    check("the uploading picture is not shown in another chat", !(await text()).includes("Uploading"));
+    await sleep(1500);
+    check("switching chats during an upload does not change who gets it", posted().length === before + 1 && posted()[before].recipient_id === ANA);
+    scenario.slowUpload = 0;
+
+    await clickText("button", "Cara Lim");
+    await paste();
+    check("an offline person gets the reason, not a preview", !(await attached()) && (await text()).includes("Offline. Shouts reach online people only."));
+    await clickText("button", "Ana Cruz");
+    await clickText("button", "Manage");
+    check("the Manage screen leaves pasting alone", !(await paste()));
+    await clickText("button", "People");
+    check("and pasting works again on return", (await paste()) && (await attached()));
+  }
 
   // sender chat (developer account)
   await open({}, 900, 639);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { ArrowDown, ImagePlus, Send, Smile, Megaphone } from "lucide-vue-next";
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+import { ArrowDown, ImagePlus, Send, Smile, Megaphone, X } from "lucide-vue-next";
 import EmptyState from "./ui/EmptyState.vue";
 import LoadingRows from "./ui/LoadingRows.vue";
 import GroupAvatar from "./GroupAvatar.vue";
@@ -31,6 +31,8 @@ const props = defineProps<{
   loading?: boolean; // the first history is still on its way
   // Resolves to false when the shout did not go out.
   send: (text: string) => Promise<boolean>;
+  // A send that keeps today's recipients, for pictures: switching chats while one uploads must not redirect it.
+  addressed: () => (text: string) => Promise<boolean>;
 }>();
 const emit = defineEmits<{ earlier: []; error: [m: string]; groupPhoto: [id: string, url: string | null]; groupRename: [id: string, name: string] }>();
 
@@ -82,6 +84,7 @@ const nearLimit = computed(() => draft.value.length >= maxFor(draft.value) * 0.8
 const nameOf = (id: string) => props.people.find((p) => p.id === id)?.full_name ?? "Someone";
 
 async function submit() {
+  if (ready.value) return sendAttached();
   const text = draft.value;
   const key = chatKey.value;
   if (!text.trim() || !props.canSend || sending.value) return;
@@ -100,13 +103,16 @@ function sendGif(url: string) {
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_PHOTO_PX = 1280;
+// Screenshots are mostly small text, so they keep more pixels than a photo.
+const MAX_PASTE_BYTES = 30 * 1024 * 1024;
+const MAX_PASTE_PX = 1920;
 const fileInput = ref<HTMLInputElement | null>(null);
 const uploading = ref(false);
 
 // Downscale and re-encode as WebP so uploads stay small; the .webp URL is shown as an image.
-async function toWebp(file: File): Promise<{ blob: Blob; w: number; h: number }> {
+async function toWebp(file: File, maxPx: number, quality: number): Promise<{ blob: Blob; w: number; h: number }> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_PHOTO_PX / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxPx / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
@@ -115,13 +121,13 @@ async function toWebp(file: File): Promise<{ blob: Blob; w: number; h: number }>
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.85));
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", quality));
   if (!blob) throw new Error("Could not process the image.");
   return { blob, w: canvas.width, h: canvas.height };
 }
 
 // While a photo uploads, a dimmed preview bubble with a spinner sits at the bottom of the thread.
-const pending = ref<{ url: string; w: number; h: number } | null>(null);
+const pending = ref<{ chat: string; url: string; w: number; h: number } | null>(null);
 // Same sizing rule MessageContent uses for photos, so the placeholder and the final bubble match.
 const photoBoxStyle = photoBox;
 function clearPending() {
@@ -138,24 +144,90 @@ async function sendPhoto(e: Event) {
   if (!file || !props.canSend) return;
   if (!file.type.startsWith("image/")) return emit("error", "Please choose an image file.");
   if (file.size > MAX_PHOTO_BYTES) return emit("error", "Photo must be 10 MB or smaller.");
+  await sendImage(file, MAX_PHOTO_PX, 0.85);
+}
+
+// Shrinks, uploads and sends a picture. Resolves to false when it did not go out.
+async function sendImage(file: File, maxPx: number, quality: number): Promise<boolean> {
+  const chat = chatKey.value;
+  const send = props.addressed();
   uploading.value = true;
   try {
-    const { blob, w, h } = await toWebp(file);
-    pending.value = { url: URL.createObjectURL(blob), w, h };
+    const { blob, w, h } = await toWebp(file, maxPx, quality);
+    pending.value = { chat, url: URL.createObjectURL(blob), w, h };
     toBottom();
     const path = `${props.me.id}/${Date.now()}.webp`;
     const { error } = await supabase.storage.from("chat-images").upload(path, blob, { contentType: "image/webp", cacheControl: "31536000" });
     if (error) throw error;
     // The size rides along in the URL fragment so every viewer can reserve the right space before it loads.
-    await props.send(`${supabase.storage.from("chat-images").getPublicUrl(path).data.publicUrl}#${w}x${h}`);
+    return await send(`${supabase.storage.from("chat-images").getPublicUrl(path).data.publicUrl}#${w}x${h}`);
   } catch (err) {
     emit("error", err instanceof Error ? err.message : "Could not upload the photo.");
+    return false;
   } finally {
     uploading.value = false;
     // Hand over to the real message as soon as it shows up in the thread (or after a short fallback).
     setTimeout(clearPending, 4000);
   }
 }
+
+// A pasted screenshot waits above the message box until Enter sends it. One per chat, like the drafts.
+type Attachment = { file: File; url: string };
+const attachments = ref<Record<string, Attachment>>({});
+const inFlight = ref<Attachment | null>(null);
+// The one that can still be sent or removed in this chat.
+const ready = computed(() => {
+  const a = attachments.value[chatKey.value];
+  return a && a !== inFlight.value ? a : null;
+});
+function detach(chat: string) {
+  const a = attachments.value[chat];
+  if (!a) return;
+  URL.revokeObjectURL(a.url);
+  delete attachments.value[chat];
+}
+async function sendAttached() {
+  const chat = chatKey.value;
+  const a = ready.value;
+  if (!a || !props.canSend || uploading.value) return;
+  inFlight.value = a;
+  const sent = await sendImage(a.file, MAX_PASTE_PX, 0.9);
+  inFlight.value = null;
+  // A send that failed leaves the screenshot there, to try again. A newer paste is left alone.
+  if (sent && attachments.value[chat] === a) detach(chat);
+}
+
+const messageInput = ref<HTMLInputElement | null>(null);
+function onPaste(e: ClipboardEvent) {
+  const data = e.clipboardData;
+  // Copying from Excel or Word puts a picture on the clipboard next to the text: the text wins.
+  if (!data || data.getData("text/plain")) return;
+  const file = [...data.files].find((f) => f.type.startsWith("image/"));
+  if (!file) return;
+  // Only into the message box, or with the cursor nowhere in particular, and not behind a panel.
+  const target = e.target as HTMLElement;
+  if (showInfo.value || infoMsg.value || document.querySelector("[aria-modal=true]")) return;
+  if (target !== messageInput.value && target.closest("input, textarea, [contenteditable]")) return;
+  e.preventDefault();
+  if (!props.canSend) return emit("error", placeholder.value);
+  if (file.size > MAX_PASTE_BYTES) return emit("error", "Screenshot must be 30 MB or smaller.");
+  detach(chatKey.value);
+  attachments.value[chatKey.value] = { file, url: URL.createObjectURL(file) };
+  showPicker.value = false;
+  if (atBottom.value) toBottom(); // the preview takes room from the thread
+  nextTick(() => messageInput.value?.focus());
+}
+// Listen only while this screen is showing: it stays alive behind the Manage tab.
+const shown = ref(true);
+const listenForPaste = () => { shown.value = true; document.addEventListener("paste", onPaste); };
+const stopListening = () => { shown.value = false; document.removeEventListener("paste", onPaste); };
+onMounted(listenForPaste);
+onActivated(listenForPaste);
+onDeactivated(stopListening);
+onBeforeUnmount(() => {
+  stopListening();
+  for (const chat of Object.keys(attachments.value)) detach(chat);
+});
 
 function toBottom() {
   atBottom.value = true;
@@ -208,6 +280,7 @@ function onOutsidePress(e: PointerEvent) {
   if (![pickerPanel, pickerToggle].some((r) => r.value?.contains(t))) showPicker.value = false;
 }
 useEscape(() => showPicker.value, () => { showPicker.value = false; });
+useEscape(() => shown.value && !!ready.value, () => detach(chatKey.value));
 onMounted(() => document.addEventListener("pointerdown", onOutsidePress));
 onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress));
 </script>
@@ -237,7 +310,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
           </button>
         </div>
         <LoadingRows v-if="loading && !items.length" :rows="4" />
-        <div v-else-if="!items.length && !pending" class="flex h-full items-center justify-center">
+        <div v-else-if="!items.length && pending?.chat !== chatKey" class="flex h-full items-center justify-center">
           <EmptyState :icon="Megaphone" title="No shouts yet" :hint="canSend ? 'Type a message below or use a quick shout.' : undefined" />
         </div>
         <template v-for="{ m, sep, first } in items" :key="m.key">
@@ -247,7 +320,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
           <MessageBubble :msg="m" :first="first" :sender-name="!m.mine && group ? nameOf(m.sender_id) : ''" @info="infoKey = m.key" />
         </template>
         <!-- Photo being uploaded: sized to the image, dimmed, with a spinner. -->
-        <div v-if="pending" class="mt-2 flex flex-col items-end">
+        <div v-if="pending && pending.chat === chatKey" class="mt-2 flex flex-col items-end">
           <div class="relative max-w-[85%] rounded-xl rounded-tr-none bg-emerald-100 p-2.5 shadow-sm">
             <div class="relative overflow-hidden rounded-md" :style="photoBoxStyle(pending.w, pending.h)">
               <img :src="pending.url" alt="" class="h-full w-full object-contain opacity-50" />
@@ -268,6 +341,18 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
     <div class="relative shrink-0 border-t border-line bg-slate-100">
       <QuickShouts :me="me" :disabled="!canSend" @send="(t) => send(t)" @error="(m) => emit('error', m)" />
 
+      <div v-if="ready" data-attachment class="flex items-center gap-2.5 px-3 pt-2">
+        <img :src="ready.url" alt="Screenshot to send" class="h-16 max-w-40 rounded-md border border-line bg-surface object-contain" />
+        <p class="min-w-0 flex-1 text-xs text-ink-muted" role="status">
+          <span class="block text-sm font-medium text-ink">Screenshot ready</span>
+          Press Enter to send it.{{ draft.trim() ? " Your typed text stays here." : "" }}
+        </p>
+        <button type="button" aria-label="Remove screenshot" title="Remove (Esc)" @click="detach(chatKey)"
+          class="flex h-control w-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface hover:text-ink">
+          <X class="h-4 w-4" />
+        </button>
+      </div>
+
       <form class="relative z-10 flex items-center gap-1.5 px-3 py-2" @submit.prevent="submit">
         <Transition name="picker-rise">
           <div v-show="showPicker" ref="pickerPanel" class="absolute bottom-full left-3 right-3 z-20 mb-2 rounded-xl shadow-xl">
@@ -287,7 +372,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
           <Smile class="h-4 w-4" />
         </button>
         <div class="relative flex-1">
-          <input v-model="draft" @input="draft = clampShout(draft)" :disabled="!canSend" :placeholder="placeholder" aria-label="Message"
+          <input ref="messageInput" v-model="draft" @input="draft = clampShout(draft)" :disabled="!canSend" :placeholder="placeholder" aria-label="Message"
             class="h-control w-full rounded-full border border-line bg-surface pl-3.5 text-sm focus:border-emerald-600 focus:outline-none disabled:bg-slate-50"
             :class="nearLimit ? 'pr-16' : 'pr-3.5'" />
           <span v-if="nearLimit" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-2xs tabular-nums"
@@ -295,7 +380,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
             {{ draft.length }}/{{ maxFor(draft) }}
           </span>
         </div>
-        <button :disabled="!draft.trim() || !canSend || sending" :aria-busy="sending"
+        <button :disabled="(!draft.trim() && !ready) || !canSend || sending" :aria-busy="sending"
           class="flex h-control w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white hover:brightness-110 disabled:opacity-40" title="Send" aria-label="Send">
           <span v-if="sending" class="block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
           <Send v-else class="h-4 w-4" />

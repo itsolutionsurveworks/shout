@@ -80,10 +80,14 @@ async function showEarlier() {
 }
 
 // Resolves to false when the shout did not go out, so the composer can give the typed text back.
-async function send(message: string): Promise<boolean> {
-  // Read before the first await: switching chats mid-send must not change who receives it.
+// Who receives it is read here, before anything is awaited: switching chats must not change that.
+function addressed() {
   const list = recipients.value;
   const group_id = group.value?.id ?? null;
+  return (message: string) => deliver(list, group_id, message);
+}
+const send = (message: string) => addressed()(message);
+async function deliver(list: Profile[], group_id: string | null, message: string): Promise<boolean> {
   const text = message.trim();
   const fail = (why: string, tone?: "warn") => {
     showToast(why, { tone, ms: 5000 });
@@ -145,7 +149,7 @@ onUnmounted(() => {
     </section>
 
     <ChatThread v-if="user || group" :me="me" :user="user" :group="group" :people="people" :online="onlineIds"
-      :messages="messages" :can-send="canSend" :can-earlier="canEarlier" :loading-earlier="thread.loadingEarlier.value" :loading="!thread.loaded.value" :send="send"
+      :messages="messages" :can-send="canSend" :can-earlier="canEarlier" :loading-earlier="thread.loadingEarlier.value" :loading="!thread.loaded.value" :send="send" :addressed="addressed"
       @earlier="showEarlier" @error="showToast"
       @group-photo="(id, url) => { const g = groups.find((x) => x.id === id); if (g) g.avatar_url = url; }"
       @group-rename="(id, name) => { const g = groups.find((x) => x.id === id); if (g) g.name = name; }" />
