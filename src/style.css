@@ -25,12 +25,15 @@
   --text-xl: 16px;
   --text-xl--line-height: 22px;
 
-  /* The app's one green. Every solid emerald shade (dots, buttons, links, rings, text) resolves to it;
-     the pale tints (50-300) stay light so they still work as backgrounds. */
+  /* One accent per mode: green in light, yellow in dark. Screens are written with the emerald names, so
+     dark mode (below) turns them all yellow in one place; never write a yellow or a green by hand for one
+     mode. Every solid emerald shade (dots, buttons, links, rings, text) resolves to the one green; the
+     pale tints (50-300) stay light so they still work as backgrounds. */
   --color-emerald-500: #047857;
   --color-emerald-600: #047857;
   --color-emerald-700: #047857;
   --color-emerald-800: #047857;
+  --color-on-accent: #fff; /* text on a solid accent fill (text-on-accent) */
 
   /* Surfaces, borders and text. Screens use these names, so a change here changes all of them.
      (bg-surface, bg-surface-muted, border-line, border-line-soft, text-ink, text-ink-muted, text-ink-faint) */
@@ -44,8 +47,10 @@
   --color-ink-faint: #636f83; /* the lightest gray used for text: still readable on white and soft gray */
   --color-slate-500: #55637a; /* muted text, readable on selected rows and sent bubbles too */
   --color-wallpaper: #efeae2; /* behind chat bubbles */
-  --color-brand-bar: #047857; /* the green bar of the popup and profile dialog */
+  --color-brand-bar: #047857; /* the header of the shout popup */
+  --color-brand-stripe: #043d2c; /* the line under it */
   --color-brand-panel: #043d2c; /* the sign-in panel: deep, so the logo stands out on it */
+  --color-tab-open: var(--color-surface); /* the open tab and the band it runs into (bg-tab-open) */
 
   /* The incoming shout popup is read from across a desk, so its message and sender are larger.
      (text-shout, text-shout-name) Nothing else should use these. */
@@ -71,8 +76,10 @@ html.dark {
   --color-surface: #182227;      /* panels, cards, bars: neutral charcoal, so green and yellow sit cleanly */
   --color-wallpaper: #0c1317;
   --color-bubble: #243239;
-  --color-brand-bar: #064e3b;
-  --color-brand-panel: #052c21;
+  --color-brand-bar: #243239;
+  --color-brand-stripe: #e6b93f;
+  --color-brand-panel: #1b262c;
+  --color-tab-open: #2b3a42; /* lighter than the panels, or the open tab is lost on the dark bar */
   --color-ink-faint: #8999a1;
   --color-slate-50: #111a1e;     /* page behind the panels */
   --color-slate-100: #222e34;    /* soft fills, hover */
@@ -84,8 +91,17 @@ html.dark {
   --color-slate-700: #d0d9dd;
   --color-slate-800: #e4eaec;    /* text */
   --color-slate-900: #f2f5f6;    /* strong text */
-  --color-emerald-50: #10302a;
-  --color-emerald-100: #134239;  /* sent bubbles, selected chips */
+  /* The accent is yellow here: tints for backgrounds, a bright shade for text and rings, and a softer
+     gold for solid fills, which would glare at full brightness. */
+  --color-emerald-50: #31280f;
+  --color-emerald-100: #463614;
+  --color-emerald-300: #8a6d1f;
+  --color-emerald-400: #fcd34d;
+  --color-emerald-500: #e6b93f;
+  --color-emerald-600: #e6b93f;
+  --color-emerald-700: #e6b93f;
+  --color-emerald-800: #e6b93f;
+  --color-on-accent: #221a04;
   --color-red-50: #361b23;
   --color-red-100: #572831;
   --color-amber-50: #31280f;
@@ -126,7 +142,7 @@ body { font-size: var(--text-sm); }
 /* App theme colors (see src/lib/themes.ts). These defaults match the original slate look
    and are overwritten at runtime when a theme is applied. */
 :root {
-  --theme-header: #e9edf2;
+  --theme-header: #c2cbd6;
   --theme-bg: #f8fafc;
   --theme-accent: #047857;
 }
@@ -154,11 +170,18 @@ html.dark .notice-pill,
 html.dark .refresh-btn { background: rgb(0 0 0 / 0.3); }
 html.dark .notice-pill:hover,
 html.dark .refresh-btn:hover:enabled { background: rgb(0 0 0 / 0.5); }
-/* The default theme's bar is a quiet gray: its buttons have no fill until pointed at, and the message
-   sits on a card of its own. */
-html[data-theme="default"] .refresh-btn { background: transparent; color: var(--color-ink-muted); }
-html[data-theme="default"] .refresh-btn:hover:enabled { background: var(--color-surface); color: var(--color-ink); }
-html[data-theme="default"] .notice-pill { background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-line); }
+/* The default theme's bar is a quiet gray (charcoal in dark mode), and the message sits on a card of
+   its own. */
+/* The closed tab, the buttons and the profile share one fill, with one for hover. Whatever is open
+   turns solid, like the open tab. */
+html[data-theme="default"] { --bar-chip: #e9edf2; --bar-chip-hover: #f3f5f8; }
+html.dark[data-theme="default"] { --bar-chip: rgb(255 255 255 / 0.06); --bar-chip-hover: rgb(255 255 255 / 0.12); }
+html[data-theme="default"] .refresh-btn { background: var(--bar-chip); color: var(--color-slate-600); }
+html[data-theme="default"] .hdr-fg { border-radius: 9999px; background: var(--bar-chip); }
+html[data-theme="default"] .refresh-btn:hover:enabled,
+html[data-theme="default"] .hdr-fg:hover { background: var(--bar-chip-hover); }
+html[data-theme="default"] .hdr-fg[aria-expanded="true"] { background: var(--color-tab-open); }
+html[data-theme="default"] .notice-pill { background: var(--color-surface); }
 .refresh-btn { display: flex; width: var(--spacing-control); flex-shrink: 0; align-items: center; justify-content: center; }
 .refresh-btn:active:enabled { transform: scale(0.9); }
 
@@ -169,10 +192,28 @@ html[data-theme="default"] .notice-pill { background: var(--color-surface); box-
 html.dark .wallpaper { background-image: url("/doodles-light.svg"); }
 .panel-texture { background-image: url("/doodles-light.svg"), url("/doodles-light.svg"); }
 
+/* What I said: a soft green in light mode, deep enough to stand out from the wallpaper; in dark, a deep muted gold, the highlight yellow turned down
+   so a screen full of bubbles is easy on the eyes. The quiet text inside is warmed to stay readable.
+   The message in the shout popup wears the same color (bubble-accent), so it stands out. */
+.bubble-mine,
+.bubble-accent {
+  background: #b9ead1;
+  --color-ink-faint: #55637a;
+  --color-sky-500: #0284c7; /* read ticks */
+}
+html.dark .bubble-mine,
+html.dark .bubble-accent {
+  background: #574514;
+  --color-slate-500: #d9cda4;
+  --color-ink-muted: #d9cda4;
+  --color-ink-faint: #c6b98c;
+  --color-sky-500: #53bdeb; /* read ticks */
+}
+
 .notice { display: flex; min-width: 0; gap: 0.5rem; font-size: var(--text-sm); }
 .notice-pill { max-width: 100%; align-items: center; padding: 0 0.875rem 0 0.25rem; }
 .notice-icon { display: flex; height: 1.5rem; width: 1.5rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; }
-.notice[data-tone="message"] .notice-icon { background: #fcd34d; color: #451a03; }
+.notice[data-tone="message"] .notice-icon { background: var(--color-emerald-600); color: var(--color-on-accent); }
 .notice[data-tone="error"] .notice-icon { background: #fee2e2; color: #b91c1c; }
 /* A problem stands out on any theme. */
 html .notice-pill[data-tone="error"] { background: var(--color-surface); color: #b91c1c; }
@@ -231,16 +272,17 @@ html.mode-switching::view-transition-new(root) { animation: none; mix-blend-mode
   transition: color 0.18s;
 }
 .app-tab:hover { --tab-fill: rgb(100 116 139 / 0.24); }
+/* The closed tab has the same fill as the buttons beside it. */
+html[data-theme="default"] .app-tab { --tab-fill: var(--bar-chip); }
+html[data-theme="default"] .app-tab:hover { --tab-fill: var(--bar-chip-hover); }
 /* The label sits above the slider. */
 .app-tab > span { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.375rem; }
 .app-tab[aria-current="page"] { color: var(--color-ink); }
-/* The open tab is where the green is: its label, and a line along its top. */
+/* The open tab's label is green. */
 html[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-emerald-700); }
-html[data-theme="default"] .app-tab-slider { box-shadow: inset 0 3px 0 var(--color-emerald-600); }
 html.dark[data-theme="default"] .app-tab[aria-current="page"] { color: var(--color-emerald-400); }
-html.dark[data-theme="default"] .app-tab-slider { box-shadow: inset 0 3px 0 var(--color-emerald-400); }
 .app-tab-slider {
-  --tab-fill: var(--color-surface);
+  --tab-fill: var(--color-tab-open);
   position: absolute;
   bottom: 0;
   left: 0;
@@ -317,6 +359,11 @@ html.dark[data-theme="default"] .app-tab-slider { box-shadow: inset 0 3px 0 var(
   .on-dark :focus-visible { outline-color: #fff; }
   html.dark :focus-visible { outline-color: var(--color-emerald-400); }
 }
+/* The same for the box being typed in and for ticked boxes. */
+html.dark :is(input, textarea, select):focus { border-color: var(--color-emerald-400) !important; --tw-ring-color: rgb(252 211 77 / 0.3) !important; }
+html.dark input:is([type="checkbox"], [type="radio"]) { accent-color: var(--color-emerald-600); }
+/* The darker hover shade is the same gold, so a filled button brightens instead. */
+html.dark button.bg-emerald-600:hover:enabled { filter: brightness(1.08); }
 
 /* Signing in and out: the two screens cross in the same window. The sign-in page's green panel slides
    away to the left and its form fades, while the app rises into place underneath. Signing out runs it

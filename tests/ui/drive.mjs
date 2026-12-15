@@ -991,7 +991,9 @@ try {
   const head = [await fontOf("document.querySelector('#app-main h2')"), await fontOf("document.querySelector('html')"), await fontOf("document.body")];
   check(`the chat header name is a 16px title; the rest scales from 18px (${head.join(", ")})`, head.join() === "16px,18px,14px");
   await shot("49-chat-sizes");
-  check("the top bar is quiet and the open tab green", await js("getComputedStyle(document.querySelector('header')).backgroundColor === 'rgb(233, 237, 242)' && getComputedStyle(document.querySelector('.app-tab[aria-current=page]')).color === 'rgb(4, 120, 87)'"));
+  check("the top bar is a quiet gray", await js("getComputedStyle(document.querySelector('header')).backgroundColor === 'rgb(194, 203, 214)'"));
+  check("the buttons and profile share the closed tab's fill", await js("(() => { const bg = (s) => getComputedStyle(document.querySelector(s)).backgroundColor; const tab = getComputedStyle(document.querySelectorAll('.app-tab')[1]).backgroundColor; return tab === 'rgb(233, 237, 242)' && bg('header .refresh-btn') === tab && bg('header .hdr-fg') === tab; })()"));
+  check("and the open tab has a green label and no line", await js("getComputedStyle(document.querySelector('.app-tab[aria-current=page]')).color === 'rgb(4, 120, 87)' && getComputedStyle(document.querySelector('.app-tab-slider')).boxShadow === 'none'"));
   check("the info button sits level with the middle of its bubble", await js("(() => { const all = [...document.querySelectorAll('[data-thread] [aria-label=\"Message info\"]')].filter((e) => e.offsetParent); return all.length > 0 && all.every((i) => { const a = i.getBoundingClientRect(), b = i.parentElement.getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) <= 1; }); })()"));
   const pattern = (selector) => js(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.offsetParent); return el ? getComputedStyle(el).backgroundImage : ""; })()`);
   check("the chat has a pattern behind it", (await pattern("[data-thread]")).includes("doodles-ink.svg"));
@@ -1281,7 +1283,7 @@ try {
   await type('input[placeholder^="Search messages"]', "form is ready");
   await clickText('button[type="submit"]', "Search");
   await sleep(700);
-  check("search keeps only matching conversations and marks the message", (await list()).length === 1 && await js("!!document.querySelector('[data-audit-thread] .ring-amber-500')"));
+  check("search keeps only matching conversations and marks the message", (await list()).length === 1 && await js("!!document.querySelector('[data-audit-thread] .ring-emerald-500')"));
   await shot("46-audit-chats-search");
   await clickText('[aria-label="View"] button', "table");
   check("the table is still there", await js("!!document.querySelector('table') && !document.querySelector('[data-conversations]')"));
@@ -1314,12 +1316,40 @@ try {
   await sleep(800);
   check("the popup follows the chosen mode", await isDarkNow());
 
+  // one accent per mode: green in light, yellow in dark. Anything colored the other way is listed.
+  const stray = (mode) => js(`(() => {
+    const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const other = (c) => {
+      ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+      if (a < 40 || d < 30 || d / max < 0.3) return false; // see-through or grayish
+      const hue = (60 * (max === r ? (g - b) / d : max === g ? 2 + (b - r) / d : 4 + (r - g) / d) + 360) % 360;
+      return ${mode === "dark" ? "hue > 90 && hue < 180" : "hue > 40 && hue < 65"};
+    };
+    const found = [];
+    for (const el of document.querySelectorAll("body *")) {
+      // drawings (initials, the logo) and the previews of holiday themes carry their own colors
+      if (el.closest("svg, [data-swatch]") || !el.getClientRects().length) continue;
+      const s = getComputedStyle(el);
+      if (s.visibility === "hidden") continue;
+      const hit = [];
+      if (other(s.backgroundColor)) hit.push("fill " + s.backgroundColor);
+      if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && other(s.color)) hit.push("text " + s.color);
+      if (parseFloat(s.borderTopWidth) && other(s.borderTopColor)) hit.push("border " + s.borderTopColor);
+      if (parseFloat(s.borderBottomWidth) && other(s.borderBottomColor)) hit.push("line " + s.borderBottomColor);
+      if (hit.length) found.push(hit.join(", ") + " on " + el.tagName + " " + (el.getAttribute("class") ?? "").slice(0, 90));
+    }
+    return found;
+  })()`);
+
   // every screen, in both modes, must stay readable
   for (const mode of ["light", "dark"]) {
-    const poor = [], stuck = [];
+    const poor = [], stuck = [], mixed = [];
     const look = async (name) => {
       for (const f of await faint()) poor.push(name + ": " + f);
       for (const b of await barriers()) stuck.push(name + ": " + b);
+      for (const m of await stray(mode)) mixed.push(name + ": " + m);
       if (mode === "dark") await shot("dark-" + name);
     };
     const menu = async (label) => {
@@ -1331,6 +1361,9 @@ try {
     check(`the sign-in panel has the pattern, ${mode} mode`, await js("getComputedStyle(document.querySelector('.login-brand')).backgroundImage.includes('doodles-light.svg')"));
     await open({ ...a, manyQuick: true }, 900, 639);
     await clickText("button", "Ana Cruz"); await look("chat");
+    check(`the open tab stands apart from the closed one, ${mode} mode`, await js(`getComputedStyle(document.querySelector('.app-tab-slider')).backgroundColor === "${mode === "dark" ? "rgb(43, 58, 66)" : "rgb(255, 255, 255)"}" && /233, 237, 242|0\\.06\\)/.test(getComputedStyle(document.querySelectorAll('.app-tab')[1]).backgroundColor)`));
+    check(`highlights are ${mode === "dark" ? "yellow" : "green"} in ${mode} mode`, await js(`getComputedStyle(document.querySelector('.app-tab[aria-current=page]')).color === "${mode === "dark" ? "rgb(252, 211, 77)" : "rgb(4, 120, 87)"}"`));
+    check(`my bubbles are ${mode === "dark" ? "a muted gold" : "a soft green"} in ${mode} mode`, await js(`(() => { const b = [...document.querySelectorAll('[data-thread] .bubble-mine')].find((e) => e.offsetParent); return !!b && ${mode === "dark" ? "getComputedStyle(b).backgroundColor === 'rgb(87, 69, 20)'" : "getComputedStyle(b).backgroundColor === 'rgb(185, 234, 209)'"}; })()`));
     check(`the chat pattern suits ${mode} mode`, await js(`getComputedStyle([...document.querySelectorAll('[data-thread]')].find((e) => e.offsetParent)).backgroundImage.includes("doodles-${mode === "dark" ? "light" : "ink"}.svg")`));
     await js(`document.querySelector('[aria-label="Emoji and GIFs"]').click()`); await sleep(500); await look("emoji"); await key("Escape");
     await js(`document.querySelector('[aria-label="Edit quick shouts"]').click()`); await sleep(500); await look("quick-edit"); await key("Escape");
@@ -1354,7 +1387,12 @@ try {
     }
     await open({ ...a, role: "receiver", header: "Fire drill at 3 PM", unanswered: true }, 450, 679); await look("receiver");
     await open({ ...a, pending: true, alert: true }, 520, 400); await sleep(800); await look("popup");
+    check(`the popup's button is ${mode === "dark" ? "yellow" : "green"} in ${mode} mode`, await js(`getComputedStyle([...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Acknowledged')).backgroundColor === "${mode === "dark" ? "rgb(230, 185, 63)" : "rgb(4, 120, 87)"}"`));
+    check(`and its message bubble too, ${mode} mode`, await js(`getComputedStyle(document.querySelector('[data-bubble]')).backgroundColor === "${mode === "dark" ? "rgb(87, 69, 20)" : "rgb(185, 234, 209)"}"`));
+    check(`the popup's title has our megaphone, ${mode} mode`, await js("!!document.querySelector('header [data-megaphone]')"));
     await clickText("button", "Reply"); await look("popup-reply");
+    check(`no ${mode === "dark" ? "green" : "yellow"} on any screen in ${mode} mode (${mixed.length} found)`, !mixed.length);
+    for (const m of [...new Set(mixed)].slice(0, 30)) console.log("  ", m.slice(0, 220));
     check(`everything can be used from the keyboard and has a name, ${mode} mode (${stuck.length} not)`, !stuck.length);
     for (const s of [...new Set(stuck)].slice(0, 30)) console.log("  ", s.slice(0, 220));
     check(`text is readable on every screen in ${mode} mode (${poor.length} faint)`, !poor.length);

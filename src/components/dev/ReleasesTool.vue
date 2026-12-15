@@ -101,7 +101,7 @@ async function push() {
         <tbody>
           <tr v-for="u in rows" :key="u.id" class="border-b border-line-soft hover:bg-surface">
             <td class="w-full max-w-0 truncate px-3 py-1.5" :title="`${u.full_name} · ${u.department}`">{{ u.full_name }}</td>
-            <td class="whitespace-nowrap px-3 py-1.5 font-mono" :class="u.app_version === CURRENT ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'">
+            <td class="whitespace-nowrap px-3 py-1.5 font-mono" :class="u.app_version === CURRENT ? 'text-emerald-700 dark:text-slate-800' : 'text-amber-700 dark:text-amber-300'">
               {{ u.app_version ?? "never" }}
             </td>
             <td class="whitespace-nowrap px-3 py-1.5 font-mono text-ink-muted">{{ u.app_version_at ? shortDate(u.app_version_at) : "—" }}</td>

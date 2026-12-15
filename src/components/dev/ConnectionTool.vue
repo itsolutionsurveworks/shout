@@ -25,10 +25,10 @@ const online = computed(() => props.users
         <h2 class="border-b border-line-soft px-3 py-2 font-semibold">Live updates</h2>
         <dl class="dev-pairs dev-states">
           <dt>Socket</dt>
-          <dd :class="live.socket === 'open' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'">{{ live.socket }}</dd>
+          <dd :class="live.socket === 'open' ? 'text-emerald-700 dark:text-slate-800' : 'text-amber-700 dark:text-amber-300'">{{ live.socket }}</dd>
           <template v-for="c in live.channels" :key="c.topic">
             <dt class="truncate font-mono" :title="c.topic">{{ short(c.topic) }}</dt>
-            <dd :class="c.state === 'joined' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'">{{ c.state }}</dd>
+            <dd :class="c.state === 'joined' ? 'text-emerald-700 dark:text-slate-800' : 'text-amber-700 dark:text-amber-300'">{{ c.state }}</dd>
           </template>
         </dl>
       </section>

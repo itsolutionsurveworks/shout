@@ -171,7 +171,7 @@ onUnmounted(() => {
                 class="min-w-0 flex-1 rounded-md border border-emerald-500 bg-surface px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 @keydown.enter.prevent="saveEdit(q)" @keydown.esc.stop="editingId = null" />
               <button type="button" :disabled="!editText.trim()" title="Save" aria-label="Save"
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40"
+                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-on-accent hover:bg-emerald-700 disabled:opacity-40"
                 @click="saveEdit(q)"><Check class="h-3.5 w-3.5" /></button>
               <button type="button" title="Cancel" aria-label="Cancel"
                 class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -192,7 +192,7 @@ onUnmounted(() => {
           <input v-model="draft" :maxlength="QUICK_MAX" placeholder="New quick shout…" aria-label="New quick shout"
             class="min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm placeholder:text-ink-faint focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
           <button :disabled="!draft.trim()" title="Add" aria-label="Add"
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40">
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-on-accent shadow-sm hover:bg-emerald-700 disabled:opacity-40">
             <Plus class="h-4 w-4" />
           </button>
         </form>
@@ -218,7 +218,7 @@ onUnmounted(() => {
       </div>
       <button type="button" title="Edit quick shouts" aria-label="Edit quick shouts" :aria-expanded="manage"
         class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors"
-        :class="manage ? 'bg-emerald-600 text-white' : 'text-ink-muted hover:bg-surface hover:text-slate-900'"
+        :class="manage ? 'bg-emerald-600 text-on-accent' : 'text-ink-muted hover:bg-surface hover:text-slate-900'"
         @click="manage ? closeEditor() : (manage = true)"><Pencil class="h-3.5 w-3.5" /></button>
     </div>
   </div>

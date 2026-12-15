@@ -402,7 +402,7 @@ async function logout() {
       <div ref="headerStart" class="flex shrink-0 items-center gap-2 self-stretch">
       <span v-if="themeBadge" class="text-base leading-none" aria-hidden="true">{{ themeBadge }}</span>
       <p v-if="me.role === 'receiver'" class="hdr-fg-text flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-700">
-        <span class="h-2 w-2 rounded-full bg-emerald-300 ring-1 ring-emerald-700" />{{ onlineIds.size }} online
+        <span class="h-2 w-2 rounded-full bg-emerald-600" />{{ onlineIds.size }} online
       </p>
       <!-- Browser-style tabs: the open one runs into the band below the bar. -->
       <nav v-else class="app-tabs shrink-0 self-end" :data-open="tab" :data-single="isAdminRole(me.role) ? undefined : ''"
@@ -434,7 +434,7 @@ async function logout() {
         <RotateCw v-else class="h-4 w-4" :class="{ 'animate-spin': refreshing }" />
       </button>
       <div class="relative flex shrink-0">
-        <button ref="menuButton" type="button" class="hdr-fg flex h-9 items-center gap-2 rounded-md px-1.5 text-slate-800 hover:bg-slate-100"
+        <button ref="menuButton" type="button" class="hdr-fg flex h-control items-center gap-2 rounded-md pl-0.5 pr-2.5 text-slate-800 hover:bg-slate-100"
           title="Account menu" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
           <UserAvatar :user="me" size-class="h-7 w-7" />
           <span class="max-w-[190px] truncate text-sm font-medium">{{ me.full_name }}</span>
@@ -469,7 +469,7 @@ async function logout() {
       </div>
     </header>
     <!-- A strip below the tabs, like a browser's toolbar: the open tab runs into it, not into the page. -->
-    <div v-if="me.role !== 'receiver'" ref="band" class="app-band relative z-20 h-2 shrink-0 border-b border-line bg-surface" aria-hidden="true" />
+    <div v-if="me.role !== 'receiver'" ref="band" class="app-band relative z-20 h-2 shrink-0 border-b border-line bg-tab-open" aria-hidden="true" />
 
     <main id="app-main" class="relative z-10 flex min-h-0 flex-1">
       <!-- Receivers see their shout history here; new shouts still arrive in their popup window. -->

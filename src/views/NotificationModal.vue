@@ -6,6 +6,7 @@ import UserAvatar from "../components/UserAvatar.vue";
 import MessageContent from "../components/MessageContent.vue";
 import { clampShout, maxFor, SHOUT_MAX } from "../lib/limits";
 import { Check } from "lucide-vue-next";
+import MegaphoneIcon from "../components/ui/MegaphoneIcon.vue";
 import { onActive } from "../lib/active";
 import { captionOf, gifUrl, imageSize } from "../lib/media";
 import { useEscape } from "../lib/dismiss";
@@ -304,8 +305,10 @@ onUnmounted(() => {
        content, and the box has no color of its own, so nothing light can show at the rounded corners. -->
   <div v-if="current" ref="root" :style="{ width: `${alertWidth}px` }" class="relative flex flex-col overflow-hidden rounded-2xl font-sans text-slate-900 after:pointer-events-none after:absolute after:inset-0 after:rounded-2xl after:border after:border-slate-300">
     <!-- Header: same bar style as the chat header, emerald for an incoming alert -->
-    <header class="on-dark flex shrink-0 items-center justify-between border-b-4 border-amber-400 bg-brand-bar px-4 py-2.5 text-white">
-      <span class="text-sm font-semibold uppercase tracking-wider">Incoming shout</span>
+    <header class="on-dark flex shrink-0 items-center justify-between border-b-4 border-brand-stripe bg-brand-bar px-4 py-2.5 text-white">
+      <span class="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider dark:text-emerald-400">
+        <MegaphoneIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Incoming shout
+      </span>
       <span class="flex items-center gap-2 text-2xs text-white/95">
         {{ ago(current.n.created_at) }}
         <span v-if="queue.length > 1" class="rounded-full bg-black/25 px-2 py-0.5 font-semibold text-white">
@@ -323,12 +326,12 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Message: an incoming bubble on the chat wallpaper -->
+    <!-- Message: a bubble in the accent color on the chat wallpaper -->
     <div class="wallpaper flex items-center px-4 py-3">
       <!-- As wide as what it says, with the tail pointing up to whoever sent it. -->
-      <div data-bubble class="relative w-fit min-w-[11rem] max-w-full rounded-2xl rounded-tl-none bg-bubble px-4 pb-2.5 shadow-sm"
+      <div data-bubble class="relative w-fit min-w-[11rem] max-w-full rounded-2xl rounded-tl-none bubble-accent px-4 pb-2.5 shadow-sm"
         :class="gifUrl(current.n.message) ? 'pt-4' : 'pt-2.5'">
-        <span class="absolute -left-2 top-0 h-3 w-2 bg-bubble [clip-path:polygon(0_0,100%_0,100%_100%)]" aria-hidden="true" />
+        <span class="absolute -left-2 top-0 h-3 w-2 bubble-accent [clip-path:polygon(0_0,100%_0,100%_100%)]" aria-hidden="true" />
         <!-- Images show whole (never cropped): the window grows to fit, capped to what the screen can hold.
              Long pasted links use smaller text so the buttons stay on screen. The time shares the last
              line when there is room, as in the chats. -->
@@ -343,8 +346,8 @@ onUnmounted(() => {
 
     <!-- Actions -->
     <div class="shrink-0 space-y-2 bg-surface px-4 py-3">
-      <p v-if="waiting" class="mx-auto flex w-fit items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
-        <span class="h-1.5 w-1.5 rounded-full bg-amber-500" />{{ waiting }} more {{ waiting === 1 ? "shout" : "shouts" }} waiting
+      <p v-if="waiting" class="mx-auto flex w-fit items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800 dark:text-emerald-400">
+        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" />{{ waiting }} more {{ waiting === 1 ? "shout" : "shouts" }} waiting
       </p>
       <p v-if="replyError" class="text-center text-sm text-red-600 dark:text-red-400" role="alert">{{ replyError }}</p>
       <!-- Same height as the buttons below, so the window keeps its size when switching between them. -->
@@ -358,7 +361,7 @@ onUnmounted(() => {
           </span>
         </div>
         <button type="button" class="h-full rounded-full px-3 text-sm text-slate-600 hover:bg-slate-100" @click="replying = false">Cancel</button>
-        <button :disabled="!replyText.trim() || busy" class="h-full rounded-full bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-40">
+        <button :disabled="!replyText.trim() || busy" class="h-full rounded-full bg-emerald-600 px-4 text-sm font-semibold text-on-accent disabled:opacity-40">
           {{ busy ? "Sending…" : "Send" }}
         </button>
       </form>
@@ -366,7 +369,7 @@ onUnmounted(() => {
       <div v-else class="mx-auto flex w-full max-w-[540px] gap-2">
         <button class="h-11 shrink-0 rounded-full px-6 text-sm font-semibold text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-600 transition hover:bg-emerald-50 active:scale-[0.98]"
           @click="startReply">Reply</button>
-        <button :disabled="busy" class="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+        <button :disabled="busy" class="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 text-sm font-semibold text-on-accent shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
           @click="acknowledge()"><Check class="h-4 w-4" />Acknowledged</button>
       </div>
     </div>

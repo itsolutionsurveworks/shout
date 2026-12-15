@@ -111,7 +111,7 @@ async function login() {
           </p>
           <p v-if="error" role="alert" class="text-sm text-red-700 dark:text-red-400">{{ error }}</p>
           <button :disabled="busy" :aria-busy="busy || undefined"
-            class="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50">
+            class="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 py-2.5 text-sm font-semibold text-on-accent shadow-sm transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50">
             <span v-if="busy" class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
             {{ busy ? "Signing in…" : "Sign in" }}
           </button>

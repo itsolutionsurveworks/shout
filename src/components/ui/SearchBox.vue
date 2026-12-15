@@ -22,7 +22,7 @@ defineProps<{ placeholder: string; action?: string; busy?: boolean }>();
         <X class="h-3.5 w-3.5" />
       </button>
       <button v-if="action" type="submit" :disabled="busy" :aria-busy="busy || undefined"
-        class="flex h-6 items-center gap-1 rounded-full bg-emerald-600 px-2.5 text-xs font-semibold text-white hover:brightness-110">
+        class="flex h-6 items-center gap-1 rounded-full bg-emerald-600 px-2.5 text-xs font-semibold text-on-accent hover:brightness-110">
         <span v-if="busy" class="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
         {{ action }}
       </button>

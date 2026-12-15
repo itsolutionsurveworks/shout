@@ -18,7 +18,7 @@ export interface ThemeDef {
 export const THEMES: Record<ThemeKey, ThemeDef> = {
   default: {
     label: "Default",
-    header: "#e9edf2", // a quiet gray: green marks actions and the open tab, not whole bars
+    header: "#c2cbd6", // a quiet gray: color marks actions and what is open, not whole bars
     background: "#f8fafc",
     accent: "#047857",
     overlay: "none",

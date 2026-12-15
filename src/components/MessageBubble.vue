@@ -20,12 +20,12 @@ const isImage = computed(() => !!gifUrl(props.msg.message));
 <template>
   <div class="group flex flex-col" :class="[msg.mine ? 'items-end' : 'items-start', first ? 'mt-2' : 'mt-0.5']">
     <div class="relative max-w-[min(85%,32rem)] rounded-2xl px-2.5 pb-1.5 shadow-sm"
-      :class="[isImage && !(senderName && first) ? 'pt-2.5' : 'pt-1.5', msg.mine ? 'bg-emerald-100' : 'bg-bubble',
+      :class="[isImage && !(senderName && first) ? 'pt-2.5' : 'pt-1.5', msg.mine ? 'bubble-mine' : 'bg-bubble',
         msg.mine ? [first ? 'rounded-tr-none' : 'rounded-tr-md', last ? '' : 'rounded-br-md'] : [first ? 'rounded-tl-none' : 'rounded-tl-md', last ? '' : 'rounded-bl-md'],
-        mark ? 'ring-2 ring-amber-500' : '']">
+        mark ? 'ring-2 ring-emerald-500' : '']">
       <!-- The tail points to whoever is speaking, as in the shout pop-up. -->
       <span v-if="first" data-tail aria-hidden="true" class="absolute top-0 h-3 w-2"
-        :class="msg.mine ? '-right-2 bg-emerald-100 [clip-path:polygon(0_0,100%_0,0_100%)]' : '-left-2 bg-bubble [clip-path:polygon(0_0,100%_0,100%_100%)]'" />
+        :class="msg.mine ? '-right-2 bubble-mine [clip-path:polygon(0_0,100%_0,0_100%)]' : '-left-2 bg-bubble [clip-path:polygon(0_0,100%_0,100%_100%)]'" />
       <p v-if="senderName && first" class="mb-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ senderName }}</p>
       <button v-if="msg.mine && !plain" type="button"
         class="absolute -left-6 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-500 opacity-0 transition-opacity hover:bg-slate-200 hover:text-slate-800 focus-visible:opacity-100 group-hover:opacity-100"

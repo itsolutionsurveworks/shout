@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<{
 }>(), { variant: "primary", size: "md", type: "button", disabled: false, loading: false });
 
 const variants = {
-  primary: "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60",
+  primary: "bg-emerald-600 text-on-accent shadow-sm hover:bg-emerald-700 disabled:opacity-60",
   secondary: "border border-line bg-surface text-slate-600 hover:bg-slate-100",
   ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
   danger: "bg-red-600 text-white hover:bg-red-700",

@@ -50,7 +50,7 @@ function onTabKey(e: KeyboardEvent) {
     <!-- Each item opens the tool that explains it. -->
     <div class="flex h-control shrink-0 items-center gap-4 overflow-hidden whitespace-nowrap border-b border-line-soft px-3 font-mono text-xs text-ink-muted">
       <button type="button" class="text-ink hover:underline" @click="devPrefs.tool = 'device'">v{{ VERSION }}</button>
-      <button type="button" class="hover:text-ink" :class="live.socket === 'open' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'"
+      <button type="button" class="hover:text-ink" :class="live.socket === 'open' ? 'text-emerald-700 dark:text-slate-800' : 'text-amber-700 dark:text-amber-300'"
         @click="devPrefs.tool = 'connection'">● {{ live.socket === "open" ? "live" : "not connected" }}</button>
       <button type="button" class="hover:text-ink" @click="devPrefs.tool = 'connection'">{{ onlineIds.size }} online</button>
       <button type="button" class="hover:text-ink" @click="devPrefs.tool = 'connection'">{{ traffic.requests }} requests · {{ kb(traffic.bytes) }}</button>

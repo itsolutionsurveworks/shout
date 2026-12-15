@@ -352,8 +352,8 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         </template>
         <!-- Photo being uploaded: sized to the image, dimmed, with a spinner. -->
         <div v-if="pending && showPending" class="flex flex-col items-end" :class="pendingFirst ? 'mt-2' : 'mt-0.5'">
-          <div class="relative max-w-[min(85%,32rem)] rounded-2xl bg-emerald-100 px-2.5 pb-1.5 pt-2.5 shadow-sm" :class="pendingFirst ? 'rounded-tr-none' : 'rounded-tr-md'">
-            <span v-if="pendingFirst" aria-hidden="true" class="absolute -right-2 top-0 h-3 w-2 bg-emerald-100 [clip-path:polygon(0_0,100%_0,0_100%)]" />
+          <div class="relative max-w-[min(85%,32rem)] rounded-2xl bubble-mine px-2.5 pb-1.5 pt-2.5 shadow-sm" :class="pendingFirst ? 'rounded-tr-none' : 'rounded-tr-md'">
+            <span v-if="pendingFirst" aria-hidden="true" class="absolute -right-2 top-0 h-3 w-2 bubble-mine [clip-path:polygon(0_0,100%_0,0_100%)]" />
             <div class="relative overflow-hidden rounded-md" :style="photoBoxStyle(pending.w, pending.h)">
               <img :src="pending.url" alt="" class="h-full w-full object-contain opacity-50" />
               <div class="absolute inset-0 flex items-center justify-center">
@@ -368,7 +368,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         </div>
       </div>
       <button v-if="hasNew" type="button" @click="toBottom"
-        class="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg hover:brightness-110">
+        class="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-on-accent shadow-lg hover:brightness-110">
         New messages<ArrowDown class="h-3.5 w-3.5" />
       </button>
     </div>
@@ -416,7 +416,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
           </span>
         </div>
         <button :disabled="(!draft.trim() && !ready) || !canSend || sending || (!!ready && uploading)" :aria-busy="sending"
-          class="flex h-control w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white hover:brightness-110 disabled:opacity-40" title="Send" aria-label="Send">
+          class="flex h-control w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-on-accent hover:brightness-110 disabled:opacity-40" title="Send" aria-label="Send">
           <span v-if="sending" class="block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
           <Send v-else class="h-4 w-4" />
         </button>

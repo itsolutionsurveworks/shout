@@ -112,7 +112,7 @@ async function applyDraft() {
                   <span class="truncate font-semibold text-slate-800">{{ THEMES[k].label }}</span>
                 </span>
                 <span class="flex h-6 items-center justify-between px-2" :style="{ background: themeColors(k, isDark).background }">
-                  <span class="h-1.5 w-8 rounded-full" :style="{ background: THEMES[k].accent }" />
+                  <span data-swatch class="h-1.5 w-8 rounded-full" :style="{ background: THEMES[k].accent }" />
                   <span v-if="k === themeKey" class="font-mono text-2xs text-slate-600">live</span>
                 </span>
               </span>

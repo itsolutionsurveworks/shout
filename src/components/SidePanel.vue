@@ -25,7 +25,7 @@ const time = (iso: string | null) =>
     </header>
     <div class="min-h-0 flex-1 overflow-auto">
       <div class="wallpaper px-3 py-3">
-        <div class="ml-auto w-fit max-w-full break-words rounded-lg rounded-tr-none bg-emerald-100 px-2.5 py-1.5 text-sm shadow-sm">
+        <div class="ml-auto w-fit max-w-full break-words rounded-lg rounded-tr-none bubble-mine px-2.5 py-1.5 text-sm shadow-sm">
           <MessageContent :text="message" text-class="text-sm" img-class="max-h-56 max-w-full rounded-md" />
         </div>
         <p class="mt-1 text-right text-2xs text-slate-500">{{ time(sentAt) }}</p>

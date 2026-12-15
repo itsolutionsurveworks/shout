@@ -637,7 +637,7 @@ onUnmounted(() => {
                 <input v-model="newGroup" placeholder="New group name" :maxlength="GROUP_NAME_MAX" aria-label="New group name"
                   class="h-control min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 text-sm placeholder:text-ink-faint focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
                 <button :disabled="!newGroup.trim()" title="Create group" aria-label="Create group"
-                  class="flex h-control w-8 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-40">
+                  class="flex h-control w-8 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-on-accent shadow-sm hover:bg-emerald-700 disabled:opacity-40">
                   <Plus class="h-4 w-4" />
                 </button>
               </form>
