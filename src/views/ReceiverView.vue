@@ -207,7 +207,7 @@ onUnmounted(() => {
 <template>
   <div class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
     <!-- Chat wallpaper -->
-    <div ref="scroller" v-keep-scroll.end data-thread class="min-h-0 flex-1 overflow-auto wallpaper px-[clamp(1.75rem,5%,4rem)] py-3"
+    <div ref="scroller" v-keep-scroll.end data-thread class="min-h-0 flex-1 overflow-auto wallpaper px-[clamp(1.75rem,5%,4rem)] pb-6 pt-3"
       @scroll="onScroll" @load.capture="onMediaLoad">
       <!-- A centred column, so the history stays readable in the full-size window. -->
       <div data-column class="mx-auto flex min-h-full w-full max-w-[640px] flex-col space-y-1.5">

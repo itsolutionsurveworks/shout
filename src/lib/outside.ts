@@ -35,13 +35,21 @@ async function orgNames(ids: string[]): Promise<Map<string, string>> {
   const { data } = await supabase.from("organizations").select("id, name").in("id", ids);
   return new Map(((data ?? []) as { id: string; name: string }[]).map((o) => [o.id, o.name]));
 }
-export async function loadOutsiders(ids: string[]) {
-  if (!ids.length) return;
-  const { data, error } = await supabase.from("profiles").select("*").in("id", ids);
-  if (error) return console.warn("Could not look up people in other organizations", error.message);
-  const people = (data ?? []) as Profile[];
+// The developer's lookup of people they have shouts with. It also answers whose accounts are gone: a developer
+// can read every profile, so a missing one was deleted. Their own is asked for too, and without it (a lapsed
+// sign-in reads nothing and reports no error) nothing is concluded.
+export async function loadOutsiders(me: string, ids: string[]): Promise<Set<string>> {
+  const gone = new Set<string>();
+  if (!ids.length) return gone;
+  const { data, error } = await supabase.from("profiles").select("*").in("id", [me, ...ids]);
+  if (error) { console.warn("Could not look up people in other organizations", error.message); return gone; }
+  const found = (data ?? []) as Profile[];
+  const people = found.filter((p) => p.id !== me);
+  if (people.length < found.length) for (const id of ids) if (!people.some((p) => p.id === id)) gone.add(id);
+  if (gone.size) outsiders.value = outsiders.value.filter((p) => !gone.has(p.id));
   const names = await orgNames([...new Set(people.map((p) => p.org_id).filter((id): id is string => !!id))]);
   addOutsiders(people.map((p) => ({ ...p, org_name: names.get(p.org_id ?? "") ?? "" })));
+  return gone;
 }
 
 // Who sent these? Row security hides other organizations' profiles from everyone but the developer, so a

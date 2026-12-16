@@ -179,7 +179,7 @@ async function suspend(req: Request, who: Caller, orgId: string, on: boolean) {
   return reply(req, { ok: true });
 }
 
-// Empties one folder of a storage bucket (a person's or a group's photos).
+// Empties one folder of a storage bucket (a person's or a group's photos, or an organization's logo).
 async function removeFolder(db: SupabaseClient, bucket: string, folder: string) {
   for (let round = 0; round < 20; round++) {
     const { data, error } = await db.storage.from(bucket).list(folder, { limit: 100 });
@@ -225,6 +225,7 @@ async function remove(req: Request, who: Caller, orgId: string, confirm: string)
 
   const { data: groups } = await who.admin.from("groups").select("id").eq("org_id", orgId);
   for (const g of (groups ?? []) as Row[]) await removeFolder(who.admin, "group-avatars", g.id);
+  await removeFolder(who.admin, "org-logos", orgId);
   for (const m of members as Row[]) {
     await removeFolder(who.admin, "avatars", m.id);
     await removeFolder(who.admin, "chat-images", m.id);

@@ -25,6 +25,7 @@ The user is frustrated by jargon: keep replies short and plain.
 - **One design for the new pages** (not committed): shared page toolbar (`src/components/ui/PageToolbar.vue`), empty messages centred, dropdowns kept inside the window, `.field` for text boxes, developer pages in `src/components/orgs/`, payment pages redone in `web/`.
 - **Remember me** (not committed): a checkbox on sign-in; the password is kept in Windows Credential Manager (`src/lib/remember.ts`, three commands in `src-tauri/src/lib.rs`, `keyring` crate). Needs a new app build. The main window now has `dragDropEnabled: false` so a list can be dropped on it. The real Credential Manager and a real file drop in the installed app are not tried yet.
 - **Invite codes** (not committed): Add people has an "Invite code" tab (`src/components/members/InviteCode.vue`); the sign-in page has "Join with a code" (`src/components/JoinForm.vue`, `src/lib/join.ts`). People are let in at once, as receivers. Server: `supabase/invite_codes.sql`, the `join-org` function, and four `invite_*` actions in `manage-members` (`_shared/invites.ts`). Tested against fakes and an in-memory Postgres only.
+- **Company logo** (in main, not released): the creator or the developer adds it; it sits in the middle of the top bar (`src/components/HeaderLogo.vue`, `src/lib/orgLogo.ts`), where the developer's message shows until it is closed. **Waiting on the user:** run `supabase/org_logo.sql` (copy first, then real).
 
 ## Waiting on the user (invite codes)
 1. Run `supabase/invite_codes.sql` (after `dev_powers.sql`).

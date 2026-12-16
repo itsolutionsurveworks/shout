@@ -102,6 +102,9 @@ async function check() {
 // ---------- 2. Check ----------
 // What is wrong with a row, if anything (the database has the last word on usernames used elsewhere).
 const problems = computed(() => {
+  // While accounts are being made they turn up among the people before their rows leave this list, and would
+  // each be called a duplicate of itself. The list was checked before starting, so nothing is judged now.
+  if (a.value.busy === "creating") return new Map<number, string>();
   const used = new Map<string, number>();
   for (const d of a.value.drafts) used.set(d.username, (used.get(d.username) ?? 0) + 1);
   const m = new Map<number, string>();
@@ -115,7 +118,7 @@ const problems = computed(() => {
   return m;
 });
 const freeSeats = computed(() => (props.seats === null ? null : Math.max(0, props.seats - props.seatsUsed)));
-const overSeats = computed(() => freeSeats.value !== null && a.value.drafts.length > freeSeats.value);
+const overSeats = computed(() => a.value.busy !== "creating" && freeSeats.value !== null && a.value.drafts.length > freeSeats.value);
 const allSelected = computed(() => a.value.drafts.length > 0 && a.value.drafts.every((d) => d.selected));
 const anySelected = computed(() => a.value.drafts.some((d) => d.selected));
 const canCreate = computed(() => a.value.drafts.length > 0 && !problems.value.size && !overSeats.value && !a.value.busy && !props.blocked);
@@ -249,7 +252,7 @@ const cell = "h-control w-full rounded-md border border-transparent bg-transpare
               <td class="py-1 pl-3"><input v-model="d.selected" type="checkbox" class="h-4 w-4 accent-emerald-600" :aria-label="`Select ${d.name}`" /></td>
               <td class="px-1"><input v-model="d.name" maxlength="80" aria-label="Full name" :class="cell" /></td>
               <td class="px-1"><input v-model="d.username" maxlength="30" aria-label="Username" autocapitalize="none" spellcheck="false" :class="cell" @input="d.error = undefined" /></td>
-              <td class="px-1"><AppSelect v-model="d.role" :options="ROLES" label="Role" class="w-full" /></td>
+              <td class="px-1 py-1"><AppSelect v-model="d.role" :options="ROLES" label="Role" class="w-full" /></td>
               <td class="px-2 text-xs">
                 <span v-if="problems.get(d.key)" class="flex items-start gap-1 text-red-600 dark:text-red-400"><TriangleAlert class="mt-0.5 h-3.5 w-3.5 shrink-0" />{{ problems.get(d.key) }}</span>
                 <Check v-else class="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-label="Ready" />

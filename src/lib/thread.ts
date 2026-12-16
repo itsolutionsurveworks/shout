@@ -48,6 +48,12 @@ export function useThread(meId: Ref<string> | string, showsGroups: () => boolean
     rows.value[n.id] = { ...rows.value[n.id], ...n };
   }
 
+  // Deleted accounts: the server removed their shouts with them, and a catch-up only ever brings what is new
+  // or changed, so the saved copies have to be dropped here.
+  function forget(gone: Set<string>) {
+    for (const [key, n] of Object.entries(rows.value)) if (gone.has(n.sender_id) || gone.has(n.recipient_id)) delete rows.value[key];
+  }
+
   // Changes pushed or synced for shouts older than what is loaded are skipped: adding one would leave a
   // gap, and "Load earlier messages" (which continues from the oldest row) would jump over it.
   function mergeChanges(list: Notification[]) {
@@ -177,7 +183,10 @@ export function useThread(meId: Ref<string> | string, showsGroups: () => boolean
       (p) => { if (p.new && "id" in p.new) mergeChanges([p.new as Notification]); })
     .on("postgres_changes",
       { event: "*", schema: "public", table: "notifications", filter: `recipient_id=eq.${id()}` },
-      (p) => { if (p.new && "id" in p.new) mergeChanges([p.new as Notification]); });
+      (p) => { if (p.new && "id" in p.new) mergeChanges([p.new as Notification]); })
+    // A DELETE cannot be filtered and carries only the id: one we hold nothing of changes nothing.
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "profiles" },
+      (p) => { const gone = (p.old as { id?: string }).id; if (gone) forget(new Set([gone])); });
 
   // A background refresh that fails keeps the cached rows on screen; the reason goes to the console.
   const quietLoad = () => { load().catch((e) => console.warn("History refresh failed", e?.message ?? e)); };
@@ -185,7 +194,7 @@ export function useThread(meId: Ref<string> | string, showsGroups: () => boolean
   let offLive: (() => void) | undefined;
 
   return {
-    rows, messages, forTarget, merge, load, loadEarlier, canLoadEarlier, loadingEarlier, loaded,
+    rows, messages, forTarget, merge, forget, load, loadEarlier, canLoadEarlier, loadingEarlier, loaded,
     // Realtime is the fast path; a light refetch (and on window focus) guarantees replies
     // still show up if an event is dropped.
     start() {

@@ -18,8 +18,6 @@ export const loginEmail = (username: string) => {
   const u = username.trim().toLowerCase();
   return u.includes("@") ? u : `${u}@${INTERNAL_DOMAIN}`; // an address typed in full is used as it is
 };
-// What to show for a remembered sign-in: older versions saved the whole address.
-export const usernameOf = (saved: string) => saved.split("@")[0];
 
 export interface HeaderMessage {
   message: string;
@@ -76,6 +74,9 @@ export interface Organization {
   header_message?: string | null;
   theme_key?: string | null;
   pushed_at?: string | null;
+  // The company logo, as files in the org-logos bucket (supabase/org_logo.sql, lib/orgLogo.ts).
+  logo_path?: string | null;
+  logo_dark_path?: string | null;
 }
 
 export interface QuickShout {

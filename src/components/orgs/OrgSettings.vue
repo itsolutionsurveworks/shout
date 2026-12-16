@@ -1,12 +1,15 @@
 <script setup lang="ts">
 // One organization's settings, for the developer: its details, plan and seats, and switching it off or
 // deleting it. Every change goes through the dev-admin function, which records it.
-import { computed, ref, watch } from "vue";
+import { computed, onDeactivated, ref, watch } from "vue";
 import AppButton from "../ui/AppButton.vue";
 import AppDialog from "../ui/AppDialog.vue";
 import AppSelect from "../ui/AppSelect.vue";
 import SeatBar from "../ui/SeatBar.vue";
+import LogoDialog from "./LogoDialog.vue";
 import { devAdmin, type OrgRow, type PlanOption } from "../../lib/devAdmin";
+import { org as myOrg } from "../../lib/org";
+import { logoUrl } from "../../lib/orgLogo";
 
 const props = defineProps<{ org: OrgRow; plans: PlanOption[]; reload: () => Promise<void> }>();
 const emit = defineEmits<{ said: [note: string]; failed: [problem: string]; deleted: [name: string] }>();
@@ -51,6 +54,13 @@ async function suspend(on: boolean) {
   if (error) return;
   await props.reload();
   emit("said", on ? "Suspended. Nobody there can shout." : "Suspension lifted.");
+}
+
+const editingLogo = ref(false);
+onDeactivated(() => { editingLogo.value = false; }); // the window is drawn outside this view
+async function logoSaved(change: object) {
+  if (myOrg.value?.id === props.org.id) myOrg.value = { ...myOrg.value, ...change };
+  await props.reload();
 }
 
 const askDelete = ref(false);
@@ -113,6 +123,21 @@ const card = "grid grid-cols-[200px_minmax(0,1fr)] gap-6 rounded-xl border borde
           <AppButton type="submit" :loading="saving" :disabled="!dirty || !form.name.trim()">Save</AppButton>
         </div>
       </form>
+
+      <section :class="card" aria-label="Logo">
+        <div>
+          <h3 class="text-sm font-semibold">Logo</h3>
+          <p class="mt-1 text-xs text-ink-muted">Shown to everyone there, at the top of the app. Their creator can change it too.</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span v-if="org.logo_path" class="flex h-12 min-w-0 items-center rounded-lg border border-line bg-paper px-3">
+            <img :src="logoUrl(org.logo_path)" :alt="`${org.name} logo`" class="max-h-9 max-w-[180px] object-contain" />
+          </span>
+          <span v-else class="text-sm text-ink-muted">None yet</span>
+          <AppButton variant="secondary" size="sm" class="ml-auto" @click="editingLogo = true">{{ org.logo_path ? "Change logo" : "Add logo" }}</AppButton>
+        </div>
+      </section>
+      <LogoDialog :open="editingLogo" :org-id="org.id" :light="org.logo_path" :dark="org.logo_dark_path" @close="editingLogo = false" @saved="logoSaved" />
 
       <section class="rounded-xl border border-red-500/40" aria-label="Danger zone">
         <div class="flex items-center gap-4 p-5">

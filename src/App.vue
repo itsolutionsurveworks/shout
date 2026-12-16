@@ -28,6 +28,8 @@ import UserAvatar from "./components/UserAvatar.vue";
 import WhatsNew from "./components/WhatsNew.vue";
 import VersionLine from "./components/VersionLine.vue";
 import HeaderNotice from "./components/HeaderNotice.vue";
+import HeaderLogo from "./components/HeaderLogo.vue";
+import MegaphoneIcon from "./components/ui/MegaphoneIcon.vue";
 import FeatureRequestDialog from "./components/FeatureRequestDialog.vue";
 import SupportDialog from "./components/SupportDialog.vue";
 import { chatRequest, forgetOutside, loadSupport, supportCards } from "./lib/outside";
@@ -84,10 +86,25 @@ const shownHeader = computed<HeaderMessage | null>(() => {
   return own == null ? headerMessage.value : { message: own, enabled: own !== "" };
 });
 
+// The developer's message can be closed, and the company logo takes its spot. Closed stays closed on this
+// computer (outside the data cache) until the text changes or the message is turned off.
+const CLOSED_KEY = "oas-closed-message";
+const closedMessage = ref(localStorage.getItem(CLOSED_KEY) ?? "");
+const message = computed(() => (shownHeader.value?.enabled ? shownHeader.value.message : ""));
+const messageClosed = computed(() => !!message.value && message.value === closedMessage.value);
+function closeMessage() {
+  closedMessage.value = message.value;
+  localStorage.setItem(CLOSED_KEY, message.value);
+}
+function reopenMessage() {
+  closedMessage.value = "";
+  localStorage.removeItem(CLOSED_KEY);
+}
+
 // The top bar says something only when there is something to say, highest priority first:
 // server unreachable > update downloading or installing > update failed > refresh failed > header message.
 // A routine update check and a routine refresh show only as the spinning refresh button.
-const notice = computed<{ text: string; tone: "message" | "busy" | "error"; action?: () => void } | null>(() => {
+const notice = computed<{ text: string; tone: "message" | "busy" | "error"; action?: () => void; closable?: boolean } | null>(() => {
   if (unreachable.value) return { text: "Can't reach the server. Showing saved data.", tone: "error" };
   if (signedOutReason.value && !me.value) return { text: signedOutReason.value, tone: "error" };
   const activity = updateActivity.value;
@@ -100,7 +117,7 @@ const notice = computed<{ text: string; tone: "message" | "busy" | "error"; acti
   if (refreshState.value === "error") return { text: "Refresh failed. Try again.", tone: "error" };
   const plan = planNotice();
   if (plan) return plan;
-  if (shownHeader.value?.enabled && shownHeader.value.message) return { text: shownHeader.value.message, tone: "message" };
+  if (message.value && !messageClosed.value) return { text: message.value, tone: "message", closable: true };
   return null;
 });
 // Everyone in an organization hears about a plan problem, not only its admins.
@@ -113,6 +130,11 @@ function planNotice(): { text: string; tone: "error" } | null {
   if (o.status === "past_due") return { text: "Your organization's payment is overdue. Tell your administrator.", tone: "error" };
   return null;
 }
+// Turned off: the next time it is on, it shows. Only judged once the organization, which may have a message
+// of its own, has arrived.
+watch(shownHeader, (h) => {
+  if (h && !h.enabled && me.value && (!me.value.org_id || org.value)) reopenMessage();
+});
 // The sign-in page has no use for the shared message, only for updates and problems.
 const signInNotice = computed(() => (notice.value?.text === shownHeader.value?.message ? null : notice.value));
 
@@ -500,9 +522,16 @@ async function logout() {
       </nav>
       </div>
       <div class="absolute inset-y-0 flex items-center" :style="bannerRoom">
-        <HeaderNotice :notice="notice" />
+        <HeaderNotice :notice="notice" @close="closeMessage" />
+      </div>
+      <!-- The same spot, when nothing is being said. Hidden, not removed: an open logo window stays. -->
+      <div v-show="!notice" class="pointer-events-none absolute inset-y-0 flex items-center justify-center" :style="bannerRoom">
+        <HeaderLogo :can-edit="me.role === 'owner' || me.role === 'developer'" :themed="shownTheme !== 'default'" />
       </div>
       <div ref="headerEnd" class="ml-auto flex shrink-0 items-center gap-2">
+      <button v-if="messageClosed" type="button" class="refresh-btn" title="Show message" aria-label="Show message" @click="reopenMessage">
+        <MegaphoneIcon class="h-4 w-4" />
+      </button>
       <button type="button" class="refresh-btn" title="Suggest a feature" aria-label="Suggest a feature" @click="showRequest = true">
         <Lightbulb class="h-4 w-4" />
       </button>

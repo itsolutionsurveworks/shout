@@ -210,7 +210,7 @@ function moveFocus(e: KeyboardEvent, step: number) {
         <span class="min-w-0 truncate whitespace-pre font-semibold" :title="heading(current)">{{ heading(current) }}</span>
         <span class="shrink-0 text-2xs text-ink-muted">{{ current.entries.length }} {{ current.entries.length === 1 ? "message" : "messages" }}</span>
       </h3>
-      <div ref="scroller" v-keep-scroll.end data-audit-thread class="min-h-0 flex-1 overflow-auto wallpaper px-[clamp(1.5rem,4%,3rem)] py-2">
+      <div ref="scroller" v-keep-scroll.end data-audit-thread class="min-h-0 flex-1 overflow-auto wallpaper px-[clamp(1.5rem,4%,3rem)] pb-6 pt-2">
         <div v-if="canLoadOlder || failed" class="flex flex-col items-center gap-1 pb-1">
           <button v-if="canLoadOlder" type="button" :disabled="fetching"
             class="rounded-full bg-surface px-3 py-1 text-xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50"

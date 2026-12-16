@@ -66,14 +66,20 @@ const outside = computed<Profile[]>(() => (isDev.value
   ? outsiders.value.filter((u) => partners.value.has(u.id) || u.id === asked.value)
   : supporters.value.slice(1).filter((u) => partners.value.has(u.id)))
   .filter((u) => u.id !== props.me.id && !colleagues.value.has(u.id)));
-// A developer looks each of those up once a session, so their names and organizations are current.
+// A developer looks those up, so their names and organizations are current and deleted accounts are
+// noticed: each once, and all again on coming back to this screen and on Refresh.
 const looked = new Set<string>();
-watch([partners, directoryLoading], () => {
+async function lookUp() {
   if (!isDev.value || directoryLoading.value) return;
-  const ids = [...partners.value].filter((id) => !colleagues.value.has(id) && !looked.has(id));
+  const ids = [...partners.value, ...(asked.value ? [asked.value] : [])].filter((id) => !colleagues.value.has(id) && !looked.has(id));
   ids.forEach((id) => looked.add(id));
-  void loadOutsiders(ids);
-}, { immediate: true });
+  thread.forget(await loadOutsiders(props.me.id, ids));
+}
+function lookAgain() {
+  looked.clear();
+  return lookUp();
+}
+watch([partners, directoryLoading], () => void lookUp(), { immediate: true });
 const listed = computed(() => [...people.value.filter((u) => u.id !== pinned.value?.id), ...outside.value]);
 const everyone = computed(() => [...people.value, ...supporters.value.filter((s) => !colleagues.value.has(s.id)),
   ...outside.value.filter((o) => !supporters.value.some((s) => s.id === o.id))]);
@@ -150,7 +156,12 @@ async function deliver(list: Profile[], group_id: string | null, message: string
 // Refresh button: reload sent history (KeepAlive: only while shown). People and groups are reloaded by the
 // shared directory, which also keeps them live between refreshes.
 let offRefresh: (() => void) | null = null;
-onActivated(() => { offRefresh = onRefresh(() => thread.load()); });
+let shownBefore = false; // the first showing is covered by the lookup above
+onActivated(() => {
+  if (shownBefore) void lookAgain();
+  shownBefore = true;
+  offRefresh = onRefresh(() => Promise.all([thread.load(), lookAgain()]));
+});
 onDeactivated(() => offRefresh?.());
 
 onMounted(() => { thread.start(); });

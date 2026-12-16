@@ -6,6 +6,7 @@ export interface OrgRow {
   seat_limit_override: number | null; seat_limit: number | null;
   paying: boolean; // has a Stripe subscription
   seats_used: number; has_developer: boolean;
+  logo_path?: string | null; logo_dark_path?: string | null;
   creator: { id: string; full_name: string; username: string | null } | null;
 }
 export interface PlanOption { key: string; name: string; seat_limit: number | null }

@@ -110,6 +110,14 @@ function api(method, url, headers, body) {
   if (p === "/rest/v1/dev_actions") return reply([{ id: 1, action: "read messages", org_name: "Acme Clinic", target: null, at: iso(5) }]);
   if (p === "/rest/v1/dev_mutes") return reply([], method === "GET" ? 200 : 201);
   if (p === "/rest/v1/rpc/taken_usernames") return reply([]);
+  if (p === "/rest/v1/rpc/set_org_logo") {
+    if (scenario.noLogoSql) return reply({ code: "PGRST202", message: "Could not find the function" }, 404);
+    const column = body.p_dark ? "logo_dark_path" : "logo_path";
+    const found = world.orgs.find((o) => o.id === body.p_org);
+    if (found) found[column] = body.p_path;
+    scenario.orgOwn = { ...scenario.orgOwn, [column]: body.p_path };
+    return reply(null, 204);
+  }
   // joining with an invite code (signed out)
   if (p === "/functions/v1/join-org") {
     if (body.code !== "7KQ2M9XD") return reply({ error: "That code doesn't work. Ask your admin for a new one.", field: "code" }, 400);
@@ -193,6 +201,7 @@ function api(method, url, headers, body) {
 }
 
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const wordmark = (ink) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="120" viewBox="0 0 480 120"><circle cx="60" cy="60" r="52" fill="#2563eb"/><path d="M38 60h44M60 38v44" stroke="#fff" stroke-width="14"/><text x="132" y="80" font-family="Segoe UI, sans-serif" font-size="56" font-weight="700" fill="${ink}">ACME CLINIC</text></svg>`);
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".mp3": "audio/mpeg", ".svg": "image/svg+xml" };
 const errors = [];
 ws.onmessage = async (ev) => {
@@ -215,6 +224,8 @@ ws.onmessage = async (ev) => {
   if (url.host !== "mock.local") return cdp("Fetch.failRequest", { requestId, errorReason: "Failed" }).catch(() => {}).finally(done);
   // Chat photos: an upload is accepted (or refused, or slow), and every stored picture is one blank pixel.
   if (url.pathname.startsWith("/storage/")) {
+    // A company logo is shown as a wordmark, so that screenshots show how one looks.
+    if (request.method === "GET" && url.pathname.includes("/org-logos/")) return fulfill(200, "image/svg+xml", wordmark(url.pathname.includes("/dark-") ? "#f2f5f6" : "#0f2a43"));
     if (request.method !== "POST") return fulfill(200, "image/png", PIXEL);
     calls.push({ method: request.method, path: url.pathname, query: url.search });
     const answer = () => (scenario.failUpload
@@ -612,7 +623,8 @@ const suites = {
   {
     const place = () => js(`(() => {
       const pill = document.querySelector('header .notice-pill').getBoundingClientRect();
-      const [start, , end] = [...document.querySelector('header').children].filter((c) => c.tagName === "DIV");
+      const sides = [...document.querySelector('header').children].filter((c) => c.tagName === "DIV");
+      const start = sides[0], end = sides.at(-1); // the middle ones hold the banner and the logo
       return { off: Math.abs((pill.left + pill.right) / 2 - innerWidth / 2), clear: pill.left >= start.getBoundingClientRect().right && pill.right <= end.getBoundingClientRect().left };
     })()`);
     const long = "Fire drill this afternoon at three: please leave by the back stairs and gather at the parking lot";
@@ -2117,6 +2129,25 @@ const suites = {
     check(`and then it closes, with nothing left behind (${appearance})`, (await passwords()) === 0 && await hasIn("button", "Add people") && !(await hasIn("button", "New sign-ins")));
   }
 
+  // each new account turns up in the people list before the server has answered for the whole batch
+  await open({ desktop: true, org: true, role: "owner" }, 1040, 640);
+  await clickText("button.app-tab", "Manage");
+  await clickText("nav button", "Members");
+  await clickText("button", "Add people");
+  await type("[aria-label='Names, one per line']", "Gil Reyes\nMaria Santos\nNina Cruz");
+  await clickText("button", "Check names");
+  await pause(600);
+  check("the role dropdowns have room between them", await js("(() => { const boxes = [...document.querySelectorAll('[data-draft] [role=combobox]')].map((e) => e.getBoundingClientRect()); return boxes.length === 3 && boxes.every((b, i) => !i || b.top - boxes[i - 1].bottom >= 8); })()"));
+  const listed = await js("[...document.querySelectorAll('[data-draft] [aria-label=Username]')].map((i) => i.value)");
+  scenario.stall = "/functions/v1/manage-members";
+  await clickText("button", "Create 3 accounts");
+  const arrived = listed.map((username, i) => ({ ...world.users[1], id: uid(30 + i), username, full_name: `New ${i}`, org_id: ACME, role: "receiver" }));
+  for (const record of arrived) {
+    await js(`(() => { for (const s of window.__subs || []) { const ids = s.changes.map((c, i) => [c, i + 1]).filter(([c]) => c.table === "profiles").map(([, i]) => i); if (ids.length) s.send([null, null, s.topic, "postgres_changes", { ids, data: { type: "INSERT", schema: "public", table: "profiles", record: ${JSON.stringify(record)}, old_record: {}, columns: [], commit_timestamp: new Date().toISOString() } }]); } })()`);
+  }
+  await pause(600);
+  check("while they are being made, the new accounts are not called duplicates", (await drafts()) === 3 && await js("!!document.querySelector('[data-draft]')") && !(await text()).includes("Already in this organization") && !(await text()).includes("to fix"));
+
   // ---- Remember me -------------------------------------------------------
   const vault = () => js("localStorage.getItem('test-vault')");
   const tick = "input[type=checkbox]";
@@ -2143,6 +2174,17 @@ const suites = {
   await submit();
   await pause(900);
   check("a saved password that no longer works is thrown away", await js("document.querySelector('#signin-password').value === ''") && (await vault()) === "{}" && (await text()).includes("Wrong username or password."));
+  // what was typed to sign in is what comes back, the whole of it
+  await open({ desktop: true, signedOut: true }, 1040, 640);
+  await type("#signin-username", "riza@example.test");
+  await type("#signin-password", "a-typed-password");
+  await js(`document.querySelector('${tick}').click()`);
+  await submit();
+  await pause(900);
+  await js(`document.querySelector('[title="Account menu"]').click()`); await pause(300);
+  await clickText("[role=menuitem]", "Sign out");
+  await sleep(1200);
+  check("an address typed in full is remembered in full, with its password", await js(`document.querySelector('#signin-username').value === 'riza@example.test' && document.querySelector('#signin-password').value === 'a-typed-password'`));
   await open({ signedOut: true }, 1040, 640);
   check("a browser is not offered to remember it", await js(`!document.querySelector('${tick}')`));
 
@@ -2312,6 +2354,162 @@ const suites = {
   await pause(300);
   await section("Audit log");
   check("and has what came while another section was open, without reading again", (await text()).includes("And the one after it") && gets("/rest/v1/notifications") === readLog);
+
+  // ---- someone deleted on the server leaves this computer too: their chat, and what was saved of it
+  const deleteAna = () => { world.users = world.users.filter((u) => u.id !== ANA); world.notes = world.notes.filter((n) => n.sender_id !== ANA && n.recipient_id !== ANA); };
+  const listed = async () => (await text()).includes("Ana Cruz");
+  const saved = (words) => js(`Object.values(localStorage).some((v) => v.includes(${JSON.stringify(words)}))`);
+  const developer = () => open({ desktop: true, multi: true, role: "developer" }, 1040, 640);
+
+  await developer();
+  check("a developer's list has the people of other organizations they have shouts with", await listed() && await saved("Message number"));
+  await view("Manage");
+  deleteAna();
+  await view("People");
+  await pause(600);
+  check("deleted meanwhile, they are gone on coming back", !(await listed()));
+  await restart();
+  check("and nothing saved of them comes back", !(await listed()) && !(await saved("Message number")) && !(await saved("Ana Cruz")));
+
+  await developer();
+  deleteAna();
+  await restart();
+  await pause(600);
+  check("deleted while the app was closed, they are gone at the next start", !(await listed()) && !(await saved("Message number")));
+
+  await developer();
+  await clickText("button", "Ana Cruz");
+  deleteAna();
+  await js(`(() => { for (const s of window.__subs || []) { const ids = s.changes.map((c, i) => [c, i + 1]).filter(([c]) => c.table === "profiles" && (c.event === "*" || c.event === "DELETE") && !c.filter).map(([, i]) => i); if (ids.length) s.send([null, null, s.topic, "postgres_changes", { ids, data: { type: "DELETE", schema: "public", table: "profiles", record: {}, old_record: { id: "${ANA}" }, columns: [], commit_timestamp: new Date().toISOString() } }]); } })()`);
+  await sleep(800); // saving to this computer is delayed a moment
+  check("deleted while their chat is open, it goes at once", !(await listed()) && (await text()).includes("Pick a person") && !(await saved("Message number")));
+
+  // A read that comes back empty, as with a lapsed sign-in, proves nothing.
+  await developer();
+  world.users = [];
+  await view("Manage");
+  await view("People");
+  await pause(600);
+  check("an empty answer forgets nothing", await saved("Message number"));
+},
+"logo": async () => {
+  // ---- The company logo in the top bar, in the spot the developer's message uses -----------------------
+  const src = () => js("document.querySelector('header [data-logo] img')?.getAttribute('src') ?? ''");
+  const onScreen = (selector) => js(`(document.querySelector(${JSON.stringify(selector)})?.getClientRects().length ?? 0) > 0`);
+  const logoShown = () => onScreen("header [data-logo] img");
+  const card = () => js("getComputedStyle(document.querySelector('header [data-logo]')).backgroundColor === 'rgb(255, 255, 255)'");
+  // Inside the bar, in the middle of the window.
+  const inPlace = () => js("(() => { const el = document.querySelector('header [data-logo]') ?? document.querySelector('header [data-header-logo] button'); const b = el.getBoundingClientRect(), h = document.querySelector('header').getBoundingClientRect(); return b.width > 0 && b.top >= h.top && b.bottom <= h.bottom && Math.abs((b.left + b.right) / 2 - innerWidth / 2) < 40; })()");
+  const pill = () => js("document.querySelector('header .notice-pill')?.textContent.trim() ?? ''");
+  const press = (label) => js(`document.querySelector('header [aria-label="${label}"]').click()`).then(() => pause(500));
+  const has = (label) => js(`!!document.querySelector('header [aria-label="${label}"]')`);
+  const changed = (table, record) => js(`(() => {
+    for (const s of window.__subs || []) {
+      const ids = s.changes.map((c, i) => [c, i + 1]).filter(([c]) => c.table === ${JSON.stringify(table)}).map(([, i]) => i);
+      if (ids.length) s.send([null, null, s.topic, "postgres_changes", { ids, data: { type: "UPDATE", schema: "public", table: ${JSON.stringify(table)}, record: ${JSON.stringify(record)}, old_record: {}, columns: [], commit_timestamp: new Date().toISOString() } }]);
+    }
+  })()`).then(() => pause(500));
+  // An SVG with wide empty margins around a 100 by 50 mark, dropped on one of the two boxes.
+  const drop = (slot) => js(`(() => { const dt = new DataTransfer(); dt.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect x="50" y="25" width="100" height="50" fill="#1d4ed8"/></svg>'], 'logo.svg', { type: 'image/svg+xml' })); document.querySelector('[data-slot=${slot}] [data-drop]').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); })()`);
+  const saved = () => calls.filter((c) => c.path === "/rest/v1/rpc/set_org_logo").map((c) => c.body);
+  const uploads = () => calls.filter((c) => c.method === "POST" && c.path.startsWith("/storage/v1/object/org-logos/"));
+  const LIGHT = `${ACME}/light-1.webp`, DARK = `${ACME}/dark-1.webp`;
+
+  for (const appearance of ["light", "dark"]) {
+    await open({ desktop: true, org: true, role: "owner", appearance }, 1040, 640);
+    check(`with no logo the creator is offered to add one, in the top bar (${appearance})`, await hasIn("header [data-header-logo] button", "Add your company logo") && await inPlace());
+    check(`and it is readable (${appearance})`, !(await faint()).length && !(await barriers()).length);
+    await shot(`d1-logo-none-${appearance}`);
+    await clickText("header [data-header-logo] button", "Add your company logo");
+    check(`a dark logo waits for the light one (${appearance})`, await js("document.querySelector('[data-slot=dark] button').disabled"));
+    await drop("light");
+    await pause(600);
+    const made = await js("(async () => { const img = document.querySelector('[data-slot=light] img'); if (!img) return null; await img.decode(); const blob = await (await fetch(img.src)).blob(); return `${blob.type} ${img.naturalWidth}x${img.naturalHeight}`; })()");
+    check(`an SVG becomes a trimmed picture, never uploaded as it is (${made})`, made === "image/webp 432x216");
+    check(`the window is readable (${appearance})`, !(await faint()).length && !(await barriers()).length);
+    await shot(`d2-logo-window-${appearance}`);
+    await clickText("[role=dialog] button", "Save");
+    await pause(600);
+    check(`saving uploads it to the organization's folder (${appearance})`, uploads().length === 1 && uploads()[0].path.includes(`/org-logos/${ACME}/light-`) && uploads()[0].path.endsWith(".webp"));
+    check(`and records it (${appearance})`, saved().length === 1 && saved()[0].p_org === ACME && saved()[0].p_dark === false && saved()[0].p_path.startsWith(`${ACME}/light-`));
+    check(`then it is in the top bar, without reloading (${appearance})`, (await src()).includes(`${ACME}/light-`) && await inPlace() && !(await js("!!document.querySelector('[role=dialog]')")));
+  }
+
+  for (const appearance of ["light", "dark"]) {
+    await open({ desktop: true, org: true, role: "receiver", appearance, orgOwn: { logo_path: LIGHT } }, 1040, 640);
+    check(`a receiver sees the logo in the top bar (${appearance})`, (await src()).includes("light-1") && await inPlace());
+    check(`and cannot change it (${appearance})`, !(await has("Change logo")));
+    check(`with no dark version it has a white card in dark mode only (${appearance})`, (await card()) === (appearance === "dark"));
+    await shot(`d3-logo-receiver-${appearance}`);
+    await open({ desktop: true, org: true, role: "sender", appearance, orgOwn: { logo_path: LIGHT, logo_dark_path: DARK } }, 1040, 640);
+    check(`each mode has its own logo when there are two (${appearance})`, (await src()).includes(appearance === "dark" ? "dark-1" : "light-1") && !(await card()));
+    check(`with nothing left under the chat list (${appearance})`, !(await js("!!document.querySelector('[data-banner]')")));
+    await shot(`d4-logo-${appearance}`);
+    await open({ desktop: true, org: true, role: "owner", appearance, orgOwn: { logo_path: LIGHT, logo_dark_path: DARK, theme_key: "christmas" } }, 1040, 640);
+    check(`on a seasonal bar it sits on a white card (${appearance})`, (await src()).includes("light-1") && await card() && await inPlace());
+    await shot(`d5-logo-seasonal-${appearance}`);
+  }
+
+  // ---- the developer's message takes the spot until it is closed
+  for (const appearance of ["light", "dark"]) {
+    await open({ desktop: true, org: true, role: "sender", appearance, header: "New features update. Click refresh.", orgOwn: { logo_path: LIGHT } }, 1040, 640);
+    check(`a message takes the logo's spot (${appearance})`, (await pill()).includes("New features") && !(await logoShown()) && !(await has("Show message")));
+    check(`and can be read and closed (${appearance})`, await has("Close message") && !(await faint()).length && !(await barriers()).length);
+    await shot(`d6-message-${appearance}`);
+    await press("Close message");
+    check(`closing it shows the logo, and a way back (${appearance})`, !(await pill()) && await logoShown() && await inPlace() && await has("Show message"));
+    check(`which is readable (${appearance})`, !(await faint()).length && !(await barriers()).length);
+    await shot(`d7-message-closed-${appearance}`);
+  }
+  await press("Show message");
+  check("the button brings the message back", (await pill()).includes("New features") && !(await logoShown()) && !(await has("Show message")));
+  await press("Close message");
+  await restart();
+  check("closed stays closed after a restart", !(await pill()) && await logoShown() && await has("Show message"));
+  await changed("header_message", { id: 1, message: "Server maintenance tonight", enabled: true });
+  check("a new message shows by itself", (await pill()).includes("Server maintenance") && !(await logoShown()));
+  await press("Close message");
+  await changed("header_message", { id: 1, message: "Server maintenance tonight", enabled: false });
+  check("turned off, there is nothing to bring back", !(await has("Show message")) && await logoShown());
+  await changed("header_message", { id: 1, message: "Server maintenance tonight", enabled: true });
+  check("and turned on again it shows", (await pill()).includes("Server maintenance"));
+
+  await open({ desktop: true, org: true, role: "sender", orgOwn: { logo_path: LIGHT, status: "canceled" } }, 1040, 640);
+  check("a plan problem takes the spot too, and cannot be closed", (await pill()).includes("canceled") && !(await has("Close message")) && !(await logoShown()));
+
+  // ---- changes made elsewhere
+  await open({ desktop: true, org: true, role: "admin" }, 1040, 640);
+  check("with no logo, everyone but the creator sees nothing there", !(await js("!!document.querySelector('header [data-header-logo] > *')")));
+  await changed("organizations", { id: uid(60), plan_key: "team", logo_path: LIGHT });
+  check("a logo added elsewhere appears without a restart", (await src()).includes("light-1"));
+  await changed("organizations", { id: uid(60), plan_key: "team", logo_path: null });
+  check("and goes when it is removed", !(await logoShown()));
+
+  await open({ desktop: true, org: true, role: "owner", noLogoSql: true }, 1040, 640);
+  await clickText("header [data-header-logo] button", "Add your company logo");
+  await drop("light");
+  await pause(600);
+  await clickText("[role=dialog] button", "Save");
+  await pause(600);
+  check("before the SQL has been run, saving says what to do", await hasIn("[role=dialog] [role=alert]", "org_logo.sql"));
+
+  // ---- the developer, for any organization
+  await open({ desktop: true, multi: true, role: "developer" }, 1040, 640);
+  await clickText("button.app-tab", "Manage");
+  await clickText("nav button", "Organizations");
+  await clickText("[data-organizations] tbody button", "Acme Clinic");
+  await clickText("[data-organizations] button", "Settings");
+  await clickText("[data-organizations] button", "Add logo");
+  await drop("light");
+  await pause(600);
+  await clickText("[role=dialog] button", "Save");
+  await pause(900);
+  check("a developer can set an organization's logo", saved().length === 1 && saved()[0].p_org === ACME);
+  check("and sees it in its settings", await js("!!document.querySelector('[data-organizations] section[aria-label=Logo] img')"));
+  await shot("d8-logo-developer");
+
+  // the tabs are words, not capitals
+  check("the tabs read People and Manage", await js("[...document.querySelectorAll('.app-tab')].map((t) => t.innerText.trim()).join() === 'People,Manage'"));
 },
 };
 

@@ -3,7 +3,7 @@
 // (see .screen-* in style.css).
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { Eye, EyeOff, LockKeyhole, Moon, Sun, TriangleAlert, User } from "lucide-vue-next";
-import { REMEMBERED_EMAIL_KEY, loginEmail, supabase, usernameOf } from "../lib/supabase";
+import { REMEMBERED_EMAIL_KEY, loginEmail, supabase } from "../lib/supabase";
 import { isDark, toggleAppearance } from "../lib/appearance";
 import { canRemember, forgetPassword, rememberPassword, savedPassword } from "../lib/remember";
 import HeaderNotice from "../components/HeaderNotice.vue";
@@ -18,7 +18,7 @@ import AuthField from "../components/ui/AuthField.vue";
 // Only what matters before signing in: an update, or a problem reaching the server.
 defineProps<{ notice: { text: string; tone: "message" | "busy" | "error"; action?: () => void } | null }>();
 
-const email = ref(usernameOf(localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? "")); // holds the username
+const email = ref(localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? ""); // a username, or an address typed in full
 const returning = !!email.value; // someone has signed in on this computer before
 const password = ref("");
 const error = ref("");
@@ -36,7 +36,7 @@ onMounted(async () => {
   filled = password.value = saved;
   remember.value = true;
 });
-// It belongs to that username only.
+// It belongs to that sign-in name only.
 watch(email, () => { if (filled && password.value === filled) password.value = ""; });
 
 // The line under the name takes turns. It stays on the first one when the computer asks for less motion.
@@ -94,8 +94,9 @@ async function login() {
     password: password.value,
   });
   if (!e) {
-    // Save the username only after a successful sign-in, to pre-fill the form next time.
-    const username = usernameOf(email.value.trim().toLowerCase());
+    // Only after a successful sign-in: the next visit is pre-filled with exactly what was typed. Cutting an
+    // address short would sign in as someone else (lib/supabase loginEmail).
+    const username = email.value.trim();
     localStorage.setItem(REMEMBERED_EMAIL_KEY, username);
     void (remember.value ? rememberPassword(username, password.value) : forgetPassword());
     return; // the button stays busy until the app has taken this page's place
