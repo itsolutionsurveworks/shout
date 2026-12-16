@@ -12,6 +12,7 @@ import ChatThread from "../components/ChatThread.vue";
 import ResizeEdge from "../components/ui/ResizeEdge.vue";
 import AppToast from "../components/ui/AppToast.vue";
 import { useToast } from "../lib/toast";
+import { addOutsiders, cardPerson, chatRequest, loadOutsiders, outsiders, supportCards } from "../lib/outside";
 
 const props = defineProps<{ me: Profile }>();
 
@@ -26,6 +27,8 @@ watch(listWidth, (width) => localStorage.setItem(LIST_KEY, String(width)));
 // Plain senders can message people 1:1 but have no access to groups or group shouts.
 const canUseGroups = computed(() => props.me.role !== "sender");
 const people = computed(() => directoryPeople.value.filter((u) => u.id !== props.me.id && !u.disabled));
+const isDev = computed(() => props.me.role === "developer");
+const colleagues = computed(() => new Set(directoryPeople.value.map((u) => u.id)));
 const groups = computed<ChatGroup[]>(() => directoryGroups.value.map((g) => ({
   id: g.id,
   name: g.name,
@@ -42,10 +45,52 @@ const peopleFailed = directoryFailed;
 const { toast, show: showToast } = useToast();
 const thread = useThread(toRef(() => props.me.id), () => canUseGroups.value);
 
-const user = computed(() => (target.value?.kind === "user" ? people.value.find((u) => u.id === target.value!.id) ?? null : null));
+// Developers, as everyone else knows them: their own entry when they are a colleague, their card when not.
+// The first is "Shout support", pinned at the top of the list.
+const supporters = computed<Profile[]>(() => (isDev.value ? [] : supportCards.value
+  .filter((c) => c.id !== props.me.id)
+  .map((c) => directoryPeople.value.find((u) => u.id === c.id) ?? cardPerson(c))));
+const pinned = computed(() => supporters.value[0] ?? null);
+// Everyone I have exchanged a one-to-one shout with.
+const partners = computed(() => {
+  const ids = new Set<string>();
+  for (const n of Object.values(thread.rows.value)) if (!n.group_id) ids.add(n.sender_id === props.me.id ? n.recipient_id : n.sender_id);
+  ids.delete(props.me.id);
+  return ids;
+});
+// The person picked with "Shout" in Organizations, listed before there is any history with them.
+const asked = ref<string | null>(null);
+// People outside my organization who are in the list: for a developer, everyone they have a conversation
+// with; for anyone else, only a second developer who has written to them.
+const outside = computed<Profile[]>(() => (isDev.value
+  ? outsiders.value.filter((u) => partners.value.has(u.id) || u.id === asked.value)
+  : supporters.value.slice(1).filter((u) => partners.value.has(u.id)))
+  .filter((u) => u.id !== props.me.id && !colleagues.value.has(u.id)));
+// A developer looks each of those up once a session, so their names and organizations are current.
+const looked = new Set<string>();
+watch([partners, directoryLoading], () => {
+  if (!isDev.value || directoryLoading.value) return;
+  const ids = [...partners.value].filter((id) => !colleagues.value.has(id) && !looked.has(id));
+  ids.forEach((id) => looked.add(id));
+  void loadOutsiders(ids);
+}, { immediate: true });
+const listed = computed(() => [...people.value.filter((u) => u.id !== pinned.value?.id), ...outside.value]);
+const everyone = computed(() => [...people.value, ...supporters.value.filter((s) => !colleagues.value.has(s.id)),
+  ...outside.value.filter((o) => !supporters.value.some((s) => s.id === o.id))]);
+// Support, and conversations across organizations, do not need the other person to be online.
+const anytime = computed(() => new Set([...supporters.value, ...outside.value].map((u) => u.id)));
+watch(chatRequest, (person) => {
+  if (!person) return;
+  if (!colleagues.value.has(person.id)) { addOutsiders([person]); asked.value = person.id; }
+  target.value = { kind: "user", id: person.id };
+  chatRequest.value = null;
+}, { immediate: true });
+
+const user = computed(() => (target.value?.kind === "user" ? everyone.value.find((u) => u.id === target.value!.id) ?? null : null));
 const group = computed(() => (target.value?.kind === "group" ? groups.value.find((g) => g.id === target.value!.id) ?? null : null));
-// Shouts only go to people who are online right now.
+// Shouts only go to people who are online right now (see `anytime` for the exceptions).
 const recipients = computed(() => {
+  if (user.value && anytime.value.has(user.value.id)) return [user.value];
   const list = user.value ? [user.value] : people.value.filter((u) => group.value?.members.includes(u.id));
   return list.filter((u) => onlineIds.value.has(u.id));
 });
@@ -91,7 +136,10 @@ async function deliver(list: Profile[], group_id: string | null, message: string
     .select();
   if (error) {
     // Rate limit from supabase/shout_rate_limit.sql: lasts as long as the 5-second window.
-    if (error.message.includes("Spam Detected")) return fail("Spam Detected, wait a few seconds.", "warn");
+    if (error.message.includes("Spam Detected")) {
+      const toSupport = !group_id && !colleagues.value.has(list[0].id) && supporters.value.some((s) => s.id === list[0].id);
+      return fail(toSupport ? "Please wait a minute before writing to support again." : "Spam Detected, wait a few seconds.", "warn");
+    }
     const hint = error.code === "42501" ? " (session expired? sign out and back in)" : "";
     return fail(`Failed: ${error.message}${hint}`);
   }
@@ -116,12 +164,12 @@ onUnmounted(() => {
   <!-- WhatsApp Web layout: chat list on the left, conversation on the right. -->
   <div class="flex min-h-0 min-w-0 flex-1 bg-surface">
     <section class="relative flex shrink-0 flex-col border-r border-line" :style="{ width: `${listWidth}px` }">
-      <ChatList :people="people" :groups="canUseGroups ? groups : []" :show-groups="canUseGroups" :online="onlineIds" :selected="target"
+      <ChatList :people="listed" :pinned="pinned" :anytime="anytime" :groups="canUseGroups ? groups : []" :show-groups="canUseGroups" :online="onlineIds" :selected="target"
         :for-target="thread.forTarget" :loading="peopleLoading" :failed="peopleFailed" @select="target = $event" />
       <ResizeEdge v-model="listWidth" v-bind="LIST" label="Resize the list" />
     </section>
 
-    <ChatThread v-if="user || group" :me="me" :user="user" :group="group" :people="people" :online="onlineIds"
+    <ChatThread v-if="user || group" :me="me" :user="user" :group="group" :people="everyone" :online="onlineIds" :support="pinned?.id"
       :messages="messages" :can-send="canSend" :can-earlier="canEarlier" :loading-earlier="thread.loadingEarlier.value" :loading="!thread.loaded.value" :send="send" :addressed="addressed"
       @earlier="showEarlier" @error="showToast"
       @group-photo="(id, url) => mergeGroup({ id, avatar_url: url })"

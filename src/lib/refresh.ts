@@ -1,4 +1,5 @@
 import { ref } from "vue";
+import { staleAll } from "./resource";
 
 // Manual "refresh everything" button. Each dashboard view registers its own reload
 // function while it is shown, and refreshAll() runs all of them together.
@@ -23,6 +24,7 @@ export async function refreshAll(): Promise<void> {
   if (refreshing.value) return;
   refreshing.value = true;
   refreshState.value = "fetching";
+  staleAll(); // what is not on screen is read again when it is next shown
   try {
     // allSettled: one failing view must not stop the others from reloading.
     const results = await Promise.allSettled([...handlers].map((fn) => Promise.resolve().then(fn)));

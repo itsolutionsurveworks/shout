@@ -25,9 +25,9 @@ export function upsertPerson(list: Profile[], row: Profile): Profile[] {
 export const removePerson = (list: Profile[], id: string): Profile[] => list.filter((p) => p.id !== id);
 
 // A pushed profile row. A person who moved to another organization (a developer did it) is dropped from
-// this one's list instead of being shown. Developers see every organization, so for them nothing is dropped.
-export function applyProfileChange(list: Profile[], row: Profile, orgId: string | null, seesAll: boolean): Profile[] {
-  if (!seesAll && orgId && row.org_id && row.org_id !== orgId) return removePerson(list, row.id);
+// this one's list instead of being shown.
+export function applyProfileChange(list: Profile[], row: Profile, orgId: string | null): Profile[] {
+  if (orgId && row.org_id && row.org_id !== orgId) return removePerson(list, row.id);
   return upsertPerson(list, row);
 }
 

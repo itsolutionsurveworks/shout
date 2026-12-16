@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import SearchBox from "./ui/SearchBox.vue";
 import { computed, ref, watch } from "vue";
-import { EMOJI_CATEGORIES, GIPHY_KEY, searchGifs, type Gif } from "../lib/media";
+import { EMOJI_CATEGORIES, GIPHY_KEY, searchGifs, trendingGifs, type Gif } from "../lib/media";
 
 const emit = defineEmits<{ emoji: [e: string]; gif: [url: string] }>();
 const tab = ref<"emoji" | "gif">("emoji");
 const category = ref(0);
 const currentEmojis = computed(() => EMOJI_CATEGORIES[category.value].emojis);
 const q = ref("");
-const gifs = ref<Gif[]>([]);
+const gifs = ref<Gif[]>(trendingGifs());
 const loading = ref(false);
 const err = ref("");
 let timer: ReturnType<typeof setTimeout>;
@@ -18,7 +18,7 @@ async function load() {
   try { gifs.value = await searchGifs(q.value); } catch (e) { err.value = (e as Error).message; }
   loading.value = false;
 }
-watch(tab, (t) => { if (t === "gif" && GIPHY_KEY && !gifs.value.length) load(); });
+watch(tab, (t) => { if (t === "gif" && GIPHY_KEY) load(); }); // answered from memory while it is recent
 watch(q, () => { clearTimeout(timer); timer = setTimeout(load, 350); });
 </script>
 

@@ -28,6 +28,9 @@ export function passwordProblem(password: string, username: string): string | nu
   return null;
 }
 
+// However an invite code was typed or pasted: capitals, no dash or spaces.
+export const normalizeCode = (c: unknown) => String(c ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 // The hidden address Supabase Auth needs. People never see or type it.

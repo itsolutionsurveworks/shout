@@ -37,15 +37,11 @@ test("a person is removed by id; an unknown id changes nothing", () => {
   assert.equal(m.removePerson(list, "nope").length, 2);
 });
 test("a person moved to another organization leaves this list", () => {
-  const out = m.applyProfileChange([P("1", "Amy")], P("1", "Amy", { org_id: "org2" }), "org1", false);
+  const out = m.applyProfileChange([P("1", "Amy")], P("1", "Amy", { org_id: "org2" }), "org1");
   assert.equal(out.length, 0);
 });
-test("a developer sees every organization, so nothing is dropped", () => {
-  const out = m.applyProfileChange([], P("1", "Amy", { org_id: "org2" }), "org1", true);
-  assert.equal(out.length, 1);
-});
 test("a person just placed in my organization (org_id now set) is added", () => {
-  const out = m.applyProfileChange([], P("1", "Amy", { org_id: "org1" }), "org1", false);
+  const out = m.applyProfileChange([], P("1", "Amy", { org_id: "org1" }), "org1");
   assert.equal(out.length, 1);
 });
 test("a group row keeps its members when the push carries none", () => {

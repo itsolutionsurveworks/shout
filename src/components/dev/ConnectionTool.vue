@@ -2,20 +2,25 @@
 import { computed } from "vue";
 import type { Profile } from "../../lib/supabase";
 import { budgetBlocked, GET_BUDGET_PER_HOUR, netStats, resetNetStats } from "../../lib/netstats";
-import { onlineIds } from "../../lib/presence";
+import { allOrgs } from "../../lib/outside";
+import { byOrg, scope } from "./orgs";
 import { kb } from "./format";
 import type { Live } from "./live";
 
-const props = defineProps<{ users: Profile[]; live: Live }>();
+const props = defineProps<{ users: Profile[]; online: Set<string>; myOrg: string | null; live: Live }>();
 // Ids in channel names are cut to their first part; the full name is in the tooltip.
 const short = (topic: string) => topic.replace(/([0-9a-f]{8})-[0-9a-f-]{27}/g, "$1");
 
 const traffic = computed(() => Object.entries(netStats.value)
   .map(([key, v]) => ({ key, ...v }))
   .sort((a, b) => b.bytes - a.bytes));
-const online = computed(() => props.users
-  .filter((u) => onlineIds.value.has(u.id))
+const here = computed(() => props.users
+  .filter((u) => props.online.has(u.id))
   .sort((a, b) => a.full_name.localeCompare(b.full_name)));
+// All organizations: one line of names for each.
+const lines = computed(() => (scope.value || !allOrgs.value.length
+  ? [{ id: "", name: "", items: here.value }]
+  : byOrg(here.value, (u) => u.org_id, props.myOrg)));
 </script>
 
 <template>
@@ -48,8 +53,13 @@ const online = computed(() => props.users
           </dl>
         </section>
         <section>
-          <h2 class="border-b border-line-soft px-3 py-2 font-semibold">Online now · {{ onlineIds.size }}</h2>
-          <p class="px-3 py-2">{{ online.map((u) => u.full_name).join(", ") || "Nobody" }}</p>
+          <h2 class="border-b border-line-soft px-3 py-2 font-semibold">Online now · {{ scope ? here.length : online.size }}</h2>
+          <p v-if="!here.length" class="px-3 py-2">Nobody</p>
+          <template v-else>
+            <p v-for="l in lines" :key="l.id" class="px-3 py-1 first-of-type:pt-2 last:pb-2">
+              <span v-if="l.name" class="font-semibold">{{ l.name }} · {{ l.items.length }}: </span>{{ l.items.map((u) => u.full_name).join(", ") }}
+            </p>
+          </template>
         </section>
       </div>
     </div>

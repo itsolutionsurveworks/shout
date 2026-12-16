@@ -4,7 +4,9 @@ import { CheckCheck, Clock } from "lucide-vue-next";
 import EmptyState from "../components/ui/EmptyState.vue";
 import MegaphoneIcon from "../components/ui/MegaphoneIcon.vue";
 import LoadingRows from "../components/ui/LoadingRows.vue";
-import { listen, supabase, type Notification, type Profile } from "../lib/supabase";
+import { supabase, type Notification, type Profile } from "../lib/supabase";
+import { live } from "../lib/live";
+import { vKeepScroll } from "../lib/keepScroll";
 import { onRefresh } from "../lib/refresh";
 import { onActive } from "../lib/active";
 import { cached, isFresh, markFetched, MINUTES } from "../lib/cache";
@@ -12,6 +14,7 @@ import { dayLabel } from "../lib/thread";
 import MessageContent from "../components/MessageContent.vue";
 import { captionOf, gifUrl } from "../lib/media";
 import UserAvatar from "../components/UserAvatar.vue";
+import { findPeople } from "../lib/outside";
 
 // Receiver's home: the same chat look as the sender, but showing only incoming shouts.
 // Shouts still pop up in their own alert window; this is the history behind it.
@@ -59,9 +62,7 @@ function mergeChanges(list: Notification[]) {
 async function loadSenders(list: Notification[], refetch = false) {
   const ids = [...new Set(list.map((n) => n.sender_id))].filter((id) => refetch || !senders.value[id]);
   if (!ids.length) return;
-  const { data: people, error: peopleErr } = await supabase.from("profiles").select("*").in("id", ids);
-  if (peopleErr) throw peopleErr;
-  for (const p of (people ?? []) as Profile[]) senders.value[p.id] = p;
+  for (const p of await findPeople(props.me, ids)) senders.value[p.id] = p;
   if (refetch) markFetched(`senders:${props.me.id}`);
 }
 
@@ -142,6 +143,7 @@ const groups = computed(() => {
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const nameOf = (id: string) => senders.value[id]?.full_name ?? "Someone";
+const labelOf = (id: string) => senders.value[id]?.org_name; // someone outside my organization
 
 // Stays true while the newest shout is in view, so a photo finishing its load keeps it there.
 let atBottom = true;
@@ -171,8 +173,7 @@ watch(() => [items.value.length, items.value[0]?.n.id, items.value[items.value.l
   });
 
 // Realtime is the fast path; the sync on becoming active covers events missed while hidden.
-const channel = supabase
-  .channel(`receiver-inbox-${props.me.id}`)
+const subscribe = (ch: ReturnType<typeof supabase.channel>) => ch
   .on("postgres_changes",
     { event: "*", schema: "public", table: "notifications", filter: `recipient_id=eq.${props.me.id}` },
     (p) => {
@@ -189,23 +190,24 @@ onActivated(() => { offRefresh = onRefresh(() => load(true)); });
 onDeactivated(() => offRefresh?.());
 
 let offActive: (() => void) | undefined;
+let offLive: (() => void) | undefined;
 onMounted(() => {
   toBottom(); // the cached history opens at the newest shout
-  listen(channel, (s) => { if (s === "SUBSCRIBED") loadQuietly(); });
+  offLive = live(`receiver-inbox-${props.me.id}`, subscribe, loadQuietly);
   offActive = onActive(loadQuietly); // egress: no polling timer
   setTimeout(() => (loaded.value = true), 8000); // no connection: stop showing placeholders
 });
 onUnmounted(() => {
   offRefresh?.();
   offActive?.();
-  supabase.removeChannel(channel);
+  offLive?.();
 });
 </script>
 
 <template>
   <div class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
     <!-- Chat wallpaper -->
-    <div ref="scroller" data-thread class="min-h-0 flex-1 overflow-auto wallpaper px-[clamp(1.75rem,5%,4rem)] py-3"
+    <div ref="scroller" v-keep-scroll.end data-thread class="min-h-0 flex-1 overflow-auto wallpaper px-[clamp(1.75rem,5%,4rem)] py-3"
       @scroll="onScroll" @load.capture="onMediaLoad">
       <!-- A centred column, so the history stays readable in the full-size window. -->
       <div data-column class="mx-auto flex min-h-full w-full max-w-[640px] flex-col space-y-1.5">
@@ -227,7 +229,7 @@ onUnmounted(() => {
         <div class="flex items-start gap-2 pt-1">
           <UserAvatar :user="senders[g.senderId] ?? { id: g.senderId }" size-class="h-8 w-8" />
           <div class="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-            <p class="mb-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ nameOf(g.senderId) }}</p>
+            <p class="mb-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{{ nameOf(g.senderId) }}<span v-if="labelOf(g.senderId)" class="font-normal text-ink-muted"> · {{ labelOf(g.senderId) }}</span></p>
             <!-- Unanswered shouts stand out; answered ones only carry a small tick. -->
             <div v-for="(n, i) in g.list" :key="n.id" class="relative max-w-[min(100%,28rem)] rounded-2xl px-2.5 pb-1.5 shadow-sm"
               :class="[gifUrl(n.message) ? 'pt-2.5' : 'pt-1.5', i ? 'rounded-tl-md' : 'rounded-tl-none', i < g.list.length - 1 ? 'rounded-bl-md' : '', n.status === 'acknowledged' ? 'bg-bubble' : 'border-l-4 border-emerald-500 bg-emerald-50']">

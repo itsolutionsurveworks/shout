@@ -23,7 +23,7 @@ export function allowance(plan: Plan | null | undefined, org: Organization | nul
     seats: org?.seat_limit_override ?? plan?.seat_limit ?? null,
     groups: plan?.max_groups ?? null,
     uploadMb: plan?.max_upload_mb ?? 50,
-    shoutingBlocked: lapsed,
+    shoutingBlocked: lapsed || !!org?.suspended_at,
   };
 }
 

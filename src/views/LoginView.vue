@@ -2,12 +2,18 @@
 // The sign-in page: it fills the same window as the app. The green panel slides away when you get in
 // (see .screen-* in style.css).
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { Eye, EyeOff, Moon, Sun, TriangleAlert } from "lucide-vue-next";
+import { Eye, EyeOff, LockKeyhole, Moon, Sun, TriangleAlert, User } from "lucide-vue-next";
 import { REMEMBERED_EMAIL_KEY, loginEmail, supabase, usernameOf } from "../lib/supabase";
 import { isDark, toggleAppearance } from "../lib/appearance";
+import { canRemember, forgetPassword, rememberPassword, savedPassword } from "../lib/remember";
 import HeaderNotice from "../components/HeaderNotice.vue";
+import SignUpForm from "../components/SignUpForm.vue";
+import JoinForm from "../components/JoinForm.vue";
 import VersionLine from "../components/VersionLine.vue";
 import ShoutMark from "../components/ui/ShoutMark.vue";
+import AuthButton from "../components/ui/AuthButton.vue";
+import AuthCard from "../components/ui/AuthCard.vue";
+import AuthField from "../components/ui/AuthField.vue";
 
 // Only what matters before signing in: an update, or a problem reaching the server.
 defineProps<{ notice: { text: string; tone: "message" | "busy" | "error"; action?: () => void } | null }>();
@@ -21,9 +27,43 @@ const showPassword = ref(false);
 const capsLock = ref(false);
 watch([email, password], () => { error.value = ""; });
 
+// "Remember me": the password Windows holds is filled in, and signing in is still a press of the button.
+const remember = ref(false);
+let filled = ""; // the password that was filled in, so it can be told from a typed one
+onMounted(async () => {
+  const saved = await savedPassword(email.value);
+  if (!saved || password.value) return;
+  filled = password.value = saved;
+  remember.value = true;
+});
+// It belongs to that username only.
+watch(email, () => { if (filled && password.value === filled) password.value = ""; });
+
+// The line under the name takes turns. It stays on the first one when the computer asks for less motion.
+const TAGLINES = ["Messages you can't ignore", "Be heard, not just sent", "Impossible to miss", "Urgent messages that actually get seen"];
+const tagline = ref(0);
+let taglineTimer: number | undefined;
+onMounted(() => {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  taglineTimer = window.setInterval(() => { tagline.value = (tagline.value + 1) % TAGLINES.length; }, 3500);
+});
+onUnmounted(() => window.clearInterval(taglineTimer));
+
+// The same page also signs up a new organization, and lets people join one with an invite code.
+const view = ref<"signin" | "signup" | "join">("signin");
+const arrived = () => { if (view.value === "signin") void nextTick(focusFirst); }; // back at sign-in, ready to type
+// Joined, but not signed in by itself: the username is filled in, ready for the password.
+const joined = ref(false);
+function ready(username: string) {
+  email.value = username;
+  password.value = "";
+  joined.value = true;
+  view.value = "signin";
+}
+
 // Start typing straight away: at the password when the email is already filled in.
-const emailInput = ref<HTMLInputElement | null>(null);
-const passwordInput = ref<HTMLInputElement | null>(null);
+const emailInput = ref<InstanceType<typeof AuthField> | null>(null);
+const passwordInput = ref<InstanceType<typeof AuthField> | null>(null);
 const focusFirst = () => (email.value ? passwordInput : emailInput).value?.focus();
 // The page is drawn while the window is still hidden, so take the cursor again when the window gets it.
 const refocus = () => { if (document.activeElement === document.body) focusFirst(); };
@@ -45,6 +85,7 @@ function explain(message: string, status?: number) {
 }
 
 async function login() {
+  joined.value = false;
   busy.value = true;
   error.value = "";
   showPassword.value = false;
@@ -54,10 +95,19 @@ async function login() {
   });
   if (!e) {
     // Save the username only after a successful sign-in, to pre-fill the form next time.
-    localStorage.setItem(REMEMBERED_EMAIL_KEY, usernameOf(email.value.trim().toLowerCase()));
+    const username = usernameOf(email.value.trim().toLowerCase());
+    localStorage.setItem(REMEMBERED_EMAIL_KEY, username);
+    void (remember.value ? rememberPassword(username, password.value) : forgetPassword());
     return; // the button stays busy until the app has taken this page's place
   }
   busy.value = false;
+  // A saved password that no longer works is thrown away.
+  if (filled && password.value === filled && /invalid login credentials/i.test(e.message)) {
+    filled = password.value = "";
+    remember.value = false;
+    void forgetPassword();
+    await nextTick(); // emptying the box clears the message
+  }
   error.value = explain(e.message, e.status);
   // Ready to type it again.
   await nextTick();
@@ -68,14 +118,33 @@ async function login() {
 <template>
   <div class="login-screen relative flex min-h-0 flex-1">
     <aside class="login-brand panel-texture relative flex overflow-hidden w-[42%] shrink-0 flex-col items-center justify-center gap-3 bg-brand-panel px-8 text-center text-white max-[719px]:hidden">
-      <ShoutMark class="mb-2 h-32 w-32 drop-shadow-lg" />
+      <!-- Keyed by the tagline: the megaphone shouts each new one, and sound waves leave the horn. -->
+      <div :key="tagline" class="relative mb-2">
+        <ShoutMark class="shout-mark h-32 w-32 drop-shadow-lg" />
+        <!-- The logo's own viewBox (brand/shout-icon.svg), centred on the mouth of the horn. -->
+        <svg class="shout-waves pointer-events-none absolute inset-0 h-full w-full overflow-visible" viewBox="57 60 404 404" aria-hidden="true">
+          <g transform="translate(328 219) rotate(-13)">
+            <!-- A crescent, not a line: two arcs that meet in a point at each end. -->
+            <path v-for="i in 3" :key="i" d="M169-98A195 195 0 0 1 169 98A330 330 0 0 0 169-98Z" />
+          </g>
+        </svg>
+      </div>
       <p class="text-4xl font-bold leading-tight">Shout</p>
-      <p class="text-base">Reach people instantly</p>
+      <!-- Room for two lines, so that the logo stays put when a long one wraps. -->
+      <div class="h-12">
+        <Transition name="tagline" mode="out-in">
+          <p :key="tagline" class="text-balance text-base">{{ TAGLINES[tagline] }}</p>
+        </Transition>
+      </div>
       <VersionLine class="absolute inset-x-0 bottom-3 text-white/90!" />
     </aside>
 
-    <div class="login-side wallpaper relative flex min-w-0 flex-1 flex-col">
-      <div class="flex min-h-14 items-center gap-2 px-3">
+    <div class="login-side mesh-field relative flex min-w-0 flex-1 flex-col">
+      <div class="mesh" aria-hidden="true" />
+      <!-- The rows above and below the card are equal, so it sits in the middle of the window. A card too
+           tall for that takes the room underneath, never the top bar's. -->
+      <div class="grid min-h-0 flex-1 grid-rows-[minmax(3.5rem,1fr)_auto_1fr] overflow-y-auto">
+      <div class="flex min-h-14 items-center gap-2 self-start px-3">
         <div class="min-w-0 flex-1 [&_.notice-strip]:rounded-lg [&_.notice-strip]:border [&_.notice-strip]:border-line"><HeaderNotice :notice="notice" strip /></div>
         <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-ink-muted shadow-sm hover:text-ink"
           :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'" aria-label="Dark mode" :aria-pressed="isDark"
@@ -84,43 +153,53 @@ async function login() {
         </button>
       </div>
 
-      <div class="flex min-h-0 flex-1 overflow-y-auto px-8 py-3 [@media(min-height:620px)]:pb-14">
-        <!-- A card shaped like one of the app's bubbles, its tail toward the logo. -->
-        <form class="relative m-auto w-full max-w-[360px] space-y-3 rounded-2xl bg-surface p-7 shadow-lg min-[720px]:rounded-tl-none min-[720px]:shadow-xl" @submit.prevent="login">
-          <span aria-hidden="true" class="absolute -left-3 top-0 h-4 w-[calc(0.75rem+1px)] bg-surface [clip-path:polygon(0_0,100%_0,100%_100%)] max-[719px]:hidden" />
-          <ShoutMark class="mx-auto h-16 w-16 min-[720px]:hidden" />
-          <div class="pb-2 max-[719px]:text-center">
+      <div class="flex px-8 py-3">
+        <AuthCard>
+        <!-- One fades out, then the other fades in; the one leaving can no longer be used. -->
+        <Transition name="card-fade" mode="out-in" @before-leave="(el) => ((el as HTMLElement).inert = true)" @enter="arrived">
+        <SignUpForm v-if="view === 'signup'" @back="view = 'signin'" />
+        <JoinForm v-else-if="view === 'join'" @back="view = 'signin'" @done="ready" />
+        <form v-else class="space-y-3 px-6 py-5" @submit.prevent="login">
+          <ShoutMark class="mx-auto h-12 w-12 min-[720px]:hidden" />
+          <div class="pb-1 max-[719px]:text-center">
             <h1 class="text-2xl font-semibold leading-tight">{{ returning ? "Welcome back" : "Welcome to Shout" }}</h1>
             <p class="mt-1 text-sm text-ink-muted">Sign in to continue</p>
           </div>
-          <input ref="emailInput" v-model="email" type="text" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required
-            class="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm placeholder:text-slate-500 focus:bg-surface focus:outline-none focus:ring-1 focus:ring-emerald-500" />
-          <div class="relative">
-            <input ref="passwordInput" v-model="password" :type="showPassword ? 'text' : 'password'" placeholder="Password"
-              aria-label="Password" autocomplete="current-password" required spellcheck="false"
-              class="w-full rounded-lg bg-slate-100 py-2.5 pl-3 pr-11 text-sm placeholder:text-slate-500 focus:bg-surface focus:outline-none focus:ring-1 focus:ring-emerald-500"
-              @blur="capsLock = false"
-              @keydown="checkCapsLock" @keyup="checkCapsLock" @mousedown="checkCapsLock" />
-            <button type="button" class="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:text-slate-900"
-              :aria-label="showPassword ? 'Hide password' : 'Show password'" :title="showPassword ? 'Hide password' : 'Show password'"
-              @click="showPassword = !showPassword">
-              <component :is="showPassword ? EyeOff : Eye" class="h-4 w-4" />
-            </button>
-          </div>
+          <AuthField id="signin-username" ref="emailInput" v-model="email" label="Username" aria-label="Username" :icon="User"
+            type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+          <AuthField id="signin-password" ref="passwordInput" v-model="password" label="Password" aria-label="Password" :icon="LockKeyhole"
+            hint="Forgot your password? Ask your administrator."
+            :type="showPassword ? 'text' : 'password'" autocomplete="current-password" spellcheck="false" required
+            @blur="capsLock = false" @keydown="checkCapsLock" @keyup="checkCapsLock" @mousedown="checkCapsLock">
+            <template #trailing>
+              <button type="button" class="mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 hover:text-slate-900"
+                :aria-label="showPassword ? 'Hide password' : 'Show password'" :title="showPassword ? 'Hide password' : 'Show password'"
+                @click="showPassword = !showPassword">
+                <component :is="showPassword ? EyeOff : Eye" class="h-4 w-4" />
+              </button>
+            </template>
+          </AuthField>
           <p v-if="capsLock" class="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400" data-caps>
             <TriangleAlert class="h-3.5 w-3.5 shrink-0" />Caps Lock is on
           </p>
+          <label v-if="canRemember" class="flex w-fit cursor-pointer items-center gap-2 text-sm text-slate-600">
+            <input v-model="remember" type="checkbox" class="h-4 w-4 accent-emerald-600" /> Remember me on this computer
+          </label>
+          <p v-if="joined && !error" role="status" class="text-sm font-medium text-emerald-700 dark:text-emerald-400">Your account is ready. Sign in.</p>
           <p v-if="error" role="alert" class="text-sm text-red-700 dark:text-red-400">{{ error }}</p>
-          <button :disabled="busy" :aria-busy="busy || undefined"
-            class="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 py-2.5 text-sm font-semibold text-on-accent shadow-sm transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50">
-            <span v-if="busy" class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
-            {{ busy ? "Signing in…" : "Sign in" }}
-          </button>
-          <p class="pt-2 text-center text-xs text-ink-muted">Forgot your password? Ask your administrator.</p>
+          <AuthButton :loading="busy">{{ busy ? "Signing in…" : "Sign in" }}</AuthButton>
+          <p class="flex flex-wrap items-center justify-center gap-x-2 border-t border-line pt-3 text-xs text-ink-muted">
+            <button type="button" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400" @click="view = 'join'">Join with a code</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400" @click="view = 'signup'">Create an organization</button>
+          </p>
         </form>
+        </Transition>
+        </AuthCard>
       </div>
 
-      <VersionLine class="pb-3 min-[720px]:hidden" />
+      <VersionLine class="self-end pb-3 min-[720px]:hidden" />
+      </div>
     </div>
   </div>
 </template>

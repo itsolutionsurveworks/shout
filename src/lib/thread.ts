@@ -1,5 +1,6 @@
 import { computed, ref, type Ref } from "vue";
-import { listen, supabase, type Notification } from "./supabase";
+import { supabase, type Notification } from "./supabase";
+import { live } from "./live";
 import { cached } from "./cache";
 import { aggregateReceipt, type Receipt } from "./receipts";
 import { onActive } from "./active";
@@ -170,8 +171,7 @@ export function useThread(meId: Ref<string> | string, showsGroups: () => boolean
     return messages.value.filter((m) => m.rows.some((n) => inConversation(n, t)));
   }
 
-  const channel = supabase
-    .channel(`thread-${id()}`)
+  const subscribe = (ch: ReturnType<typeof supabase.channel>) => ch
     .on("postgres_changes",
       { event: "*", schema: "public", table: "notifications", filter: `sender_id=eq.${id()}` },
       (p) => { if (p.new && "id" in p.new) mergeChanges([p.new as Notification]); })
@@ -182,20 +182,21 @@ export function useThread(meId: Ref<string> | string, showsGroups: () => boolean
   // A background refresh that fails keeps the cached rows on screen; the reason goes to the console.
   const quietLoad = () => { load().catch((e) => console.warn("History refresh failed", e?.message ?? e)); };
   let offActive: (() => void) | undefined;
+  let offLive: (() => void) | undefined;
 
   return {
     rows, messages, forTarget, merge, load, loadEarlier, canLoadEarlier, loadingEarlier, loaded,
     // Realtime is the fast path; a light refetch (and on window focus) guarantees replies
     // still show up if an event is dropped.
     start() {
-      listen(channel, (s) => { if (s === "SUBSCRIBED") quietLoad(); });
+      offLive = live(`thread-${id()}`, subscribe, quietLoad);
       setTimeout(() => (loaded.value = true), 8000); // no connection: stop showing placeholders
       // Egress: no polling timer. Realtime pushes changes; this refetches when the app becomes active.
       offActive = onActive(quietLoad);
     },
     stop() {
       offActive?.();
-      supabase.removeChannel(channel);
+      offLive?.();
     },
   };
 }

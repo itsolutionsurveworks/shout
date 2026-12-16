@@ -4,9 +4,12 @@ import { supabase, type Profile } from "../../lib/supabase";
 import { clampShout, maxFor, SHOUT_MAX } from "../../lib/limits";
 import AppButton from "../ui/AppButton.vue";
 import { clock } from "./format";
+import AppSelect from "../ui/AppSelect.vue";
+import { allOrgs } from "../../lib/outside";
+import { byOrg, orgName, scope } from "./orgs";
 
 // Sends a real shout from you, so the incoming popup opens exactly as it would for anyone.
-const props = defineProps<{ users: Profile[]; meId: string }>();
+const props = defineProps<{ users: Profile[]; meId: string; myOrg: string | null }>();
 
 const PRESETS = [
   { label: "Short", text: "Test shout from Dev panel" },
@@ -19,7 +22,16 @@ const message = ref(PRESETS[0].text);
 const sending = ref(false);
 const result = ref<{ text: string; failed: boolean } | null>(null);
 const limit = computed(() => maxFor(message.value));
-const people = computed(() => [...props.users].sort((a, b) => a.full_name.localeCompare(b.full_name)));
+// Across organizations, each name says whose it is, and they sit together.
+const people = computed(() => byOrg([...props.users].sort((a, b) => a.full_name.localeCompare(b.full_name)), (u) => u.org_id, props.myOrg).flatMap((g) => g.items));
+const options = computed(() => people.value.map((u) => ({
+  value: u.id,
+  label: u.full_name + (u.id === props.meId ? " (me)" : "") + (allOrgs.value.length && !scope.value ? ` · ${orgName(u.org_id)}` : ""),
+})));
+// Narrowed to an organization the chosen person is not in: choose one of theirs.
+watch(people, (list) => {
+  if (list.length && !list.some((u) => u.id === recipient.value)) recipient.value = list.find((u) => u.id === props.meId)?.id ?? list[0].id;
+});
 watch(message, (text) => { message.value = clampShout(text); });
 
 async function send() {
@@ -50,10 +62,8 @@ async function send() {
       <h2 class="border-b border-line-soft px-3 py-2 font-semibold">Shout test</h2>
       <div class="space-y-3 p-3">
         <div>
-          <label for="test-recipient" class="mb-1 block text-ink-muted">Recipient</label>
-          <select id="test-recipient" v-model="recipient" class="dev-field">
-            <option v-for="u in people" :key="u.id" :value="u.id">{{ u.full_name }}{{ u.id === meId ? " (me)" : "" }}</option>
-          </select>
+          <span class="mb-1 block text-ink-muted">Recipient</span>
+          <AppSelect v-model="recipient" :options="options" label="Recipient" class="w-full" />
         </div>
         <div>
           <label for="test-text" class="mb-1 flex justify-between text-ink-muted">

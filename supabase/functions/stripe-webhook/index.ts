@@ -115,12 +115,14 @@ async function checkoutCompleted(db: SupabaseClient, session: any) {
     });
     if (billErr) throw billErr;
 
-    // The creator signs in with the username and password chosen on the sign-up page.
+    // The creator signs in with the username and password chosen in the app.
+    // The account is made locked (email not confirmed) and unlocked only once it is in its organization: the
+    // app is already trying to sign in, and must not get in half-way, as a receiver with no organization.
     // password_hash: Supabase Auth takes a ready-made bcrypt hash, so no password is ever stored or handled here.
     const { data: made, error: userErr } = await db.auth.admin.createUser({
       email: loginEmail(pending.username),
       password_hash: pending.password_hash,
-      email_confirm: true,
+      email_confirm: false,
       user_metadata: { full_name: pending.full_name },
       // deno-lint-ignore no-explicit-any
     } as any);
@@ -131,6 +133,12 @@ async function checkoutCompleted(db: SupabaseClient, session: any) {
     if (placeErr) throw new Error(`Could not place the creator account: ${placeErr}`);
 
     await db.from("organizations").update({ created_by: made.user.id }).eq("id", orgId);
+
+    const { error: unlockErr } = await db.auth.admin.updateUserById(made.user.id, { email_confirm: true });
+    if (unlockErr) {
+      await db.auth.admin.deleteUser(made.user.id); // the retry makes it again
+      throw unlockErr;
+    }
     await db.from("pending_signups").delete().eq("id", pending.id);
   } catch (e) {
     // Leave nothing half-built, so the retry starts clean.

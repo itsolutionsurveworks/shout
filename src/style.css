@@ -10,7 +10,7 @@
      text-xs    departments, previews, hints, captions, section labels
      text-2xs   times, counters, badges */
 @theme {
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji";
+  --font-sans: "Figtree", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji";
 
   --text-2xs: 12px;
   --text-2xs--line-height: 16px;
@@ -108,6 +108,20 @@ html.dark {
   --color-amber-100: #463614;
 }
 
+/* A text box on a page or in a dialog. */
+.field {
+  width: 100%;
+  height: var(--spacing-control);
+  padding: 0 0.625rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.375rem;
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+.field::placeholder { color: var(--color-ink-faint); }
+.field:focus { outline: none; border-color: var(--color-emerald-500); box-shadow: 0 0 0 1px var(--color-emerald-500); }
+textarea.field { height: auto; padding: 0.375rem 0.625rem; }
+
 /* Developer panel fields. */
 .dev-field {
   width: 100%;
@@ -191,6 +205,31 @@ html[data-theme="default"] .notice-pill { background: var(--color-surface); }
 .wallpaper { background: var(--color-wallpaper) url("/doodles-ink.svg"); }
 html.dark .wallpaper { background-image: url("/doodles-light.svg"); }
 .panel-texture { background-image: url("/doodles-light.svg"), url("/doodles-light.svg"); }
+
+/* The form side of the sign-in page: a wire mesh rippling to the right, so that it does not repeat the
+   drawings on the panel beside it. .mesh holds the fade and stays put. Its ::before is the mesh, one tile
+   wider than the side, and slides along by that tile, so the loop has no jump. It takes each mode's accent. */
+.mesh-field { isolation: isolate; background: var(--color-wallpaper); }
+.mesh {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(to right, #000, rgb(0 0 0 / 0.35));
+}
+.mesh::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -600px;
+  background: var(--color-emerald-600);
+  opacity: 0.24;
+  mask: url("/mesh.svg") 0 0 / 600px 100% repeat-x;
+  animation: mesh-drift 120s linear infinite;
+}
+html.dark .mesh::before { opacity: 0.18; }
+@keyframes mesh-drift { to { transform: translateX(600px); } }
+@media (prefers-reduced-motion: reduce) { .mesh::before { animation: none; } }
 
 /* What I said: pale green in light mode, so black text on it is very easy to read; in dark, a deep muted gold, the highlight yellow turned down
    so a screen full of bubbles is easy on the eyes. The quiet text inside is warmed to stay readable.
@@ -299,9 +338,46 @@ html[data-theme="default"] .app-tab:hover { --tab-fill: var(--bar-chip-hover); }
 .view-back-enter-from,
 .view-forward-leave-to { opacity: 0; transform: translateX(-0.625rem); }
 
-/* A screen that replaces another in place (the Manage sections) eases in. */
+/* The header's full note eases in. */
 .view-in { animation: view-in 0.16s ease; }
 @keyframes view-in { from { opacity: 0; transform: translateY(0.25rem); } }
+
+/* The sign-in page's tagline: the old line leaves upward and the next one rises into its place. */
+.tagline-enter-active, .tagline-leave-active { transition: opacity 0.3s ease, transform 0.3s ease; }
+.tagline-enter-from { opacity: 0; transform: translateY(0.75rem); }
+.tagline-leave-to { opacity: 0; transform: translateY(-0.75rem); }
+
+/* The sign-in page's megaphone draws back, shouts and settles, pivoting on the bubble's tail. The delay
+   lets the old tagline leave first. */
+.shout-mark { transform-origin: 20% 90%; animation: shout 0.8s ease-in-out 0.3s; }
+@keyframes shout {
+  15% { transform: rotate(4deg) scale(0.93); }
+  35% { transform: rotate(-7deg) scale(1.1); }
+  50% { transform: rotate(4deg) scale(1.05); }
+  65% { transform: rotate(-3deg) scale(1.02); }
+  80% { transform: rotate(1deg); }
+}
+
+/* Three sound waves follow the shout, one after another, in the mode's accent. */
+.shout-waves path { fill: var(--color-emerald-400); opacity: 0; animation: shout-wave 1s ease-out 0.5s; }
+.shout-waves path:nth-child(2) { animation-delay: 0.68s; }
+.shout-waves path:nth-child(3) { animation-delay: 0.86s; }
+@keyframes shout-wave {
+  0% { opacity: 0; transform: scale(1); } /* already clear of the megaphone at its biggest */
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+
+/* The sign-up page's seats box has its own minus and plus buttons. */
+input.seats { appearance: textfield; }
+input.seats::-webkit-inner-spin-button { appearance: none; }
+
+/* The sign-in page's card grows and shrinks evenly. */
+.auth-glide { transition: height 0.24s ease; }
+/* Between signing in and signing up, what the card holds just fades out and in. */
+.card-fade-leave-active { transition: opacity 0.14s ease; }
+.card-fade-enter-active { transition: opacity 0.22s ease; }
+.card-fade-enter-from, .card-fade-leave-to { opacity: 0; }
 
 /* Theme overlays: pure CSS particles, behind the content, ignoring clicks. */
 .theme-overlay {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+import { vKeepScroll } from "../lib/keepScroll";
 import { ArrowDown, ImagePlus, Send, Smile, X } from "lucide-vue-next";
 import EmptyState from "./ui/EmptyState.vue";
 import MegaphoneIcon from "./ui/MegaphoneIcon.vue";
@@ -8,6 +9,7 @@ import GroupAvatar from "./GroupAvatar.vue";
 import EmojiGifPicker from "./EmojiGifPicker.vue";
 import { supabase, type Profile } from "../lib/supabase";
 import { dayLabel, type ChatGroup, type ChatMessage } from "../lib/thread";
+import { SUPPORT } from "../lib/outside";
 import UserAvatar from "./UserAvatar.vue";
 import MessageBubble from "./MessageBubble.vue";
 import MessageInfo from "./MessageInfo.vue";
@@ -26,6 +28,7 @@ const props = defineProps<{
   online: Set<string>;
   messages: ChatMessage[];
   canSend: boolean;
+  support?: string; // the id of "Shout support"
   // "Load earlier messages" button: shown when older history may exist; loading while it is fetched.
   canEarlier?: boolean;
   loadingEarlier?: boolean;
@@ -53,9 +56,11 @@ const infoMsg = computed(() => props.messages.find((m) => m.key === infoKey.valu
 
 const memberOnline = computed(() => props.group?.members.filter((m) => props.online.has(m)).length ?? 0);
 const isOnline = computed(() => (props.user ? props.online.has(props.user.id) : memberOnline.value > 0));
+// Someone reached as support, or from another organization, is labelled with that instead of being "offline".
+const label = computed(() => (props.user?.id === props.support ? SUPPORT : props.user?.org_name));
 const subtitle = computed(() =>
   props.user
-    ? isOnline.value ? "online" : "offline"
+    ? label.value ? (isOnline.value ? `${label.value} · online` : label.value) : isOnline.value ? "online" : "offline"
     : `${memberOnline.value} of ${props.group?.members.length ?? 0} online`);
 // The message box stays where it is when sending isn't possible, and says why.
 const placeholder = computed(() =>
@@ -298,8 +303,6 @@ watch(() => [chatKey.value, items.value.length, items.value[0]?.m.key, items.val
       else hasNew.value = true;
     }
   });
-// Switching header tabs re-attaches this view with its scroll position reset.
-onActivated(toBottom);
 watch(() => [props.user?.id, props.group?.id], () => { infoKey.value = null; showInfo.value = false; toBottom(); }, { immediate: true });
 
 // Pressing anywhere outside the emoji/GIF panel (and its button) closes it. The button is excluded so
@@ -332,7 +335,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
         </button>
       </header>
 
-      <div ref="scroller" data-thread class="min-h-0 flex-1 overflow-auto wallpaper px-[clamp(1.75rem,5%,4rem)] pb-3 pt-1"
+      <div ref="scroller" v-keep-scroll.end data-thread class="min-h-0 flex-1 overflow-auto wallpaper px-[clamp(1.75rem,5%,4rem)] pb-3 pt-1"
         @scroll="updateAtBottom" @load.capture="onMediaLoad">
         <div v-if="canEarlier" class="flex justify-center pt-2">
           <button type="button" :disabled="loadingEarlier" @click="loadEarlier"
@@ -425,7 +428,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutsidePress
 
     <!-- Who this chat is with: one person's profile, or the group's members split into online and offline. -->
     <Transition name="side-panel">
-      <UserInfoPanel v-if="showInfo && user" :user="user" :online="online.has(user.id)" @close="showInfo = false" />
+      <UserInfoPanel v-if="showInfo && user" :user="user" :online="online.has(user.id)" :can-mute="me.role === 'developer' && !!user.org_name" @close="showInfo = false" />
       <GroupMembersPanel v-else-if="showInfo && group" :group="group" :me="me" :people="people" :online="online"
         @close="showInfo = false" @photo="(url) => emit('groupPhoto', group!.id, url)" @rename="(name) => emit('groupRename', group!.id, name)" />
     </Transition>

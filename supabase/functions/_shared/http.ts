@@ -1,16 +1,16 @@
 // Small helpers shared by the Edge Functions: JSON replies, CORS, and who is calling.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-// The sign-up page calls create-checkout from the browser, so it needs CORS. SITE_URL is the page's
-// own address (no trailing slash); every other origin is refused, except localhost for testing.
-// The desktop app's functions (manage-members, billing-portal) are called with a signed-in user's token,
-// which is the real protection, so they accept any origin.
+// create-checkout is called before anyone is signed in, so it answers only the desktop app (and localhost,
+// for testing): other websites are refused. The other functions (manage-members, billing-portal) are called
+// with a signed-in user's token, which is the real protection, so they accept any origin.
+const APP_ORIGIN = /^(https?:\/\/tauri\.localhost|tauri:\/\/localhost|http:\/\/localhost(:\d+)?)$/;
+
 export function corsHeaders(req: Request, strict: boolean): HeadersInit {
   const origin = req.headers.get("origin") ?? "";
-  const site = Deno.env.get("SITE_URL") ?? "";
-  const allowed = !strict || origin === site || /^http:\/\/localhost(:\d+)?$/.test(origin);
+  const allowed = !strict || APP_ORIGIN.test(origin);
   return {
-    "Access-Control-Allow-Origin": allowed ? (strict ? origin : "*") : site,
+    "Access-Control-Allow-Origin": allowed ? (strict ? origin : "*") : "null",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",

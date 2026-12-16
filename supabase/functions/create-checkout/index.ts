@@ -1,16 +1,19 @@
-// Called by the sign-up page (web/). Checks the form, remembers it as a pending sign-up (with only a
-// bcrypt hash of the password), and returns the link to Stripe's hosted payment page.
+// Called by the app's "Create your organization" form. Checks the form, remembers it as a pending sign-up
+// (with only a bcrypt hash of the password), and returns the link to Stripe's hosted payment page.
 // Nothing becomes an organization or an account here: that happens in stripe-webhook, after payment.
 //
-// Deploy WITHOUT the JWT check (visitors are not signed in):
+// Deploy WITHOUT the JWT check (nobody is signed in yet):
 //   supabase functions deploy create-checkout --no-verify-jwt
 import Stripe from "npm:stripe@18";
 import bcrypt from "npm:bcryptjs@2";
 import { preflight, reply, serviceClient } from "../_shared/http.ts";
+import { usernameTaken } from "../_shared/accounts.ts";
 import { EMAIL_RE, USERNAME_RE, isReserved, normalizeUsername, passwordProblem, slugify } from "../_shared/rules.ts";
 
+const MIN_SEATS = 5; // the app's form says the same (src/lib/signup.ts)
 const MAX_SEATS = 500;
 const PER_IP_PER_HOUR = 6;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req) => {
   const strict = true;
@@ -32,7 +35,7 @@ Deno.serve(async (req) => {
   const email = String(b.billing_email ?? "").trim().toLowerCase();
   const seats = Math.floor(Number(b.seats));
 
-  // The page checks these too; this is the check that counts.
+  // The app checks these too; this is the check that counts.
   const field = (name: string, error: string) => reply(req, { error, field: name }, 400, strict);
   if (orgName.length < 2 || orgName.length > 80) return field("org_name", "Organization name: 2 to 80 characters.");
   if (fullName.length < 2 || fullName.length > 80) return field("full_name", "Your name: 2 to 80 characters.");
@@ -41,7 +44,7 @@ Deno.serve(async (req) => {
   const problem = passwordProblem(password, username);
   if (problem) return field("password", problem);
   if (!EMAIL_RE.test(email)) return field("billing_email", "Enter a valid email for receipts.");
-  if (!Number.isFinite(seats) || seats < 1 || seats > MAX_SEATS) return field("seats", `Seats: 1 to ${MAX_SEATS}.`);
+  if (!Number.isFinite(seats) || seats < MIN_SEATS || seats > MAX_SEATS) return field("seats", `${MIN_SEATS} to ${MAX_SEATS} people.`);
 
   const db = serviceClient();
   const since = new Date(Date.now() - 48 * 3600_000).toISOString();
@@ -54,12 +57,35 @@ Deno.serve(async (req) => {
     if ((count ?? 0) >= PER_IP_PER_HOUR) return reply(req, { error: "Too many attempts. Try again in an hour." }, 429, strict);
   }
 
-  // Username free? (Final say is the unique index when the account is created.)
-  const [taken, reserved] = await Promise.all([
-    db.from("profiles").select("id", { head: true, count: "exact" }).eq("username", username),
-    db.from("pending_signups").select("id", { head: true, count: "exact" }).eq("username", username).gt("created_at", since),
-  ]);
-  if ((taken.count ?? 0) + (reserved.count ?? 0) > 0) return field("username", "That username is taken. Choose another.");
+  const stripe = new Stripe(stripeKey, { httpClient: Stripe.createFetchHttpClient() });
+
+  // The same person trying again (they backed out of the payment page, or changed a detail): their earlier
+  // unpaid sign-up is replaced, so it does not hold their own username. Only the computer that started it
+  // knows its id. Its payment page is closed first, so it can't be paid as well.
+  const previous = String(b.previous ?? "");
+  if (UUID_RE.test(previous)) {
+    const { data: old } = await db.from("pending_signups").select("stripe_session_id").eq("id", previous).maybeSingle();
+    if (old) {
+      if (old.stripe_session_id) {
+        try {
+          const session = await stripe.checkout.sessions.retrieve(old.stripe_session_id);
+          if (session.status === "complete") {
+            return reply(req, { error: "That payment already went through. Wait a few seconds, then sign in." }, 409, strict);
+          }
+          if (session.status === "open") await stripe.checkout.sessions.expire(session.id);
+        } catch (e) {
+          // A page Stripe no longer knows (the keys were changed) cannot be paid, so it can be replaced.
+          if ((e as { code?: string }).code !== "resource_missing") {
+            console.error("Could not close the earlier payment page", e);
+            return reply(req, { error: "Could not start the payment. Try again." }, 502, strict);
+          }
+        }
+      }
+      await db.from("pending_signups").delete().eq("id", previous);
+    }
+  }
+
+  if (await usernameTaken(db, username)) return field("username", "That username is taken. Choose another.");
 
   // Organization code: slug of the name, with a number added if it exists.
   let slug = slugify(orgName);
@@ -82,10 +108,9 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const stripe = new Stripe(stripeKey, { httpClient: Stripe.createFetchHttpClient() });
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
-      line_items: [{ price, quantity: seats, adjustable_quantity: { enabled: true, minimum: 1, maximum: MAX_SEATS } }],
+      line_items: [{ price, quantity: seats, adjustable_quantity: { enabled: true, minimum: MIN_SEATS, maximum: MAX_SEATS } }],
       customer_email: email,
       client_reference_id: pending.id,
       metadata: { pending_id: pending.id },
@@ -94,7 +119,7 @@ Deno.serve(async (req) => {
       cancel_url: `${site}/cancelled.html`,
     });
     await db.from("pending_signups").update({ stripe_session_id: session.id }).eq("id", pending.id);
-    return reply(req, { url: session.url }, 200, strict);
+    return reply(req, { url: session.url, id: pending.id }, 200, strict);
   } catch (e) {
     console.error("Stripe checkout failed", e);
     await db.from("pending_signups").delete().eq("id", pending.id);

@@ -3,55 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Set up your team on Shout</title>
+  <meta name="color-scheme" content="light dark" />
+  <title>Shout</title>
+  <link rel="icon" href="shout.svg" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <main class="card">
-    <h1>Set up your team on Shout</h1>
-    <p class="lead">Create your organization, choose your own sign-in, then pay securely with Stripe. You will add your people from inside the app.</p>
-
-    <form id="form" novalidate autocomplete="off">
-      <label for="org_name">Organization name</label>
-      <input id="org_name" name="org_name" maxlength="80" required placeholder="e.g. Acme Dental Clinic" />
-      <p class="err" data-for="org_name"></p>
-
-      <label for="full_name">Your full name</label>
-      <input id="full_name" name="full_name" maxlength="80" required autocomplete="name" />
-      <p class="err" data-for="full_name"></p>
-
-      <label for="username">Your username</label>
-      <input id="username" name="username" maxlength="30" required autocapitalize="none" spellcheck="false" autocomplete="username" />
-      <p class="hint">3 to 30 letters, digits, dots, dashes or underscores. This is what you type to sign in.</p>
-      <p class="err" data-for="username"></p>
-
-      <label for="password">Your password</label>
-      <div class="pw">
-        <input id="password" name="password" type="password" required autocomplete="new-password" spellcheck="false" />
-        <button type="button" id="toggle" aria-label="Show password">Show</button>
-      </div>
-      <p class="hint">At least 8 characters. Nobody, including us, can read it later.</p>
-      <p class="err" data-for="password"></p>
-
-      <div class="row">
-        <div>
-          <label for="seats">People (seats)</label>
-          <input id="seats" name="seats" type="number" min="1" max="500" value="10" required inputmode="numeric" />
-          <p class="err" data-for="seats"></p>
-        </div>
-        <div>
-          <label for="billing_email">Email for receipts</label>
-          <input id="billing_email" name="billing_email" type="email" required autocomplete="email" />
-          <p class="err" data-for="billing_email"></p>
-        </div>
-      </div>
-
-      <div class="alert" id="alert" role="alert" hidden></div>
-      <button class="go" id="go" type="submit">Continue to payment</button>
-      <p class="fine">You will see the price on the next page, before you pay. You can change seats or cancel any time.</p>
-    </form>
+    <img class="logo" src="shout.svg" alt="Shout" width="88" height="88" />
+    <h1>Shout</h1>
+    <p class="lead">You can close this tab.</p>
+    <a class="button" href="https://github.com/itsolutionsurveworks/shout/releases/latest">Download Shout for Windows</a>
   </main>
-  <script src="config.js"></script>
-  <script src="app.js"></script>
 </body>
 </html>

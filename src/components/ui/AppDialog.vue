@@ -4,7 +4,8 @@ import { X } from "lucide-vue-next";
 import { useDialog } from "../../lib/dismiss";
 
 // The shared modal shell. Esc and clicking the backdrop close it; see useDialog for focus handling.
-const props = withDefaults(defineProps<{ open: boolean; title: string; size?: "sm" | "md" | "lg" }>(), { size: "md" });
+// closable false: no ✕, for something that must not be lost by accident (the parent ignores `close`).
+const props = withDefaults(defineProps<{ open: boolean; title: string; size?: "sm" | "md" | "lg"; closable?: boolean }>(), { size: "md", closable: true });
 const emit = defineEmits<{ close: [] }>();
 
 const panel = ref<HTMLElement | null>(null);
@@ -22,7 +23,7 @@ useDialog(panel, () => props.open, () => emit("close"));
           :class="widths[size]">
           <div class="mb-4 flex items-center justify-between gap-3">
             <h2 class="min-w-0 text-base font-semibold">{{ title }}</h2>
-            <button type="button" class="-mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-slate-100 hover:text-ink"
+            <button v-if="closable" type="button" class="-mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-slate-100 hover:text-ink"
               aria-label="Close" title="Close" @click="emit('close')"><X class="h-4 w-4" /></button>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto"><slot /></div>

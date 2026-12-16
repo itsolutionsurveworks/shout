@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
+import { vKeepScroll } from "../../lib/keepScroll";
+import { onLogChange } from "../../lib/auditLog";
 import { supabase, type Profile } from "../../lib/supabase";
 import { chatTime, shortDate, type ChatMessage } from "../../lib/thread";
 import { previewText } from "../../lib/media";
@@ -140,10 +142,20 @@ async function loadOlder() {
   if (scroller.value && selected.value === c.key) scroller.value.scrollTop = scroller.value.scrollHeight - fromBottom;
 }
 
+// A shout seen after its older page was fetched: the pushed row brings the new status.
+onBeforeUnmount(onLogChange((row) => {
+  for (const o of Object.values(older.value)) {
+    const i = o.rows.findIndex((r) => r.id === row.id);
+    if (i >= 0) o.rows[i] = { ...o.rows[i], status: row.status, acknowledged_at: row.acknowledged_at };
+  }
+}));
+
 // ---- Who has seen a group shout ---------------------------------------------
 const infoKey = ref<string | null>(null);
 useEscape(() => !!infoKey.value, () => { infoKey.value = null; });
 watch(selected, () => { infoKey.value = null; failed.value = ""; });
+// The panel is teleported out of this view, so it would stay on screen after leaving.
+onDeactivated(() => { infoKey.value = null; });
 const info = computed(() => current.value?.entries.find((e) => e.key === infoKey.value) ?? null);
 const infoMembers = computed(() => (current.value?.kind === "group" ? groupOf(current.value)?.members : [])?.filter((id) => id !== info.value?.senderId) ?? []);
 
@@ -155,9 +167,16 @@ function moveFocus(e: KeyboardEvent, step: number) {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1">
+  <!-- Nothing at all to list: one message in the middle of the page, not in the narrow column. -->
+  <div v-if="!shown.length" data-conversations class="flex min-h-0 flex-1 flex-col">
+    <LoadingRows v-if="loading || searching" />
+    <EmptyState v-else :icon="matches ? SearchX : ScrollText" large :title="matches ? 'No shouts match' : 'No shouts yet'"
+      :hint="matches ? 'Try another word or name.' : 'Every shout sent here is listed, with who saw it and when.'" />
+  </div>
+
+  <div v-else class="flex min-h-0 flex-1">
     <div class="flex w-[290px] shrink-0 flex-col border-r border-line">
-      <div data-conversations class="min-h-0 flex-1 overflow-auto">
+      <div v-keep-scroll data-conversations class="min-h-0 flex-1 overflow-auto">
         <button v-for="c in shown" :key="c.key" type="button" :aria-current="c.key === selected || undefined"
           class="flex w-full items-center gap-2 border-b border-line-soft px-2.5 py-2 text-left hover:bg-slate-50"
           :class="c.key === selected ? 'bg-slate-100 hover:bg-slate-100' : ''" :title="heading(c)"
@@ -177,10 +196,6 @@ function moveFocus(e: KeyboardEvent, step: number) {
             <span class="block truncate text-xs text-ink-muted">{{ previewText(c.last.message) }}</span>
           </span>
         </button>
-        <template v-if="!shown.length">
-          <LoadingRows v-if="loading || searching" />
-          <EmptyState v-else :icon="matches ? SearchX : ScrollText" :title="matches ? 'No shouts match' : 'No shouts found'" />
-        </template>
       </div>
       <div class="shrink-0 border-t border-line p-2">
         <AppButton variant="secondary" size="sm" class="w-full disabled:opacity-40" :disabled="!canLoadMore || loadingMore"
@@ -195,7 +210,7 @@ function moveFocus(e: KeyboardEvent, step: number) {
         <span class="min-w-0 truncate whitespace-pre font-semibold" :title="heading(current)">{{ heading(current) }}</span>
         <span class="shrink-0 text-2xs text-ink-muted">{{ current.entries.length }} {{ current.entries.length === 1 ? "message" : "messages" }}</span>
       </h3>
-      <div ref="scroller" data-audit-thread class="min-h-0 flex-1 overflow-auto wallpaper px-[clamp(1.5rem,4%,3rem)] py-2">
+      <div ref="scroller" v-keep-scroll.end data-audit-thread class="min-h-0 flex-1 overflow-auto wallpaper px-[clamp(1.5rem,4%,3rem)] py-2">
         <div v-if="canLoadOlder || failed" class="flex flex-col items-center gap-1 pb-1">
           <button v-if="canLoadOlder" type="button" :disabled="fetching"
             class="rounded-full bg-surface px-3 py-1 text-xs font-medium text-slate-600 shadow-sm hover:bg-slate-100 disabled:opacity-50"

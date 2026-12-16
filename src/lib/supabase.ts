@@ -44,6 +44,8 @@ export interface Profile {
   // Build the account last ran (reported by report_app_version); null if never reported.
   app_version?: string | null;
   app_version_at?: string | null;
+  // Not stored: set on people shown from outside your own organization (lib/outside.ts).
+  org_name?: string;
 }
 
 // Plans and organizations (supabase/organizations.sql). A null limit means "no limit".
@@ -61,11 +63,19 @@ export interface Organization {
   id: string;
   name: string;
   slug: string;
+  // Set by a paid sign-up: the organization has a subscription.
+  billing_email?: string | null;
   plan_key: string;
   seat_limit_override: number | null;
   status: OrgStatus;
   grace_ends_at: string | null;
   trial_ends_at: string | null;
+  // Set by a developer: no shouting until lifted. Separate from payment, so a payment does not lift it.
+  suspended_at?: string | null;
+  // A developer's settings for this organization alone (supabase/org_targets.sql); null means everyone's.
+  header_message?: string | null;
+  theme_key?: string | null;
+  pushed_at?: string | null;
 }
 
 export interface QuickShout {
@@ -88,7 +98,8 @@ export interface Notification {
   acknowledged_at: string | null;
 }
 
-// Only the email is remembered for pre-filling the sign-in form. The password is never stored.
+// The username is remembered for pre-filling the sign-in form. The password is kept only when asked for
+// ("Remember me"), by Windows and not by this app (lib/remember.ts).
 export const REMEMBERED_EMAIL_KEY = "shout.rememberedEmail";
 
 // Session persists in the WebView's localStorage (survives restarts) and stays signed in

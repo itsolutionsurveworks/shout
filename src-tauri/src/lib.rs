@@ -35,6 +35,31 @@ fn app_ready(app: tauri::AppHandle) {
     reveal(&app);
 }
 
+// "Remember me": the password goes into Windows Credential Manager, under "Shout" and the username
+// (src/lib/remember.ts). Windows keeps it encrypted for this Windows account.
+fn login_entry(username: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new("Shout", username).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_login(username: String, password: String) -> Result<(), String> {
+    login_entry(&username)?.set_password(&password).map_err(|e| e.to_string())
+}
+
+// Nothing saved, and a store that can't be read, both mean: type it.
+#[tauri::command]
+fn read_login(username: String) -> Option<String> {
+    login_entry(&username).ok()?.get_password().ok()
+}
+
+#[tauri::command]
+fn forget_login(username: String) -> Result<(), String> {
+    match login_entry(&username)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 fn show_main(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -53,12 +78,15 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // Opens Stripe's pages in the default browser (which addresses: capabilities/default.json).
+        // Its catching of link clicks is off: links are opened from code only.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec![HIDDEN_ARG]),
         ))
         .manage(Revealed::default())
-        .invoke_handler(tauri::generate_handler![app_ready])
+        .invoke_handler(tauri::generate_handler![app_ready, save_login, read_login, forget_login])
         .setup(|app| {
             // Start with Windows sign-in so the app is already listening when the PC is on.
             // Re-enabled on every launch so the startup entry follows the installed location.

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="190" height="190" viewBox="0 0 190 190">
+<!-- One tile of the pattern behind conversations and on the sign-in panel (see .wallpaper in src/style.css).
+     doodles-ink.svg and doodles-light.svg are the same drawing in two colors. -->
+<g fill="none" stroke="#fff" stroke-opacity="0.055" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <!-- our megaphone (brand/shout-icon.svg), as a line drawing -->
+  <g transform="translate(27 31) scale(0.115) rotate(-18)" stroke-width="14">
+    <path d="M-62-34C-14-40 40-66 84-106V106C40 66-14 40-62 34Z" />
+    <ellipse cx="96" cy="0" rx="32" ry="110" />
+    <rect x="-108" y="-38" width="32" height="76" rx="16" />
+    <path d="M-52 38C-50 80-52 90-60 100C-66 118-44 130-30 116C-14 100-6 78-4 46M150 0h48M140-70l40-28M140 70l40 28" />
+  </g>
+  <!-- speech bubble -->
+  <g transform="translate(108 12) rotate(9 16 12)">
+    <path d="M6 1h20a5 5 0 0 1 5 5v9a5 5 0 0 1-5 5H13l-7 6v-6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5z" />
+    <path d="M9 10.5h.1M16 10.5h.1M23 10.5h.1" stroke-width="3" />
+  </g>
+  <!-- sound waves -->
+  <path transform="translate(66 68) rotate(-8)" d="M2 8q5 7 0 14M10 3q9 12 0 24M18-2q13 17 0 34" />
+  <!-- bell -->
+  <g transform="translate(20 116) rotate(13 12 13)">
+    <path d="M3 19c3-3 3-6 3-9a6.5 6.5 0 0 1 13 0c0 3 0 6 3 9z" />
+    <path d="M10 23a3 3 0 0 0 5 0M12.500 3.500V1" />
+  </g>
+  <!-- paper plane -->
+  <path transform="translate(112 130) rotate(-6 16 14)" d="M1 12 31 1 21 28l-7-10zM14 18 31 1" />
+  <!-- exclamation mark -->
+  <path transform="translate(158 74) rotate(14)" d="M5 2v15M5 25h.1" stroke-width="3" />
+  <!-- little bursts and dots -->
+  <path d="M84 24v10M79 29h10M162 162v8M158 166h8M76 160v8M72 164h8" />
+  <path d="M48 84h.1M140 98h.1M96 112h.1M176 40h.1M10 176h.1M58 46h.1" stroke-width="4" />
+</g>
+</svg>

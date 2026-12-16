@@ -3,7 +3,11 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
-import { isAdminRole, listen, supabase, type HeaderMessage, type Profile } from "./lib/supabase";
+import { isAdminRole, supabase, type HeaderMessage, type Profile } from "./lib/supabase";
+import { live } from "./lib/live";
+import { forgetResources } from "./lib/resource";
+import { forgetAuditLog } from "./lib/auditLog";
+import { forgetGifs } from "./lib/media";
 import { onlineIds, startPresence, stopPresence } from "./lib/presence";
 import { startDirectory, stopDirectory } from "./lib/directory";
 import { room, org, startOrgLive, stopOrgLive } from "./lib/org";
@@ -25,8 +29,11 @@ import WhatsNew from "./components/WhatsNew.vue";
 import VersionLine from "./components/VersionLine.vue";
 import HeaderNotice from "./components/HeaderNotice.vue";
 import FeatureRequestDialog from "./components/FeatureRequestDialog.vue";
+import SupportDialog from "./components/SupportDialog.vue";
+import { chatRequest, forgetOutside, loadSupport, supportCards } from "./lib/outside";
+import { forgetAdding } from "./lib/members";
 import AppButton from "./components/ui/AppButton.vue";
-import { Check, ChevronDown, Lightbulb, LogOut, RotateCw, Settings, Sparkles, UserRoundPen, Users, Moon, Sun } from "lucide-vue-next";
+import { Check, ChevronDown, LifeBuoy, Lightbulb, LogOut, RotateCw, Settings, Sparkles, UserRoundPen, Users, Moon, Sun } from "lucide-vue-next";
 import { isDark, toggleAppearance } from "./lib/appearance";
 
 // The "alert" window is a small frameless popup that shows only the shout modal.
@@ -71,6 +78,12 @@ async function loadHeaderMessage() {
   return null;
 }
 
+// An organization may have its own message (supabase/org_targets.sql): null is everyone's, "" shows none.
+const shownHeader = computed<HeaderMessage | null>(() => {
+  const own = org.value?.header_message;
+  return own == null ? headerMessage.value : { message: own, enabled: own !== "" };
+});
+
 // The top bar says something only when there is something to say, highest priority first:
 // server unreachable > update downloading or installing > update failed > refresh failed > header message.
 // A routine update check and a routine refresh show only as the spinning refresh button.
@@ -87,20 +100,21 @@ const notice = computed<{ text: string; tone: "message" | "busy" | "error"; acti
   if (refreshState.value === "error") return { text: "Refresh failed. Try again.", tone: "error" };
   const plan = planNotice();
   if (plan) return plan;
-  if (headerMessage.value?.enabled && headerMessage.value.message) return { text: headerMessage.value.message, tone: "message" };
+  if (shownHeader.value?.enabled && shownHeader.value.message) return { text: shownHeader.value.message, tone: "message" };
   return null;
 });
 // Everyone in an organization hears about a plan problem, not only its admins.
 function planNotice(): { text: string; tone: "error" } | null {
   const o = org.value;
   if (!o || me.value?.role === "developer") return null;
+  if (o.suspended_at) return { text: "Your organization is suspended. Shouting is off.", tone: "error" };
   if (o.status === "canceled") return { text: "Your organization's plan was canceled. Shouting is off.", tone: "error" };
   if (room.value.shoutingBlocked) return { text: "Your organization's payment is overdue. Shouting is paused.", tone: "error" };
   if (o.status === "past_due") return { text: "Your organization's payment is overdue. Tell your administrator.", tone: "error" };
   return null;
 }
 // The sign-in page has no use for the shared message, only for updates and problems.
-const signInNotice = computed(() => (notice.value?.text === headerMessage.value?.message ? null : notice.value));
+const signInNotice = computed(() => (notice.value?.text === shownHeader.value?.message ? null : notice.value));
 
 const timeFormat: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" };
 const refreshTitle = computed(() => {
@@ -112,11 +126,16 @@ const refreshTitle = computed(() => {
 // App theme (seasonal/occasion colors). Set by developers in the Dev panel; applied to everyone live.
 // Cached, so the last theme is applied straight away on launch (setTheme validates the stored value).
 const themeKey = cached<ThemeKey>("theme", "default");
-const themeBadge = computed(() => THEMES[themeKey.value].badge);
-const themeOverlay = computed(() => THEMES[themeKey.value].overlay);
+// The organization's own theme, when it has one, otherwise everyone's (`themeKey`).
+const shownTheme = computed<ThemeKey>(() => {
+  const own = org.value?.theme_key;
+  return isThemeKey(own) ? own : isThemeKey(themeKey.value) ? themeKey.value : "default";
+});
+watch(shownTheme, applyTheme, { immediate: true });
+const themeBadge = computed(() => THEMES[shownTheme.value].badge);
+const themeOverlay = computed(() => THEMES[shownTheme.value].overlay);
 function setTheme(value: unknown) {
   themeKey.value = isThemeKey(value) ? value : "default";
-  applyTheme(themeKey.value);
 }
 async function loadTheme() {
   const { data, error } = await supabase.from("app_theme").select("theme_key").eq("id", 1).single();
@@ -125,10 +144,11 @@ async function loadTheme() {
   markFetched("theme"); // changes also arrive live over Realtime, so this only covers missed events
   return null;
 }
-let themeChannel: ReturnType<typeof supabase.channel> | null = null;
-let headerChannel: ReturnType<typeof supabase.channel> | null = null;
-let updateChannel: ReturnType<typeof supabase.channel> | null = null;
-let profileChannel: ReturnType<typeof supabase.channel> | null = null;
+// Live connections (lib/live.ts): each call closes one.
+let offTheme: (() => void) | undefined;
+let offHeader: (() => void) | undefined;
+let offUpdate: (() => void) | undefined;
+let offProfile: (() => void) | undefined;
 
 async function loadProfile(userId: string | null) {
   if (!userId) {
@@ -136,7 +156,7 @@ async function loadProfile(userId: string | null) {
     me.value = null;
     // Signed out: nothing signed-in may stay on disk.
     cachedProfile.value = null;
-    clearCache();
+    forget();
     return null;
   }
   const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
@@ -215,6 +235,13 @@ watch(loading, (still) => { if (!still && shown) void nextTick(() => endBoot(tru
 const menuButton = ref<HTMLButtonElement | null>(null);
 const showWhatsNew = ref(false);
 const showRequest = ref(false);
+const showSupport = ref(false);
+// "Shout support" is the developer, listed for everyone but developers themselves. There is none until the
+// database has it (supabase/dev_powers.sql).
+const support = computed(() => (me.value && me.value.role !== "developer" ? supportCards.value.find((c) => c.id !== me.value!.id) ?? null : null));
+watch(() => [me.value?.id, me.value?.org_id] as const, ([id]) => { if (id && !isAlertWindow) void loadSupport(); }, { immediate: true });
+// "Shout" beside someone in Organizations: their chat is on the People tab.
+watch(chatRequest, (person) => { if (person) tab.value = "people"; }, { flush: "sync" });
 // Closing the menu would drop keyboard focus, so it goes back to the button that opened it.
 function fromMenu(open: () => void) {
   menuOpen.value = false;
@@ -224,10 +251,10 @@ function fromMenu(open: () => void) {
 
 // My own name, role or photo changed (by an admin, or on another computer): apply it straight away.
 watch(() => me.value?.id, (id) => {
-  if (profileChannel) void supabase.removeChannel(profileChannel);
-  profileChannel = null;
+  offProfile?.();
+  offProfile = undefined;
   if (!id || isAlertWindow) return;
-  profileChannel = supabase.channel(`profile-${id}`)
+  offProfile = live(`profile-${id}`, (ch) => ch
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${id}` },
       (payload) => {
         if (me.value?.id !== id) return;
@@ -239,17 +266,23 @@ watch(() => me.value?.id, (id) => {
     .on("postgres_changes", { event: "DELETE", schema: "public", table: "profiles" },
       (payload) => {
         if (me.value?.id === id && (payload.old as { id?: string }).id === id) void signOutBecause("Your account was removed. Ask your administrator.");
-      });
-  listen(profileChannel);
+      }),
+  (again) => { if (again) void loadProfile(id); });
 }, { immediate: true });
 // The people and groups lists, and the organization's plan, stay live for as long as this account is signed in.
 watch(() => [me.value?.id, me.value?.role, me.value?.org_id, me.value?.disabled] as const, () => {
   const m = me.value;
-  if (!m || isAlertWindow || m.disabled) { stopDirectory(!m); stopOrgLive(!m); return; }
+  // The popup window only needs the organization, for its theme.
+  if (isAlertWindow) { if (m && !m.disabled) startOrgLive(m.org_id); else stopOrgLive(false); return; }
+  if (!m || m.disabled) { stopDirectory(!m); stopOrgLive(!m); return; }
   // Receivers have no people list to keep.
   if (m.role === "receiver") stopDirectory(false); else startDirectory(m);
   startOrgLive(m.org_id);
 }, { immediate: true });
+// A developer's "Push update" aimed at this organization alone.
+watch(() => [org.value?.id, org.value?.pushed_at] as const, ([id, at], [wasId, was]) => {
+  if (!isAlertWindow && id && id === wasId && at && at !== was) void checkForUpdates(true);
+});
 // An account that stops being an admin must not be left on a tab it can no longer see.
 watch(() => me.value?.role, (role) => { if (!isAdminRole(role)) tab.value = "people"; });
 
@@ -273,22 +306,23 @@ onMounted(async () => {
         me.value ? loadProfile(me.value.id) : null,
         loadHeaderMessage(),
         loadTheme(),
+        me.value && !isAlertWindow ? loadSupport().then(() => null) : null,
       ]),
     ]);
     const failed = errors.find(Boolean);
     if (failed) throw failed;
   });
   // Theme changes from a developer reach every open window immediately.
-  themeChannel = supabase.channel("app-theme")
+  offTheme = live("app-theme", (ch) => ch
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_theme" },
-      (payload) => setTheme(payload.new.theme_key));
-  listen(themeChannel);
+      (payload) => setTheme(payload.new.theme_key)),
+  (again) => { if (again) void loadTheme(); });
   // The popup window shows no header, so only the main window follows these.
   if (!isAlertWindow) {
-    headerChannel = supabase.channel("app-header")
+    offHeader = live("app-header", (ch) => ch
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "header_message" },
-        (payload) => { headerMessage.value = payload.new as HeaderMessage; markFetched("header"); });
-    listen(headerChannel);
+        (payload) => { headerMessage.value = payload.new as HeaderMessage; markFetched("header"); }),
+    (again) => { if (again) void loadHeaderMessage(); });
     // Catch up on anything missed while the app was hidden, but only once the cached copy has aged.
     offActive = onActive(() => {
       if (!isFresh("header", 30 * MINUTES)) void loadHeaderMessage();
@@ -297,11 +331,11 @@ onMounted(async () => {
       checkIfStale(30 * MINUTES);
     });
     // A developer's "Push update" changes this row; every open app checks for the new release now.
-    updateChannel = supabase.channel("app-update")
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_update" },
-        () => void checkForUpdates(true));
     // A push sent while the connection was down is not delivered later, so look after reconnecting.
-    listen(updateChannel, (status) => { if (status === "SUBSCRIBED") checkIfStale(MINUTES); });
+    offUpdate = live("app-update", (ch) => ch
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "app_update" },
+        () => void checkForUpdates(true)),
+    () => checkIfStale(MINUTES));
   }
   // Paint from the cache first: the saved theme, and the saved profile when it belongs to the stored session.
   // Fresh data then replaces these values as soon as the requests finish.
@@ -357,10 +391,10 @@ onUnmounted(() => {
   offActive?.();
   offResize?.();
   sides.disconnect();
-  if (themeChannel) void supabase.removeChannel(themeChannel);
-  if (headerChannel) void supabase.removeChannel(headerChannel);
-  if (profileChannel) void supabase.removeChannel(profileChannel);
-  if (updateChannel) void supabase.removeChannel(updateChannel);
+  offTheme?.();
+  offHeader?.();
+  offProfile?.();
+  offUpdate?.();
   stopPresence();
   stopUpdateChecks();
 });
@@ -380,6 +414,16 @@ async function onRefreshClick() {
 
 function onAvatarSaved(url: string | null) {
   if (me.value) me.value.avatar_url = url;
+}
+
+// Signing out: nothing of this account's stays, in memory or on this computer.
+function forget() {
+  forgetOutside();
+  forgetAdding();
+  forgetResources();
+  forgetAuditLog();
+  forgetGifs();
+  clearCache();
 }
 
 async function signOutBecause(reason: string) {
@@ -409,7 +453,7 @@ async function logout() {
     me.value = null;
     // Remove this account's cached data so the next sign-in (or another person) never sees it.
     cachedProfile.value = null;
-    clearCache();
+    forget();
   }
 }
 </script>
@@ -496,6 +540,11 @@ async function logout() {
             @click="fromMenu(() => (showWhatsNew = true))">
             <Sparkles class="h-4 w-4 text-ink-muted" /> What's new
           </button>
+          <button v-if="support" role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-100"
+            @click="fromMenu(() => (showSupport = true))">
+            <LifeBuoy class="h-4 w-4 text-ink-muted" /> Shout support
+            <span class="min-w-0 flex-1 truncate text-right text-xs text-ink-muted">{{ support.full_name }}</span>
+          </button>
           <div class="my-1 border-t border-line-soft" />
           <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-red-50"
             @click="menuOpen = false; logout()">
@@ -524,6 +573,7 @@ async function logout() {
     </main>
     <WhatsNew v-model:open="showWhatsNew" />
     <FeatureRequestDialog :open="showRequest" @close="showRequest = false" />
+    <SupportDialog v-if="support" :open="showSupport" :me="me" :contact="support" @close="showSupport = false" />
     <ProfileModal :open="showProfile" :me="me" @close="showProfile = false" @saved="onAvatarSaved" />
   </div>
   </Transition>

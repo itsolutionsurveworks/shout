@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { vKeepScroll } from "../lib/keepScroll";
 import { ChevronDown, MessagesSquare, Radio } from "lucide-vue-next";
 import GroupAvatar from "./GroupAvatar.vue";
 import SearchBox from "./ui/SearchBox.vue";
 import type { Profile } from "../lib/supabase";
+import { SUPPORT } from "../lib/outside";
 import EmptyState from "./ui/EmptyState.vue";
 import LoadingRows from "./ui/LoadingRows.vue";
 import { CloudOff, SearchX, Users } from "lucide-vue-next";
@@ -21,6 +23,8 @@ const props = defineProps<{
   forTarget: (t: ChatTarget) => ChatMessage[];
   loading?: boolean; // the first fetch is still running
   failed?: boolean; // and it did not work
+  pinned?: Profile | null; // "Shout support", listed above everything
+  anytime?: Set<string>; // people who can be shouted while offline
 }>();
 const emit = defineEmits<{ select: [t: ChatTarget] }>();
 
@@ -29,7 +33,7 @@ const filterIcons = { all: MessagesSquare, online: Radio };
 const query = ref("");
 const filter = ref<"all" | "online">("all");
 
-interface Row { target: ChatTarget; name: string; sub: string; user?: Profile; avatar_url?: string | null; last?: ChatMessage; online: boolean }
+interface Row { target: ChatTarget; name: string; sub: string; user?: Profile; avatar_url?: string | null; last?: ChatMessage; online: boolean; anytime?: boolean; tag?: string }
 
 const rows = computed<Row[]>(() => {
   const q = query.value.toLowerCase();
@@ -41,10 +45,11 @@ const rows = computed<Row[]>(() => {
   }
   for (const u of props.people) {
     const t: ChatTarget = { kind: "user", id: u.id };
-    out.push({ target: t, name: u.full_name, sub: u.department, user: u, last: props.forTarget(t).slice(-1)[0], online: props.online.has(u.id) });
+    out.push({ target: t, name: u.full_name, sub: u.department || u.org_name || "", tag: u.org_name, user: u, last: props.forTarget(t).slice(-1)[0],
+      online: props.online.has(u.id), anytime: props.anytime?.has(u.id) });
   }
   return out
-    .filter((r) => !q || r.name.toLowerCase().includes(q) || r.sub.toLowerCase().includes(q))
+    .filter((r) => !q || [r.name, r.sub, r.tag ?? ""].some((s) => s.toLowerCase().includes(q)))
     .filter((r) => filter.value === "all" || r.online)
     // Recent conversations first, then online people, then alphabetical (WhatsApp ordering).
     .sort((a, b) =>
@@ -59,13 +64,21 @@ function fold(key: string) {
   folded.value = folded.value.includes(key) ? folded.value.filter((k) => k !== key) : [...folded.value, key];
   localStorage.setItem(FOLD_KEY, folded.value.join(","));
 }
+// The pinned entry stays put: it is above the sections, and the Online filter does not hide it.
+const support = computed<Row | null>(() => {
+  const u = props.pinned;
+  if (!u || ![SUPPORT, u.full_name].some((s) => s.toLowerCase().includes(query.value.toLowerCase()))) return null;
+  const t: ChatTarget = { kind: "user", id: u.id };
+  return { target: t, name: SUPPORT, sub: u.full_name, user: u, last: props.forTarget(t).slice(-1)[0], online: props.online.has(u.id), anytime: true };
+});
 const sections = computed(() => {
-  if (props.showGroups === false) return [{ key: "people", label: "", rows: rows.value, open: true }];
+  const top = support.value ? [{ key: "support", label: "", rows: [support.value], open: true }] : [];
+  if (props.showGroups === false) return [...top, { key: "people", label: "", rows: rows.value, open: true }];
   // A search shows its matches, folded or not.
   const open = (key: string) => !!query.value || !folded.value.includes(key);
-  return [["group", "groups", "Groups"], ["user", "people", "People"]]
+  return [...top, ...[["group", "groups", "Groups"], ["user", "people", "People"]]
     .map(([kind, key, label]) => ({ key, label, rows: rows.value.filter((r) => r.target.kind === kind), open: open(key) }))
-    .filter((s) => s.rows.length);
+    .filter((s) => s.rows.length)];
 });
 
 // Up and Down move between chats once one of them has focus, across the sections.
@@ -90,7 +103,7 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
       </div>
     </div>
 
-    <div data-chats class="min-h-0 flex-1 overflow-auto">
+    <div v-keep-scroll data-chats class="flex min-h-0 flex-1 flex-col overflow-auto [&>*]:shrink-0">
       <section v-for="s in sections" :key="s.key" :aria-label="s.label || undefined">
       <button v-if="s.label" type="button" :aria-expanded="s.open"
         class="sticky top-0 z-10 flex w-full items-center gap-1.5 border-b border-line-soft bg-surface px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted hover:text-ink"
@@ -106,14 +119,18 @@ const isSel = (r: Row) => props.selected?.kind === r.target.kind && props.select
         class="flex w-full items-center gap-2 border-b border-slate-100 px-2.5 py-2 text-left hover:bg-slate-50"
         :class="isSel(r) ? 'bg-slate-100 hover:bg-slate-100' : ''" :aria-current="isSel(r) || undefined"
         @click="emit('select', r.target)" @keydown.down.prevent="moveFocus($event, 1)" @keydown.up.prevent="moveFocus($event, -1)">
-        <UserAvatar v-if="r.user" :user="r.user" size-class="h-8 w-8" :class="r.online ? '' : 'opacity-50 grayscale'">
-          <span class="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-surface"
+        <UserAvatar v-if="r.user" :user="r.user" size-class="h-8 w-8" :class="r.online || r.anytime ? '' : 'opacity-50 grayscale'">
+          <span v-if="r.online || !r.anytime" class="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-surface"
             :class="r.online ? 'bg-emerald-500' : 'bg-slate-300'" />
         </UserAvatar>
         <GroupAvatar v-else :group="{ id: r.target.id, name: r.name, avatar_url: r.avatar_url }" size-class="h-8 w-8" />
         <span class="min-w-0 flex-1">
           <span class="flex items-baseline justify-between gap-2">
-            <span class="truncate text-sm font-medium" :class="r.user && !r.online ? 'text-ink-muted' : 'text-slate-900'">{{ r.name }}</span>
+            <span class="flex min-w-0 items-baseline gap-1.5">
+              <span class="truncate text-sm font-medium" :class="r.user && !r.online && !r.anytime ? 'text-ink-muted' : 'text-slate-900'">{{ r.name }}</span>
+              <!-- Whose organization, for someone outside mine (the line below says it when there is no message). -->
+              <span v-if="r.tag && r.last" class="max-w-[7rem] shrink-0 truncate rounded bg-slate-100 px-1 text-2xs text-ink-muted">{{ r.tag }}</span>
+            </span>
             <span v-if="r.last" class="shrink-0 text-2xs text-slate-500">{{ chatTime(r.last.created_at) }}</span>
           </span>
           <span class="flex items-center gap-1 text-xs text-slate-500">

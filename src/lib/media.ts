@@ -70,18 +70,34 @@ export const GIPHY_KEY = import.meta.env.VITE_GIPHY_KEY as string | undefined;
 
 export interface Gif { id: string; url: string; preview: string }
 
+// The last searches (and the trending list) are kept a while, so reopening the panel asks nothing.
+const GIF_TTL_MS = 30 * 60_000;
+const GIF_KEPT = 20;
+const found = new Map<string, { at: number; gifs: Gif[] }>();
+const fresh = (q: string) => {
+  const hit = found.get(q.trim().toLowerCase());
+  return hit && Date.now() - hit.at < GIF_TTL_MS ? hit.gifs : null;
+};
+export const trendingGifs = () => fresh("") ?? [];
+export const forgetGifs = () => found.clear(); // signing out
+
 export async function searchGifs(q: string): Promise<Gif[]> {
   if (!GIPHY_KEY) return [];
+  const kept = fresh(q);
+  if (kept) return kept;
   const base = "https://api.giphy.com/v1/gifs";
   const params = `api_key=${GIPHY_KEY}&limit=24&rating=pg`;
   const res = await fetch(q.trim() ? `${base}/search?${params}&q=${encodeURIComponent(q)}` : `${base}/trending?${params}`);
   if (!res.ok) throw new Error("GIF search failed");
   const json = await res.json();
-  return json.data.map((g: any) => ({
+  const gifs: Gif[] = json.data.map((g: any) => ({
     id: g.id,
     url: g.images.downsized.url,
     preview: g.images.fixed_width_small.url,
   }));
+  found.set(q.trim().toLowerCase(), { at: Date.now(), gifs });
+  if (found.size > GIF_KEPT) found.delete(found.keys().next().value!);
+  return gifs;
 }
 
 export type EmojiCategory = { name: string; icon: string; emojis: string[] };

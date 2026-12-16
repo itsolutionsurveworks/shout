@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-import { listen, supabase, type Notification, type Profile } from "../lib/supabase";
+import { supabase, type Notification, type Profile } from "../lib/supabase";
+import { live } from "../lib/live";
 import UserAvatar from "../components/UserAvatar.vue";
 import MessageContent from "../components/MessageContent.vue";
 import { clampShout, maxFor, SHOUT_MAX } from "../lib/limits";
@@ -12,6 +13,7 @@ import { captionOf, gifUrl, imageSize } from "../lib/media";
 import { useEscape } from "../lib/dismiss";
 import { syncAppearance } from "../lib/appearance";
 import { SHOUT_OPEN_KEY } from "../lib/updater";
+import { findPeople } from "../lib/outside";
 
 const props = defineProps<{ me: Profile }>();
 
@@ -92,9 +94,10 @@ const senders = new Map<string, Profile>();
 
 async function loadSender(id: string) {
   if (!senders.has(id)) {
-    const { data, error } = await supabase.from("profiles").select("*").eq("id", id).single();
-    if (error) return console.error("Sender lookup failed", error);
-    senders.set(id, data as Profile);
+    // Also finds a developer in another organization, and names the organization of anyone outside mine.
+    const [found] = await findPeople(props.me, [id]);
+    if (!found) return;
+    senders.set(id, found);
   }
   for (const item of queue.value) if (item.n.sender_id === id) item.sender = senders.get(id)!;
 }
@@ -241,9 +244,6 @@ async function loadPending() {
 
 const CATCH_UP_MS = 180_000; // egress: Realtime is primary, this only recovers dropped events
 let catchUp: ReturnType<typeof setInterval> | undefined;
-let retry: ReturnType<typeof setTimeout> | undefined;
-let stopped = false;
-let retries = 0;
 
 const sentAt = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 function ago(iso: string) {
@@ -254,12 +254,11 @@ function ago(iso: string) {
   return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-// Live inbox. If the socket errors or closes, it is rebuilt after a short delay.
-let channel: ReturnType<typeof supabase.channel> | null = null;
+// Live inbox (lib/live.ts rebuilds it if it closes).
+let offLive: (() => void) | undefined;
 function connect() {
-  if (stopped) return;
   const filter = `recipient_id=eq.${props.me.id}`;
-  const ch = supabase.channel(`inbox-${props.me.id}`)
+  offLive = live(`inbox-${props.me.id}`, (ch) => ch
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter },
       (p) => enqueue(p.new as Notification))
     // Acknowledged on another computer: stop popping up here too.
@@ -267,18 +266,8 @@ function connect() {
       (p) => {
         const n = p.new as Notification;
         if (n.status === "acknowledged" && queue.value.some((item) => item.n.id === n.id)) void dismiss(n.id);
-      });
-  channel = ch;
-  listen(ch, (status) => {
-    if (ch !== channel) return; // a replaced channel reporting that it closed
-    if (status === "SUBSCRIBED") { retries = 0; return loadPending(); } // also re-runs after reconnects
-    if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-      channel = null;
-      supabase.removeChannel(ch);
-      clearTimeout(retry);
-      retry = setTimeout(connect, Math.min(3_000 * 2 ** retries++, 120_000)); // exponential backoff
-    }
-  });
+      }),
+  loadPending); // also re-runs after reconnects
 }
 
 let clock: ReturnType<typeof setInterval> | undefined;
@@ -290,13 +279,11 @@ onMounted(() => {
   catchUp = setInterval(() => loadPending().catch((e) => console.error("Catch-up failed", e)), CATCH_UP_MS);
 });
 onUnmounted(() => {
-  stopped = true;
   clearInterval(clock);
   clearInterval(catchUp);
   offActive?.();
-  clearTimeout(retry);
   stopRepop();
-  if (channel) supabase.removeChannel(channel);
+  offLive?.();
 });
 </script>
 
@@ -322,7 +309,7 @@ onUnmounted(() => {
       <UserAvatar :user="current.sender ?? {}" size-class="h-14 w-14" />
       <div class="min-w-0">
         <h2 class="truncate text-shout-name font-semibold">{{ current.sender?.full_name ?? "Someone" }}</h2>
-        <p class="truncate text-xs text-ink-muted">{{ current.sender?.department }}</p>
+        <p class="truncate text-xs text-ink-muted">{{ current.sender?.org_name || current.sender?.department }}</p>
       </div>
     </div>
 

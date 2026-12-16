@@ -10,8 +10,13 @@ const CACHE_VERSION = "v3";
 const PREFIX = `oas-cache:${CACHE_VERSION}:`;
 const SAVE_DELAY_MS = 300;
 
+// No longer saved: every organization's people and names are now kept in memory only (lib/outside.ts).
+const RETIRED = ["dev:people", "dev:orgs", "fetched:dev:people"];
+// Can be fetched again, so these make room when the store is full. Largest first.
+const DISPOSABLE = ["admin:logs", "outsiders", "directory:people"];
+
 for (const k of Object.keys(localStorage)) {
-  if (k.startsWith("oas-cache:") && !k.startsWith(PREFIX)) localStorage.removeItem(k);
+  if (k.startsWith("oas-cache:") && (!k.startsWith(PREFIX) || RETIRED.includes(k.slice(PREFIX.length)))) localStorage.removeItem(k);
 }
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -26,11 +31,24 @@ function read<T>(key: string, fallback: T): T {
 }
 
 function write(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (e) {
-    // Quota exceeded or storage unavailable: keep working with in-memory data only.
-    console.warn("Cache write failed", key, e);
+  const text = JSON.stringify(value);
+  const others = DISPOSABLE.map((name) => PREFIX + name).filter((k) => k !== key)
+    .sort((a, b) => (localStorage.getItem(b)?.length ?? 0) - (localStorage.getItem(a)?.length ?? 0));
+  for (;;) {
+    try {
+      localStorage.setItem(key, text);
+      return;
+    } catch (e) {
+      const next = others.shift();
+      if (!next) {
+        // Still no room, or no storage at all: keep working with the data in memory.
+        console.warn("Cache write failed", key, e);
+        return;
+      }
+      // Its "fetched" mark goes too, so it is read again and not taken for current.
+      localStorage.removeItem(next);
+      localStorage.removeItem(FETCHED_PREFIX + next.slice(PREFIX.length));
+    }
   }
 }
 

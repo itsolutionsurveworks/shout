@@ -23,6 +23,10 @@
     "core:window:allow-current-monitor",
     "core:window:allow-set-theme",
     "updater:default",
-    "process:allow-restart"
+    "process:allow-restart",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://checkout.stripe.com/*" }, { "url": "https://billing.stripe.com/*" }]
+    }
   ]
 }
