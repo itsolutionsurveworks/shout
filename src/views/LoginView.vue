@@ -8,6 +8,7 @@ import { isDark, toggleAppearance } from "../lib/appearance";
 import { canRemember, forgetPassword, rememberPassword, savedPassword } from "../lib/remember";
 import HeaderNotice from "../components/HeaderNotice.vue";
 import SignUpForm from "../components/SignUpForm.vue";
+import { SIGN_UP_OPEN } from "../lib/signup";
 import JoinForm from "../components/JoinForm.vue";
 import VersionLine from "../components/VersionLine.vue";
 import ShoutMark from "../components/ui/ShoutMark.vue";
@@ -191,8 +192,10 @@ async function login() {
           <AuthButton :loading="busy">{{ busy ? "Signing in…" : "Sign in" }}</AuthButton>
           <p class="flex flex-wrap items-center justify-center gap-x-2 border-t border-line pt-3 text-xs text-ink-muted">
             <button type="button" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400" @click="view = 'join'">Join with a code</button>
-            <span aria-hidden="true">·</span>
-            <button type="button" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400" @click="view = 'signup'">Create an organization</button>
+            <template v-if="SIGN_UP_OPEN">
+              <span aria-hidden="true">·</span>
+              <button type="button" class="font-semibold text-emerald-700 hover:underline dark:text-emerald-400" @click="view = 'signup'">Create an organization</button>
+            </template>
           </p>
         </form>
         </Transition>

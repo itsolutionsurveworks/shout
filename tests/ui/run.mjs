@@ -28,13 +28,21 @@ const seconds = (since) => `${((Date.now() - since) / 1000).toFixed(0)} s`;
 if (!only.length) rmSync(shots, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 await build({ logLevel: "error", build: { outDir: `${out}/dist`, emptyOutDir: true } });
+// Sign-up is closed in a normal build (SIGN_UP_OPEN in src/lib/signup.ts). The sections that use its form get a
+// build with it open; everything else runs on the normal one.
+const OPEN_SIGN_UP = ["sign-up", "invite-code"];
+if ((only.length ? only : sections).some((n) => OPEN_SIGN_UP.includes(n))) {
+  process.env.VITE_SIGN_UP = "open";
+  await build({ logLevel: "error", build: { outDir: `${out}/dist-signup`, emptyOutDir: true } });
+  delete process.env.VITE_SIGN_UP;
+}
 console.log(`built in ${seconds(started)}`);
 
 // One section in its own process and browser. Only what failed is printed; the whole log is kept.
 const run = (name) => new Promise((done) => {
   const since = Date.now();
   let log = "";
-  const child = spawn(process.execPath, ["tests/ui/drive.mjs", `${out}/dist`, shots, version, name]);
+  const child = spawn(process.execPath, ["tests/ui/drive.mjs", OPEN_SIGN_UP.includes(name) ? `${out}/dist-signup` : `${out}/dist`, shots, version, name]);
   child.stdout.on("data", (d) => (log += d));
   child.stderr.on("data", (d) => (log += d));
   child.on("close", (code) => {

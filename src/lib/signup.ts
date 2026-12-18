@@ -4,6 +4,10 @@
 import { supabase } from "./supabase";
 import { USERNAME_RE } from "./members";
 
+// Signing up is closed until payments are live: the button is not shown. A build opens it with
+// VITE_SIGN_UP=open (the screen tests do, for the sections that use the form).
+export const SIGN_UP_OPEN = import.meta.env.VITE_SIGN_UP === "open";
+
 export const MIN_SEATS = 5; // create-checkout enforces the same
 export const MAX_SEATS = 500;
 

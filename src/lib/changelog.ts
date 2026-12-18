@@ -1,8 +1,17 @@
 // Release notes shown in the "What's new" window. Add a new entry at the TOP for every release,
 // using the same version as package.json / tauri.conf.json.
+// The biggest news of a release, shown as cards above the lists. `icon` picks one of the pictures in
+// components/ReleaseNotes.vue.
+export interface Highlight {
+  icon: "building" | "image" | "key" | "users";
+  title: string;
+  text: string;
+}
+
 export interface Release {
   version: string;
   date: string; // YYYY-MM-DD
+  highlights?: Highlight[];
   added?: string[];
   changed?: string[];
   fixed?: string[];
@@ -11,6 +20,32 @@ export interface Release {
 export const SIGNATURE = "Regards, [SE/DEV] Vince";
 
 export const CHANGELOG: Release[] = [
+  {
+    version: "0.1.21",
+    date: "2026-12-18",
+    highlights: [
+      { icon: "building", title: "Organizations", text: "Every company has its own people, groups and chats." },
+      { icon: "image", title: "Your logo at the top", text: "Added by your creator, in the middle of the top bar." },
+      { icon: "key", title: "Join with a code", text: "New people join with a code and choose their own password." },
+      { icon: "users", title: "Add many people at once", text: "From a list, a pasted column or an Excel file." },
+    ],
+    added: [
+      "The message at the top can be closed with the x. A small megaphone button brings it back, and a new message always shows",
+      "Shout support: write to the developer from inside the app",
+      "\"Remember me\" on the sign-in page keeps your sign-in on this computer",
+    ],
+    changed: [
+      "Chats, people and groups update the moment something changes, with no refresh needed",
+      "Pages stay as you left them: coming back to a list, a search or a scroll position no longer reloads it",
+      "Redesigned Manage pages, with the tabs now reading People and Manage",
+      "A person who is removed disappears from your chats at once",
+    ],
+    fixed: [
+      "Adding people no longer warns \"Already in this organization\" while their accounts are being made, and the role menus no longer touch each other",
+      "\"Remember me\" keeps the whole email or username you signed in with",
+      "There is room below the newest message when you read a chat history",
+    ],
+  },
   {
     version: "0.1.20",
     date: "2026-12-15",

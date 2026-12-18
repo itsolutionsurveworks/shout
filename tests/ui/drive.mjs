@@ -468,6 +468,7 @@ const suites = {
   await open({ signedOut: true, whatsNew: true }, 1040, 640);
   await shot("01-signin");
   check("sign-in page shows the form", (await text()).includes("Sign in") && await js("!!document.querySelector('form [aria-label=Password]')"));
+  check("it offers joining with a code, and no way to create an organization yet", (await text()).includes("Join with a code") && !(await text()).includes("Create an organization"));
   check("beside a panel with the megaphone and the name", await js("(() => { const a = document.querySelector('.login-brand'); return !!a.querySelector('img[data-mark]')?.naturalWidth && a.textContent.includes('Shout') && a.getBoundingClientRect().left === 0 && a.getBoundingClientRect().width > 350 && a.getBoundingClientRect().height === innerHeight; })()"));
   check("with the cursor in the username box", await js("document.activeElement.autocomplete === 'username'"));
   check("the form is a card on a wire mesh, not the panel's pattern again", await js("(() => { const side = document.querySelector('.login-side'), s = side.getBoundingClientRect(), c = document.querySelector('form').getBoundingClientRect(); return getComputedStyle(side).backgroundImage === 'none' && getComputedStyle(side.querySelector('.mesh'), '::before').maskImage.includes('mesh.svg') && getComputedStyle(document.querySelector('.auth-card')).boxShadow !== 'none' && Math.abs((c.left + c.right) / 2 - (s.left + s.right) / 2) < 2 && c.width === 360; })()"));
@@ -843,7 +844,7 @@ const suites = {
   check("Connection shows the live channels", (await panel()).includes("app-theme") && (await panel()).includes("joined") && (await panel()).includes("Ana Cruz"));
   await clickText("[role=tab]", "Device");
   await shot("39-dev-device");
-  check("Device shows the version and what is saved", (await panel()).includes(VERSION) && (await panel()).includes("admin:"));
+  check("Device shows the version and what is saved", (await panel()).includes(VERSION) && (await panel()).includes("directory:people"));
   await clickText(".console button", "Check for update");
   check("update check explains itself in a browser", (await panel()).includes("only checked in the desktop app"));
   await clickText(".console button", "Clear saved data");
@@ -1303,6 +1304,34 @@ const suites = {
   check("focus lands on Got it", (await js("document.activeElement.textContent.trim()")) === "Got it");
   await key("Escape");
   check("Escape closes it", !(await js("!!document.querySelector('[role=dialog]')")));
+
+  // the card: a band, four cards and short lists; older versions folded away
+  const card = () => js("document.querySelector('[role=dialog]')?.innerText ?? ''");
+  const fits = () => js("(() => { const d = document.querySelector('[role=dialog]').getBoundingClientRect(), b = [...document.querySelectorAll('[role=dialog] button')].find((x) => x.textContent.trim() === 'Got it').getBoundingClientRect(); return d.top >= 0 && d.bottom <= innerHeight && d.left >= 0 && d.right <= innerWidth && b.bottom <= innerHeight && b.width > 0; })()");
+  const fold = (name) => js(`[...document.querySelectorAll('[role=dialog] button[aria-expanded]')].find((b) => b.textContent.includes(${JSON.stringify(name)}))`);
+  for (const [who, width, height] of [["receiver", 450, 679], ["sender", 1040, 640]]) {
+    for (const appearance of ["light", "dark"]) {
+      await open({ role: who, whatsNew: true, appearance }, width, height);
+      check(`the card has the megaphone band and the version (${who}, ${appearance})`, await js(`!!document.querySelector('[data-whats-new-band] img[data-mark]') && document.querySelector('[data-whats-new-band]').innerText.includes('v${VERSION}')`));
+      check(`with four highlight cards and its short lists (${who}, ${appearance})`, await js("document.querySelectorAll('[role=dialog] [data-highlight]').length === 4 && ['added', 'changed', 'fixed'].every((k) => !!document.querySelector(`[role=dialog] [data-group=${k}]`))"));
+      check(`it fits the window, with Got it in view (${who}, ${appearance})`, await fits());
+      check(`and is readable (${who}, ${appearance})`, !(await faint()).length && !(await barriers()).length);
+      check(`older versions are folded away (${who}, ${appearance})`, !(await card()).includes("v0.1.20") && !(await card()).includes("Paste a screenshot"));
+      await shot(`09-whatsnew-${who}-${appearance}`);
+    }
+  }
+  await open({ role: "sender", whatsNew: true }, 1040, 640);
+  await clickText("[role=dialog] button", "Earlier versions");
+  check("Earlier versions lists the older releases", (await card()).includes("v0.1.20") && !(await card()).includes("Paste a screenshot") && await js("[...document.querySelectorAll('[role=dialog] button[aria-expanded]')].find((b) => b.textContent.includes('Earlier')).getAttribute('aria-expanded') === 'true'"));
+  await clickText("[role=dialog] button", "v0.1.20");
+  check("and one opens to its notes", (await card()).includes("Paste a screenshot"));
+  await shot("09-whatsnew-earlier");
+  check("still fits the window", await fits());
+  await key("Escape");
+  check("Escape closes it", !(await js("!!document.querySelector('[role=dialog]')")));
+  await open({ role: "sender", whatsNew: true }, 1040, 640);
+  await js("document.querySelector('[role=dialog] [aria-label=Close]').click()"); await pause(300);
+  check("the x closes it, and it is not shown again until the next update", !(await js("!!document.querySelector('[role=dialog]')")) && (await js("localStorage.getItem('oas-changelog-seen')")) === VERSION);
 
   // updates
   const ran = (cmd) => js(`window.__tauriCalls.filter((c) => c === ${JSON.stringify(cmd)}).length`);

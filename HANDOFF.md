@@ -52,12 +52,14 @@ The user is frustrated by jargon: keep replies short and plain.
 ## To do next (asked for by the user)
 1. **Sign-in side background:** a slowly drifting wire mesh was built (`public/mesh.svg`, `.mesh-field` in `src/style.css`). The user has not said yet whether to keep it.
 
+## Sign-up is closed for 0.1.21
+The "Create an organization" button is hidden (`SIGN_UP_OPEN` in `src/lib/signup.ts`, off unless the build sets `VITE_SIGN_UP=open`). To open it, finish the live Stripe setup below, then set that in `.github/workflows/release.yml`. The screen tests build a second copy with it open for the sections that use the form.
+
 ## Tests
 `npm run test:ui` runs 12 sections side by side, about a minute. While working, run only what you touched: `npm run test:ui -- --only people` (names: `-- --list`). A wait in a test should be `pause()`, which ends when the screen stops changing; `sleep()` is only for things that happen on a timer.
 
 ## Still open from before
 - Not reported as tested: live updates with two people, the past-due notice (`status = 'past_due'` with `grace_ends_at` in the past), and the Excel reader (`src/lib/xlsx.ts`; sample at `C:\Users\Admin\Desktop\sample-members.csv`).
-- Screen test "Device shows the version and what is saved" failed before the sign-up work too.
 - Disconnect or secure the Vercel to GitHub link.
 - The deleted `scripts/create-users.mjs` (employee names) is still in git history, and the repo appears to be public. The user should check.
 - **Before real money:** the user rolls the pasted sandbox Stripe key and deletes the Vercel token; live Stripe keys, price and webhook; schedule `purge_pending_signups()` and `prune_org_history()`; terms and privacy pages.
